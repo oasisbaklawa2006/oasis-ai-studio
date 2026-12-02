@@ -1,10 +1,6 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const read = (rel: string) => readFileSync(join(here, rel), "utf8");
+import uploaderSource from "../../components/ProductMediaUploader.tsx?raw";
+import mediaPageSource from "../../pages/Media.tsx?raw";
 
 // Bytes uploaded for a media draft live in the PRIVATE product-media-staging bucket.
 // A public URL minted for them would be a dead, misleading reference (and a bearer-URL
@@ -19,8 +15,11 @@ describe("staged media drafts never reference a public URL", () => {
   };
 
   it("ProductMediaUploader.uploadFileDraft submits storagePath with a null fileUrl", () => {
-    const source = read("../../components/ProductMediaUploader.tsx");
-    const body = draftBranch(source, "const uploadFileDraft = async", "const uploadToSlot = async");
+    const body = draftBranch(
+      uploaderSource,
+      "const uploadFileDraft = async",
+      "const uploadToSlot = async",
+    );
     expect(body).toContain("buildStagingMediaPath(");
     expect(body).not.toContain("getMediaPublicUrl(");
     expect(body).toMatch(/fileUrl:\s*null/);
@@ -28,8 +27,7 @@ describe("staged media drafts never reference a public URL", () => {
   });
 
   it("Media page draft branch submits storagePath with a null fileUrl", () => {
-    const source = read("../../pages/Media.tsx");
-    const body = draftBranch(source, 'if (writeMode === "draft") {', "let uploaded = 0;");
+    const body = draftBranch(mediaPageSource, 'if (writeMode === "draft") {', "let uploaded = 0;");
     expect(body).toContain("buildStagingMediaPath(");
     expect(body).not.toContain("getMediaPublicUrl(");
     expect(body).toMatch(/fileUrl:\s*null/);
