@@ -8,6 +8,11 @@ import {
   isMediaDraftApprovalUiBlocked,
   MEDIA_CATALOGUE_APPROVAL_BLOCKED_MESSAGE,
 } from "@/features/mediaWorkspace/mediaCatalogueApprovalPolicy";
+import {
+  isMediaPromotionEnabled,
+  isStagedPromotionCandidate,
+  promoteMediaSubmission,
+} from "@/features/mediaWorkspace/mediaPromotion";
 import { evaluateMobileApprovalAction } from "@/features/mobileApproval/mobileApprovalAuthority";
 import {
   blockPilotApprovalMessage,
@@ -331,6 +336,13 @@ export default function ApprovalInbox() {
     actionLocks.current.add(key);
     setInFlight(new Set(actionLocks.current));
     try {
+      if (r.draftType === "media" && isMediaPromotionEnabled() && isStagedPromotionCandidate(r.payload)) {
+        const promoted = await promoteMediaSubmission(r.id);
+        if (promoted.ok) toast.success("Approved");
+        else toast.error(promoted.message);
+        await load();
+        return;
+      }
       const { data, error } = await draftDb.rpc(
         r.approveFn as (typeof SOURCES)[number]["approve"],
         { draft_id: r.id },

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateReviewResult } from "@/features/approvals/reviewResult";
 import { supabase } from "@/integrations/supabase/client";
+import { isMediaPromotionEnabled, isStagedPromotionCandidate, promoteMediaSubmission } from "./mediaPromotion";
 import type { CatalogueDraftRow, ExtendedDatabase } from "@/integrations/supabase/types.extensions";
 
 export type MediaSubmissionStatus = "pending_approval" | "approved" | "rejected";
@@ -32,7 +33,13 @@ export async function fetchMediaSubmissions(
 
 export async function approveMediaSubmission(
   submissionId: string,
+  payload?: Record<string, unknown> | null,
 ): Promise<{ ok: boolean; message: string }> {
+  // Staged private media is promoted by Core's governed function (bytes + approval in one claim-guarded flow); the plain
+  // approval RPC would approve a draft whose bytes were never promoted.
+  if (isMediaPromotionEnabled() && isStagedPromotionCandidate(payload)) {
+    return promoteMediaSubmission(submissionId);
+  }
   try {
     const { data, error } = await draftDb.rpc("approve_catalogue_media_submission", {
       draft_id: submissionId,
