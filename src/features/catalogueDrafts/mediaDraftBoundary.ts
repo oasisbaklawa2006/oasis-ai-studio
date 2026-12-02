@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
-import { AI_STUDIO_MEDIA_BUCKET } from "@/lib/productImage";
+import { AI_STUDIO_MEDIA_BUCKET, AI_STUDIO_MEDIA_STAGING_BUCKET } from "@/lib/productImage";
 import {
   canSubmitDraft,
   canWriteMasterDirectly,
@@ -116,19 +116,43 @@ export const publicMediaUploadBlockReason = (_status: string): string =>
   "Unapproved product photography cannot be uploaded into public Storage. Private staging and signed review must first be certified (Core #484).";
 
 /**
- * Deliberate temporary fail-closed boundary: NO new public Storage upload,
- * even if a caller supplies an untrusted "approved" status. Publication may
- * resume only through independently reviewed Core private staging/promotion.
- * Existing approved-media reads and URLs remain unchanged.
+ * Exact server-side layout enforced by the Core storage policy
+ * `studio_staging_upload_staff_owned_v1`: products/{product_id_or_sku}/submissions/{file}.
+ * Anything else (including the legacy products/{id}/raw/... direct layout) is refused here,
+ * mirroring the server so an operator gets a clear message instead of an RLS rejection.
+ */
+const PRIVATE_STAGING_PATH = /^products\/[^/\\]+\/submissions\/[^/\\]+$/;
+
+export const isPrivateStagingMediaPath = (path: string): boolean =>
+  PRIVATE_STAGING_PATH.test(path) && !path.split("/").some((segment) => segment === "..");
+
+/**
+ * Fail-closed upload boundary. The ONLY object write permitted is a new object in the
+ * PRIVATE `product-media-staging` bucket at the exact staging layout. Still refused, before
+ * any Storage client is opened: every write to the public bucket, any legacy `raw` layout,
+ * and any caller-asserted "approved" status (client-supplied approval is not authority).
+ * Publication (reviewer promotion to a public approved asset) remains a separate Core step
+ * (Core #484); Core's publication hold also refuses approval of drafts that reference staged
+ * bytes, so a staged upload is evidence for review, never a live asset.
+ * `upsert` is always false: the Core policy grants INSERT only, never overwrite.
  */
 export const uploadMediaFileToStorage = async (
-  _path: string,
-  _file: File,
+  path: string,
+  file: File,
   publicationStatus = "raw",
-) => ({
-  data: null,
-  error: new Error(publicMediaUploadBlockReason(publicationStatus)),
-});
+): Promise<{ data: { path: string } | null; error: Error | null }> => {
+  if (publicationStatus === "approved" || !isPrivateStagingMediaPath(path)) {
+    return { data: null, error: new Error(publicMediaUploadBlockReason(publicationStatus)) };
+  }
+  const invalid = validateMediaFile(file);
+  if (invalid) return { data: null, error: new Error(invalid) };
+
+  const { data, error } = await supabase.storage
+    .from(AI_STUDIO_MEDIA_STAGING_BUCKET)
+    .upload(path, file, { upsert: false, contentType: file.type, cacheControl: "3600" });
+  if (error) return { data: null, error: new Error(error.message) };
+  return { data: { path: data?.path ?? path }, error: null };
+};
 
 export const getMediaPublicUrl = (path: string) =>
   supabase.storage.from(AI_STUDIO_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
