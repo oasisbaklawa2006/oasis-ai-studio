@@ -30,6 +30,29 @@ import {
 import { heroUrlWritePayload } from "@/lib/productImage";
 
 describe("productSchemaAdapter", () => {
+  it("writes pallet metadata keys from formToDbProductPayload", () => {
+    const payload = formToDbProductPayload({
+      product_name: "Pallet Probe",
+      sku: "OAS-AS-BKL-0001-0001",
+      cartons_per_pallet: "12",
+      master_cartons_per_pallet: "3",
+      pallet_uom: "Verified type",
+    });
+    expect(payload.cartons_per_pallet).toBe(12);
+    expect(payload.master_cartons_per_pallet).toBe(3);
+    expect(payload.pallet_uom).toBe("Verified type");
+  });
+
+  it("clears pallet metadata keys when the form has no pallet values", () => {
+    const payload = formToDbProductPayload({
+      product_name: "Pallet Probe",
+      sku: "OAS-AS-BKL-0001-0001",
+    });
+    expect(payload).toHaveProperty("cartons_per_pallet", null);
+    expect(payload).toHaveProperty("master_cartons_per_pallet", null);
+    expect(payload).toHaveProperty("pallet_uom", null);
+  });
+
   it("maps form to Studio columns (not Central legacy names)", () => {
     const payload = formToDbProductPayload({
       product_name: "Cashew Kitta",
