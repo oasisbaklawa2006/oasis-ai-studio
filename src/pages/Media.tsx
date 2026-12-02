@@ -172,7 +172,7 @@ const Media = () => {
             toast.error(formatMediaStorageError(upErr));
             continue;
           }
-          const url = getMediaPublicUrl(path);
+          // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
           // A contributor must never mutate authoritative product_media before
           // approval. Only the governed catalogue draft is submitted here.
           const res = await submitMediaCatalogueDraft(
@@ -180,7 +180,7 @@ const Media = () => {
             {
               productId: form.product_id,
               operationIntent: "create",
-              fileUrl: url,
+              fileUrl: null,
               storagePath: path,
               type: form.type,
               angle: form.angle,

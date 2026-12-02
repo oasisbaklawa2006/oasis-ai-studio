@@ -1,6 +1,12 @@
 /** AI Studio canonical media bucket (see supabase migrations). */
 export const AI_STUDIO_MEDIA_BUCKET = "product-media" as const;
 
+/**
+ * Private raw-media staging bucket (Core `studio_private_raw_media_staging_v2`).
+ * Never exposed through public URLs; reviewer-only promotion is a separate Core step.
+ */
+export const AI_STUDIO_MEDIA_STAGING_BUCKET = "product-media-staging" as const;
+
 export type ProductImageRow = {
   hero_image_url?: string | null;
   image_url?: string | null;

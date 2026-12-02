@@ -368,14 +368,15 @@ export function ProductMediaUploader({
       return false;
     }
     const operationId = beginProductMediaOperation(requestProductId);
-    const url = getMediaPublicUrl(path);
+    // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
+    // Review references the staged storage path only.
     const mediaType = opts.isVideo ? "video" : opts.asHeroType ? "hero_image" : type;
     // Draft submission must not create a product_media row. Core approval
     // creates governed approved media, never the contributor's draft upload.
     const res = await submitDraft(
       intent,
       {
-        fileUrl: url,
+        fileUrl: null,
         storagePath: path,
         type: mediaType,
         angle: type.includes("angle") || type === "closeup" ? type : null,

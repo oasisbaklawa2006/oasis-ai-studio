@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Role } from "@/lib/permissions";
 import {
   ALLOWED_MEDIA_MIME_TYPES,
+  buildStagingMediaPath,
   IMAGE_MIME_TYPES,
+  isPrivateStagingMediaPath,
   MAX_MEDIA_FILE_SIZE_BYTES,
   publicMediaUploadBlockReason,
   resolveCatalogueMediaWriteMode,
@@ -41,6 +43,13 @@ vi.mock("@/integrations/supabase/client", () => ({
 // (Core migration 20260809210000_enforce_product_media_bucket_limits.sql) so a
 // bad file is rejected client-side before any storage call is made.
 describe("Core #484 public Storage upload protection", () => {
+  const reset = () => {
+    publicStorage.from.mockClear();
+    publicStorage.upload.mockReset();
+    publicStorage.getPublicUrl.mockClear();
+  };
+  const raw = () => new File(["raw contents"], "source.jpg", { type: "image/jpeg" });
+
   it("refuses unapproved, draft, raw, missing and forged publication states", () => {
     for (const status of ["raw", "draft", "pending", "", "rejected", "Approved", "unknown"]) {
       expect(publicMediaUploadBlockReason(status)).toContain("Private staging");
@@ -49,25 +58,15 @@ describe("Core #484 public Storage upload protection", () => {
     expect(publicMediaUploadBlockReason("approved")).toContain("Private staging");
   });
 
-  it("fails closed before a new raw object can be written into the public bucket", async () => {
-    publicStorage.from.mockClear();
-    publicStorage.upload.mockClear();
-    publicStorage.getPublicUrl.mockClear();
-    const raw = new File(["raw contents"], "source.jpg", { type: "image/jpeg" });
-    const result = await uploadMediaFileToStorage("products/TEST/submissions/unapproved.jpg", raw);
-    expect(result.data).toBeNull();
-    expect(result.error?.message).toContain("Unapproved product photography");
-    // Omitting the status must also be denied: legacy callers cannot bypass
-    // the new guard through a missing parameter.
-    const omitted = await uploadMediaFileToStorage("products/TEST/raw/old.jpg", raw);
+  it("never opens a Storage client for the legacy public/raw layout", async () => {
+    reset();
+    const omitted = await uploadMediaFileToStorage("products/TEST/raw/old.jpg", raw());
     expect(omitted.data).toBeNull();
     expect(omitted.error?.message).toContain("Private staging");
-
-    // Previously, required-slot/hero uploads asserted "approved" in the UI
-    // and bypassed the public Storage guard. This must fail before a request.
+    // Required-slot/hero uploads used to assert "approved" in the UI to bypass the guard.
     const claimedApproved = await uploadMediaFileToStorage(
       "products/TEST/raw/forged-hero.jpg",
-      raw,
+      raw(),
       "approved",
     );
     expect(claimedApproved.data).toBeNull();
@@ -75,6 +74,92 @@ describe("Core #484 public Storage upload protection", () => {
     expect(publicStorage.from).not.toHaveBeenCalled();
     expect(publicStorage.upload).not.toHaveBeenCalled();
     expect(publicStorage.getPublicUrl).not.toHaveBeenCalled();
+  });
+
+  it("refuses a caller-asserted approved status even at the private staging layout", async () => {
+    reset();
+    const result = await uploadMediaFileToStorage(
+      "products/TEST/submissions/forged.jpg",
+      raw(),
+      "approved",
+    );
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toContain("Private staging");
+    expect(publicStorage.from).not.toHaveBeenCalled();
+  });
+
+  it("refuses any path that is not exactly products/{id}/submissions/{file}", async () => {
+    reset();
+    for (const path of [
+      "products/TEST/submissions/../../etc/x.jpg",
+      "products/TEST/other/file.jpg",
+      "products//submissions/file.jpg",
+      "products/TEST/submissions/",
+      "products/TEST/submissions/a/b.jpg",
+      "products\\TEST\\submissions\\file.jpg",
+      "other/TEST/submissions/file.jpg",
+      "/products/TEST/submissions/file.jpg",
+      "",
+    ]) {
+      const result = await uploadMediaFileToStorage(path, raw());
+      expect(result.data, path).toBeNull();
+      expect(result.error, path).not.toBeNull();
+    }
+    expect(publicStorage.from).not.toHaveBeenCalled();
+    expect(publicStorage.upload).not.toHaveBeenCalled();
+  });
+
+  it("validates the file client-side before any Storage call", async () => {
+    reset();
+    const script = new File(["x"], "evil.js", { type: "application/javascript" });
+    const bad = await uploadMediaFileToStorage("products/TEST/submissions/evil.js", script);
+    expect(bad.data).toBeNull();
+    expect(bad.error?.message).toMatch(/unsupported file type/i);
+    const big = new File([new Uint8Array(MAX_MEDIA_FILE_SIZE_BYTES + 1)], "huge.mp4", {
+      type: "video/mp4",
+    });
+    const tooBig = await uploadMediaFileToStorage("products/TEST/submissions/huge.mp4", big);
+    expect(tooBig.error?.message).toMatch(/too large/i);
+    expect(publicStorage.from).not.toHaveBeenCalled();
+  });
+
+  it("uploads a new object to the PRIVATE staging bucket only, never upserting", async () => {
+    reset();
+    publicStorage.upload.mockResolvedValueOnce({
+      data: { path: "products/TEST/submissions/1-source.jpg" },
+      error: null,
+    });
+    const file = raw();
+    const result = await uploadMediaFileToStorage("products/TEST/submissions/1-source.jpg", file);
+    expect(result.error).toBeNull();
+    expect(result.data?.path).toBe("products/TEST/submissions/1-source.jpg");
+    expect(publicStorage.from).toHaveBeenCalledTimes(1);
+    expect(publicStorage.from).toHaveBeenCalledWith("product-media-staging");
+    expect(publicStorage.upload).toHaveBeenCalledWith(
+      "products/TEST/submissions/1-source.jpg",
+      file,
+      { upsert: false, contentType: "image/jpeg", cacheControl: "3600" },
+    );
+    // Private bytes must never be given a public URL.
+    expect(publicStorage.getPublicUrl).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a Storage/RLS rejection as an error and never reports success", async () => {
+    reset();
+    publicStorage.upload.mockResolvedValueOnce({
+      data: null,
+      error: { message: "new row violates row-level security policy" },
+    });
+    const result = await uploadMediaFileToStorage("products/TEST/submissions/denied.jpg", raw());
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toMatch(/row-level security/i);
+  });
+
+  it("buildStagingMediaPath always satisfies the private staging layout", () => {
+    for (const name of ["a.jpg", "weird name (1).png", "../../x.jpg", "naïve é.webp"]) {
+      expect(isPrivateStagingMediaPath(buildStagingMediaPath("SKU-1", name))).toBe(true);
+    }
+    expect(isPrivateStagingMediaPath("products/SKU-1/raw/1-a.jpg")).toBe(false);
   });
 });
 
