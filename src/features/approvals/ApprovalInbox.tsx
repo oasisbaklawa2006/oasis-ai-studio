@@ -336,7 +336,11 @@ export default function ApprovalInbox() {
     actionLocks.current.add(key);
     setInFlight(new Set(actionLocks.current));
     try {
-      if (r.draftType === "media" && isMediaPromotionEnabled() && isStagedPromotionCandidate(r.payload)) {
+      if (
+        r.draftType === "media" &&
+        isMediaPromotionEnabled() &&
+        isStagedPromotionCandidate(r.payload)
+      ) {
         const promoted = await promoteMediaSubmission(r.id);
         if (promoted.ok) toast.success("Approved");
         else toast.error(promoted.message);

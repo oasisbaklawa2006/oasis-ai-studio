@@ -1,8 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateReviewResult } from "@/features/approvals/reviewResult";
 import { supabase } from "@/integrations/supabase/client";
-import { isMediaPromotionEnabled, isStagedPromotionCandidate, promoteMediaSubmission } from "./mediaPromotion";
 import type { CatalogueDraftRow, ExtendedDatabase } from "@/integrations/supabase/types.extensions";
+import {
+  isMediaPromotionEnabled,
+  isStagedPromotionCandidate,
+  promoteMediaSubmission,
+} from "./mediaPromotion";
 
 export type MediaSubmissionStatus = "pending_approval" | "approved" | "rejected";
 

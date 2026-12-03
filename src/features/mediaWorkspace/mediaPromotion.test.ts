@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { approveMediaSubmission } from "./mediaReviewDesk";
 import { isMediaDraftApprovalUiBlocked } from "./mediaCatalogueApprovalPolicy";
 import {
   interpretPromotionBody,
@@ -7,6 +6,7 @@ import {
   isStagedPromotionCandidate,
   promoteMediaSubmission,
 } from "./mediaPromotion";
+import { approveMediaSubmission } from "./mediaReviewDesk";
 
 const invoke = vi.hoisted(() => vi.fn());
 const rpc = vi.hoisted(() => vi.fn());
@@ -68,11 +68,23 @@ describe("response interpretation", () => {
     expect(interpretPromotionBody([]).ok).toBe(false);
   });
 
+  it("never resolves a response-supplied inherited property name to a message", () => {
+    for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const out = interpretPromotionBody({ error: code });
+      expect(out.ok).toBe(false);
+      expect(out.message).toMatch(/could not be confirmed/);
+    }
+  });
+
   it("never reports success for an unknown outcome and tells the reviewer not to retry blindly", () => {
     const unknown = interpretPromotionBody({ error: "approval_outcome_unknown" });
     expect(unknown.ok).toBe(false);
     expect(unknown.message).toMatch(/check the draft's status/);
-    for (const code of ["approval_failed_cleanup_pending", "copy_failed_cleanup_incomplete", "cleanup_pending_operator_review"]) {
+    for (const code of [
+      "approval_failed_cleanup_pending",
+      "copy_failed_cleanup_incomplete",
+      "cleanup_pending_operator_review",
+    ]) {
       expect(interpretPromotionBody({ error: code }).message).toMatch(/operator/);
     }
   });
@@ -85,10 +97,13 @@ describe("with promotion enabled", () => {
     expect(isMediaDraftApprovalUiBlocked("media", staged)).toBe(false);
     expect(
       isMediaDraftApprovalUiBlocked("media", {
-        file_url: "https://x.supabase.co/storage/v1/object/sign/product-media-staging/a.jpg?token=t",
+        file_url:
+          "https://x.supabase.co/storage/v1/object/sign/product-media-staging/a.jpg?token=t",
       }),
     ).toBe(true);
-    expect(isMediaDraftApprovalUiBlocked("media", { ...staged, storage_path: "products/x/other/a.jpg" })).toBe(true);
+    expect(
+      isMediaDraftApprovalUiBlocked("media", { ...staged, storage_path: "products/x/other/a.jpg" }),
+    ).toBe(true);
   });
 
   it("routes a staged draft through the function and never the plain approval RPC", async () => {
@@ -101,7 +116,10 @@ describe("with promotion enabled", () => {
 
   it("keeps the plain approval RPC for non-staged media", async () => {
     rpc.mockResolvedValue({ error: { message: "denied" } });
-    expect(await approveMediaSubmission(DRAFT, { product_id: PRODUCT })).toEqual({ ok: false, message: "denied" });
+    expect(await approveMediaSubmission(DRAFT, { product_id: PRODUCT })).toEqual({
+      ok: false,
+      message: "denied",
+    });
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -110,16 +128,25 @@ describe("with promotion enabled", () => {
       data: null,
       error: { context: { json: async () => ({ error: "promotion_in_progress" }) } },
     });
-    expect(await promoteMediaSubmission(DRAFT)).toMatchObject({ ok: false, message: expect.stringMatching(/in progress/) });
+    expect(await promoteMediaSubmission(DRAFT)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/in progress/),
+    });
   });
 
   it("treats a 202 unknown outcome and an unreadable error body as failures", async () => {
     invoke.mockResolvedValue({ data: { error: "approval_outcome_unknown" }, error: null });
     expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
-    invoke.mockResolvedValue({ data: null, error: { context: { json: async () => Promise.reject(new Error("x")) } } });
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: { json: async () => Promise.reject(new Error("x")) } },
+    });
     expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
     invoke.mockRejectedValue(new Error("network"));
-    expect(await promoteMediaSubmission(DRAFT)).toMatchObject({ ok: false, message: expect.stringMatching(/Refresh submissions/) });
+    expect(await promoteMediaSubmission(DRAFT)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/Refresh submissions/),
+    });
   });
 
   it("rejects a malformed draft id before any network call", async () => {
