@@ -1,3 +1,5 @@
+import { isMediaPromotionEnabled, isStagedPromotionCandidate } from "./mediaPromotion";
+
 /**
  * Core #406 deployed the media approval mapping. The reviewer-gated UI can call the
  * canonical RPC; backend reviewer authorization and atomic pending-state checks remain authoritative.
@@ -17,6 +19,9 @@ export function isMediaDraftApprovalUiBlocked(
   if (draftType !== "media") return false;
   if (!isMediaCatalogueApprovalAvailable()) return true;
   if (!payload) return false;
+  // With governed promotion enabled (Core catalogue-media-promote released), a staged object at the governed layout is
+  // approved through that function, which re-verifies provenance and copies the bytes. Anything else stays blocked below.
+  if (isMediaPromotionEnabled() && isStagedPromotionCandidate(payload)) return false;
   // The current Core approval mapping ignores Storage provenance. Until its
   // publication contract is implemented, never submit these drafts as though
   // approval would promote the bytes or turn a bearer URL into a durable URL.

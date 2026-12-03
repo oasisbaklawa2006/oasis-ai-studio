@@ -116,7 +116,7 @@ const MediaReview = () => {
     actionLocks.current.add(row.id);
     setInFlight((prev) => new Set(prev).add(row.id));
     try {
-      const res = await approveMediaSubmission(row.id);
+      const res = await approveMediaSubmission(row.id, row.payload);
       if (!mounted.current) return;
       if (!res.ok) {
         toast.error(res.message);
