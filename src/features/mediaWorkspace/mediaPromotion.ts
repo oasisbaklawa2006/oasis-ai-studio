@@ -56,6 +56,12 @@ const MESSAGES: ReadonlyMap<string, string> = new Map(
     copy_failed: "The staged file could not be copied. Nothing was approved; try again.",
     copy_failed_cleanup_incomplete:
       "The copy failed and cleanup is incomplete. Do not retry; ask an operator to review the promotion claim.",
+    copy_outcome_unknown:
+      "The file copy could not be confirmed. Do not retry; ask an operator to review the promotion claim.",
+    copy_confirmation_unknown:
+      "The copy finished but could not be recorded. Do not retry; ask an operator to review the promotion claim.",
+    origin_not_allowed:
+      "This Studio origin is not authorised to promote media. Ask an administrator to configure it.",
     reviewer_required: "Catalogue reviewer permission required",
     unauthorized: "Your session could not be verified. Sign in again.",
     draft_not_found: "This media draft no longer exists. Refresh submissions.",

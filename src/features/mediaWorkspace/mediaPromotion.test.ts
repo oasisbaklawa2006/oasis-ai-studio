@@ -68,6 +68,12 @@ describe("response interpretation", () => {
     expect(interpretPromotionBody([]).ok).toBe(false);
   });
 
+  it("explains an unauthorised Studio origin without suggesting a retry", () => {
+    const out = interpretPromotionBody({ error: "origin_not_allowed" });
+    expect(out.ok).toBe(false);
+    expect(out.message).toMatch(/administrator/);
+  });
+
   it("never resolves a response-supplied inherited property name to a message", () => {
     for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
       const out = interpretPromotionBody({ error: code });
