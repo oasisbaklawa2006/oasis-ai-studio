@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,56 +7,56 @@
 @layer base {
   :root {
     /* Warm ivory background, luxury catalogue */
-    --background: 38 38% 97%;
-    --foreground: 185 40% 12%;
+    --background: 36.0000 33.3333% 97.0588%; /* #FAF8F5 */
+    --foreground: 29.1429 100.0000% 6.8627%; /* #231100 */
 
-    --card: 0 0% 100%;
-    --card-foreground: 185 40% 12%;
+    --card: 42.8571 100.0000% 98.6275%; /* #FFFDF8 */
+    --card-foreground: 29.1429 100.0000% 6.8627%; /* #231100 */
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 185 40% 12%;
+    --popover: 42.8571 100.0000% 98.6275%; /* #FFFDF8 */
+    --popover-foreground: 29.1429 100.0000% 6.8627%; /* #231100 */
 
-    /* Deep teal */
-    --primary: 184 60% 18%;
-    --primary-foreground: 38 38% 97%;
-    --primary-glow: 184 50% 30%;
+    /* Espresso */
+    --primary: 29.1429 100.0000% 6.8627%; /* #231100 */
+    --primary-foreground: 42.8571 100.0000% 98.6275%; /* #FFFDF8 */
+    --primary-glow: 17.6471 21.5190% 15.4902%; /* #30241F */
 
-    --secondary: 38 28% 93%;
-    --secondary-foreground: 185 50% 14%;
+    --secondary: 48.0000 25.0000% 92.1569%; /* #F0EEE6 */
+    --secondary-foreground: 17.6471 21.5190% 15.4902%; /* #30241F */
 
-    --muted: 38 22% 94%;
-    --muted-foreground: 185 10% 40%;
+    --muted: 40.0000 29.0323% 93.9216%; /* #F4F1EB */
+    --muted-foreground: 72.8571 7.6923% 35.6863%; /* #5F6254 */
 
-    /* Muted antique gold */
-    --accent: 38 42% 48%;
-    --accent-foreground: 185 50% 10%;
-    --accent-soft: 38 50% 92%;
+    /* Champagne gold */
+    --accent: 39.4444 48.2143% 56.0784%; /* #C5A059 */
+    --accent-foreground: 29.1429 100.0000% 6.8627%; /* #231100 */
+    --accent-soft: 40.7143 58.3333% 90.5882%; /* #F5ECD9 */
 
     --destructive: 0 65% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 150 45% 32%;
+    --success: 105.0000 13.4831% 34.9020%; /* #53654D */
     --warning: 35 75% 48%;
 
     --border: 38 22% 88%;
     --input: 38 22% 90%;
-    --ring: 184 60% 25%;
+    --ring: 38.0488 45.0549% 35.6863%; /* #846632 */
 
     --radius: 0.875rem;
 
-    --gradient-hero: linear-gradient(135deg, hsl(184 60% 14%), hsl(184 50% 28%));
-    --gradient-gold: linear-gradient(135deg, hsl(38 42% 48%), hsl(38 55% 60%));
+    --gradient-hero: linear-gradient(135deg, #231100, #30241F);
+    --gradient-gold: linear-gradient(135deg, #B99555, #D4AF37);
     --shadow-soft: 0 1px 2px hsl(38 30% 20% / 0.04), 0 12px 32px -16px hsl(38 30% 20% / 0.10);
     --shadow-elevated: 0 2px 4px hsl(38 30% 20% / 0.05), 0 24px 48px -16px hsl(38 30% 20% / 0.16);
 
-    --sidebar-background: 184 60% 12%;
-    --sidebar-foreground: 38 28% 92%;
-    --sidebar-primary: 38 42% 52%;
-    --sidebar-primary-foreground: 184 60% 12%;
-    --sidebar-accent: 184 45% 18%;
-    --sidebar-accent-foreground: 38 38% 97%;
-    --sidebar-border: 184 35% 20%;
-    --sidebar-ring: 38 42% 52%;
+    --sidebar-background: 29.1429 100.0000% 6.8627%; /* #231100 */
+    --sidebar-foreground: 36.0000 33.3333% 97.0588%; /* #FAF8F5 */
+    --sidebar-primary: 39.4444 48.2143% 56.0784%; /* #C5A059 */
+    --sidebar-primary-foreground: 29.1429 100.0000% 6.8627%; /* #231100 */
+    --sidebar-accent: 17.6471 21.5190% 15.4902%; /* #30241F */
+    --sidebar-accent-foreground: 42.8571 100.0000% 98.6275%; /* #FFFDF8 */
+    --sidebar-border: 21.2903 24.0310% 25.2941%; /* #503C31 */
+    --sidebar-ring: 39.4444 48.2143% 56.0784%; /* #C5A059 */
   }
 }
 
@@ -72,13 +72,12 @@
   img, video, canvas, svg { max-width: 100%; height: auto; }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, sans-serif;
-    font-feature-settings: "ss01","cv11";
+    font-family: 'Hanken Grotesk', system-ui, sans-serif;
     overflow-wrap: break-word;
     word-wrap: break-word;
   }
   h1,h2,h3,.font-display {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: 'Libre Caslon Text', Georgia, serif;
     letter-spacing: -0.01em;
   }
 }

@@ -34,16 +34,18 @@ interface Props {
 
 const Sel = ({
   label,
+  id,
   value,
   options,
   onChange,
 }: {
   label: string;
+  id?: string;
   value: string | null | undefined;
   options: { code: string; label: string }[];
   onChange: (value: string | null) => void;
 }) => (
-  <div>
+  <div id={id} tabIndex={id ? -1 : undefined}>
     <Label className="text-xs">{label}</Label>
     <select
       className="w-full h-10 px-2 rounded border bg-background text-sm"
@@ -298,6 +300,7 @@ export function SkuBuilder({ value, canOverride, productClass, onChange }: Props
           }}
         />
         <Sel
+          id="sku-packaging"
           label="Packaging"
           value={value.packaging_code}
           options={packagingOptions}

@@ -34,7 +34,7 @@ const statusMeta: Record<
   blocked: {
     label: "Blocked",
     icon: CircleX,
-    className: "bg-rose-50 text-rose-700 border-rose-200",
+    className: "bg-destructive/10 text-destructive border-destructive/30",
   },
 };
 
