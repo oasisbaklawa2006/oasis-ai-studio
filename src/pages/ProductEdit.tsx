@@ -43,6 +43,7 @@ import {
   type PackagingTaxonomyAuthority,
   packagingAuthorityFromRulesResult,
 } from "@/features/productAuthority/catalogueReadyGate";
+import { editorBlockerTarget } from "@/features/productAuthority/editorBlockerTargets";
 import {
   fullEditorContentQuantity,
   fullEditorDraftContentPacking,
@@ -400,13 +401,15 @@ const NUMERIC_FIELDS = [
 const Field = ({
   label,
   hint,
+  target,
   children,
 }: {
   label: string;
   hint?: string;
+  target?: string;
   children: ReactNode;
 }) => (
-  <div className="space-y-1">
+  <div className="space-y-1" id={target} tabIndex={target ? -1 : undefined}>
     <Label className="text-xs">{label}</Label>
     {children}
     {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
@@ -733,6 +736,20 @@ const ProductEdit = () => {
   const [showAdvancedTabs, setShowAdvancedTabs] = useState(() =>
     isAdvancedProductEditTab(tabState.initialTab),
   );
+
+  const [focusRequest, setFocusRequest] = useState<{ tab: string; field: string } | null>(null);
+
+  useEffect(() => {
+    if (!focusRequest || tab !== focusRequest.tab) return;
+    const target = document.getElementById(focusRequest.field);
+    if (target) {
+      const input = target.querySelector<HTMLElement>(
+        'input:not([disabled]):not([type="hidden"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+      );
+      (input ?? target).focus();
+    }
+    setFocusRequest(null);
+  }, [focusRequest, tab]);
 
   // Bugbot-caught (twice): the initializer above only seeds `tab` on first mount, so a later
   // `?tab=` was silently ignored when React Router re-renders this same component instance (no
@@ -1529,6 +1546,31 @@ const ProductEdit = () => {
     return m;
   }, [form, isContributorMode]);
 
+  const blockerAction = (message: string) => {
+    const target = editorBlockerTarget(message);
+    if (
+      !target ||
+      (isNew && ["media", "product_truth"].includes(target.tab)) ||
+      (target.tab === "private_label" && !showPrivateLabel) ||
+      (target.tab === "channels" && isNew)
+    )
+      return message;
+
+    return (
+      <button
+        type="button"
+        className="text-left underline underline-offset-2"
+        onClick={() => {
+          if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
+          setTab(target.tab);
+          setFocusRequest(target);
+        }}
+      >
+        {message}
+      </button>
+    );
+  };
+
   const ensureCatalogueReadyForPersistence = () => {
     if (!form.is_catalogue_ready) return true;
     const latestGate = gateCatalogueReadyByAuthority(
@@ -2030,7 +2072,11 @@ const ProductEdit = () => {
             <span className="font-medium">
               {isContributorMode ? "Draft needs:" : "Fix missing fields:"}
             </span>{" "}
-            {missing.join(" · ")}
+            <ul className="list-disc pl-4">
+              {missing.map((item) => (
+                <li key={item}>{blockerAction(item)}</li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
@@ -2167,7 +2213,7 @@ const ProductEdit = () => {
 
             <TabsContent value="identity" className="space-y-6">
               <div className="card-elevated p-6 grid sm:grid-cols-2 gap-4">
-                <Field label="Product Name *">
+                <Field target="product-name" label="Product Name *">
                   <Input
                     value={form.product_name}
                     onChange={(e) => set("product_name", e.target.value)}
@@ -2183,7 +2229,7 @@ const ProductEdit = () => {
                   />
                 </Field>
 
-                <Field label="Product Class *">
+                <Field target="product-class" label="Product Class *">
                   <Select
                     value={form.product_class}
                     onChange={(v: string) => set("product_class", v)}
@@ -2191,7 +2237,7 @@ const ProductEdit = () => {
                   />
                 </Field>
 
-                <Field label="Product Type">
+                <Field target="product-type" label="Product Type">
                   <Input
                     value={form.product_type ?? ""}
                     onChange={(e) => set("product_type", e.target.value)}
@@ -2216,6 +2262,7 @@ const ProductEdit = () => {
                 </Field>
 
                 <Field
+                  target="main-department"
                   label={isContributorMode ? "Main Department" : "Main Department *"}
                   hint={
                     isContributorMode
@@ -2232,6 +2279,7 @@ const ProductEdit = () => {
 
                 {form.main_department === "ready_goods_store" && (
                   <Field
+                    target="production-department"
                     label={isContributorMode ? "Production Department" : "Production Department *"}
                   >
                     <Select
@@ -2263,12 +2311,14 @@ const ProductEdit = () => {
                 </div>
               </div>
 
-              <SkuBuilder
-                value={form}
-                canOverride={canOverride}
-                productClass={form.product_class}
-                onChange={patch}
-              />
+              <div id="sku" tabIndex={-1}>
+                <SkuBuilder
+                  value={form}
+                  canOverride={canOverride}
+                  productClass={form.product_class}
+                  onChange={patch}
+                />
+              </div>
 
               <ProductVariantHierarchyPanel form={form} />
 
@@ -2519,14 +2569,14 @@ const ProductEdit = () => {
                 )}
 
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <Field label="MOQ rule type">
+                  <Field target="moq-rule" label="MOQ rule type">
                     <Select
                       value={form.moq_rule_type}
                       onChange={(v: string) => set("moq_rule_type", v)}
                       options={MOQ_RULE_TYPES}
                     />
                   </Field>
-                  <Field label="MOQ value">
+                  <Field target="moq-value" label="MOQ value">
                     <Input
                       type="number"
                       value={form.moq_value ?? ""}
@@ -2534,7 +2584,7 @@ const ProductEdit = () => {
                       placeholder="1"
                     />
                   </Field>
-                  <Field label="MOQ UOM">
+                  <Field target="moq-uom" label="MOQ UOM">
                     <Select
                       value={form.moq_uom}
                       onChange={(v: string) => set("moq_uom", v)}
@@ -2549,7 +2599,7 @@ const ProductEdit = () => {
                       placeholder="1"
                     />
                   </Field>
-                  <Field label="Increment UOM">
+                  <Field target="increment-uom" label="Increment UOM">
                     <Select
                       value={form.increment_uom}
                       onChange={(v: string) => set("increment_uom", v)}
@@ -2564,6 +2614,7 @@ const ProductEdit = () => {
                     />
                   </Field>
                   <Field
+                    target="lead-time"
                     label="Lead time (days)"
                     hint="Product-level dispatch lead time (Core products.lead_time_days). BOM component lead times stay on BOM rows only."
                   >
@@ -2682,15 +2733,17 @@ const ProductEdit = () => {
 
             {!isNew && (
               <TabsContent value="media" className="space-y-6">
-                <ProductMediaUploader
-                  productId={savedProductId}
-                  productSku={form.sku}
-                  variant={isTestingMediaGovernance() ? "hero-only" : "full"}
-                  currentHero={resolveProductHeroUrl({
-                    hero_image_url: form.hero_image_url,
-                    image_url: form.image_url,
-                  })}
-                />
+                <div id="hero" tabIndex={-1}>
+                  <ProductMediaUploader
+                    productId={savedProductId}
+                    productSku={form.sku}
+                    variant={isTestingMediaGovernance() ? "hero-only" : "full"}
+                    currentHero={resolveProductHeroUrl({
+                      hero_image_url: form.hero_image_url,
+                      image_url: form.image_url,
+                    })}
+                  />
+                </div>
               </TabsContent>
             )}
 
@@ -2713,7 +2766,7 @@ const ProductEdit = () => {
 
                   {form.private_label_allowed && (
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <Field label="Private label MOQ">
+                      <Field target="private-moq" label="Private label MOQ">
                         <Input
                           type="number"
                           value={form.private_label_moq ?? ""}
@@ -2971,20 +3024,22 @@ const ProductEdit = () => {
 
             {!isNew && (
               <TabsContent value="channels" className="space-y-6">
-                <ChannelMoqRules
-                  productId={savedProductId}
-                  product={form}
-                  onRulesChange={() => {
-                    if (id) void loadChannelAuthority(id);
-                  }}
-                />
-                <ChannelPricingRules
-                  productId={savedProductId}
-                  product={form}
-                  onRulesChange={() => {
-                    if (id) void loadChannelAuthority(id);
-                  }}
-                />
+                <div id="channel-moq" tabIndex={-1}>
+                  <ChannelMoqRules
+                    productId={savedProductId}
+                    product={form}
+                    onRulesChange={() => {
+                      if (id) void loadChannelAuthority(id);
+                    }}
+                  />
+                  <ChannelPricingRules
+                    productId={savedProductId}
+                    product={form}
+                    onRulesChange={() => {
+                      if (id) void loadChannelAuthority(id);
+                    }}
+                  />
+                </div>
               </TabsContent>
             )}
 
@@ -3129,21 +3184,21 @@ const ProductEdit = () => {
                       onChange={(e) => set("currency", e.target.value)}
                     />
                   </Field>
-                  <Field label="MRP">
+                  <Field target="mrp" label="MRP">
                     <Input
                       type="number"
                       value={form.mrp ?? ""}
                       onChange={(e) => set("mrp", e.target.value)}
                     />
                   </Field>
-                  <Field label="B2B price">
+                  <Field target="b2b-price" label="B2B price">
                     <Input
                       type="number"
                       value={form.b2b_price ?? ""}
                       onChange={(e) => set("b2b_price", e.target.value)}
                     />
                   </Field>
-                  <Field label="Export price">
+                  <Field target="export-price" label="Export price">
                     <Input
                       type="number"
                       value={form.export_price ?? ""}
@@ -3193,30 +3248,32 @@ const ProductEdit = () => {
 
             {!isNew && (
               <TabsContent value="product_truth" className="space-y-6">
-                <Suspense fallback={<ProductTruthTabSkeleton />}>
-                  <ProductTruthAdminSection
-                    form={readinessSnapshot?.authorityForm ?? form}
-                    productId={id}
-                    productName={form.product_name ?? ""}
-                    productMediaRows={productMediaRows}
-                    prices={channelPrices}
-                    moqRules={channelMoqRules}
-                    languageTermsRefreshKey={languageTermsRefreshKey}
-                    onOpenAliasManager={() => {
-                      startTransition(() => setTab("identity"));
-                      requestAnimationFrame(() => {
-                        document
-                          .getElementById("product-language-terms")
-                          ?.scrollIntoView({ behavior: "smooth" });
-                      });
-                    }}
-                    complianceApproved={complianceApproved}
-                    complianceMetaPending={complianceMetaPending}
-                    onMoqRulesChange={() => {
-                      if (id) void loadChannelAuthority(id);
-                    }}
-                  />
-                </Suspense>
+                <div id="truth" tabIndex={-1}>
+                  <Suspense fallback={<ProductTruthTabSkeleton />}>
+                    <ProductTruthAdminSection
+                      form={readinessSnapshot?.authorityForm ?? form}
+                      productId={id}
+                      productName={form.product_name ?? ""}
+                      productMediaRows={productMediaRows}
+                      prices={channelPrices}
+                      moqRules={channelMoqRules}
+                      languageTermsRefreshKey={languageTermsRefreshKey}
+                      onOpenAliasManager={() => {
+                        startTransition(() => setTab("identity"));
+                        requestAnimationFrame(() => {
+                          document
+                            .getElementById("product-language-terms")
+                            ?.scrollIntoView({ behavior: "smooth" });
+                        });
+                      }}
+                      complianceApproved={complianceApproved}
+                      complianceMetaPending={complianceMetaPending}
+                      onMoqRulesChange={() => {
+                        if (id) void loadChannelAuthority(id);
+                      }}
+                    />
+                  </Suspense>
+                </div>
               </TabsContent>
             )}
           </Tabs>
@@ -3250,7 +3307,7 @@ const ProductEdit = () => {
             {catalogueReadySaveGate.allowed !== true && (
               <ul className="text-[11px] text-amber-700 dark:text-amber-400 space-y-0.5 list-disc pl-4">
                 {catalogueReadySaveGate.blockers.map((b) => (
-                  <li key={b}>{b}</li>
+                  <li key={b}>{blockerAction(b)}</li>
                 ))}
               </ul>
             )}

@@ -27,6 +27,7 @@ import {
 import {
   clearFastCreateDraft,
   emptyFastCreateDraft,
+  FAST_CREATE_PRODUCT_LINES,
   type FastCreateDraftSnapshot,
   fastCreateFormPatchFromDraft,
   fastCreateReadinessCategories,
@@ -58,10 +59,7 @@ import {
   SALE_TYPES,
   type SaleType,
 } from "@/features/productAuthority/saleType";
-import {
-  FAST_CREATE_CATEGORIES,
-  type FastCreateCategoryKey,
-} from "@/features/productDefaults/categoryDefaults";
+import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { CATEGORY_PREFEED_DISCLAIMER } from "@/features/productDefaults/categoryPrefeed";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchActiveSkuCodeRules, type SkuCodeRule } from "@/lib/skuCodeRules";
@@ -153,7 +151,8 @@ const FastCreateProduct = () => {
 
   const categoryLabel = useMemo(
     () =>
-      FAST_CREATE_CATEGORIES.find((c) => c.key === draft.categoryKey)?.label ?? draft.categoryKey,
+      FAST_CREATE_PRODUCT_LINES.find((c) => c.key === draft.categoryKey)?.label ??
+      draft.categoryKey,
     [draft.categoryKey],
   );
 
@@ -174,7 +173,7 @@ const FastCreateProduct = () => {
 
   /** True while the draft still has the category and packaging a SKU request started with. */
   const skuInputsUnchanged = (started: {
-    categoryKey: FastCreateCategoryKey;
+    categoryKey: FastCreateDraftSnapshot["categoryKey"];
     packagingCode: string | null;
   }) =>
     draftRef.current.categoryKey === started.categoryKey &&
@@ -240,6 +239,7 @@ const FastCreateProduct = () => {
     // A result is only valid for the draft session AND the category/packaging it was asked for.
     const stillCurrent = () =>
       saveOwnership.isCurrentSession(session) && skuInputsUnchanged(started);
+    if (!started.categoryKey) return null;
     setSkuError(null);
     const needsPackaging = getSaleTypeRequirements(draftRef.current.saleType, {
       b2bEnabled: draftRef.current.b2bEnabled,
@@ -277,6 +277,7 @@ const FastCreateProduct = () => {
     }
     const session = saveOwnership.session();
     const started = { name: draft.productName.trim(), categoryKey: draft.categoryKey };
+    if (!started.categoryKey) return;
     // Suggestions are built from the product name and category: only apply them while both
     // are unchanged and the draft is the one Generate was started for.
     const inputsUnchanged = () =>
@@ -341,7 +342,7 @@ const FastCreateProduct = () => {
   const readyToCreate = missingRequired.length === 0 && !skuError && !packagingBlocked;
 
   const create = async () => {
-    if (!readyToCreate) {
+    if (!readyToCreate || !draft.categoryKey) {
       toast.error(`Cannot create yet. Missing: ${missingRequired.join(", ")}`);
       return;
     }
@@ -560,9 +561,11 @@ const FastCreateProduct = () => {
           </div>
 
           <div className="space-y-2">
-            <Label>Category</Label>
+            <Label htmlFor="fast-create-category">Category</Label>
             <select
               className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+              id="fast-create-category"
+              required
               value={draft.categoryKey}
               onChange={(e) =>
                 patchDraft({
@@ -572,7 +575,10 @@ const FastCreateProduct = () => {
                 })
               }
             >
-              {FAST_CREATE_CATEGORIES.map((c) => (
+              <option value="" disabled>
+                Select a product line
+              </option>
+              {FAST_CREATE_PRODUCT_LINES.map((c) => (
                 <option key={c.key} value={c.key}>
                   {c.label}
                 </option>
@@ -716,7 +722,7 @@ const FastCreateProduct = () => {
                 size="sm"
                 variant="outline"
                 onClick={() => void resolveSkuPreview()}
-                disabled={generating || packagingBlocked}
+                disabled={generating || packagingBlocked || !draft.categoryKey}
               >
                 Refresh SKU
               </Button>
@@ -753,7 +759,7 @@ const FastCreateProduct = () => {
             <Button
               type="button"
               variant="secondary"
-              disabled={generating || !draft.productName.trim()}
+              disabled={generating || !draft.productName.trim() || !draft.categoryKey}
               onClick={generate}
             >
               {generating ? (
@@ -879,7 +885,7 @@ const FastCreateProduct = () => {
                     "main_department",
                   ] as const
                 ).map((k) => {
-                  const d = FAST_CREATE_CATEGORIES.find(
+                  const d = FAST_CREATE_PRODUCT_LINES.find(
                     (c) => c.key === draft.categoryKey,
                   )?.defaults;
                   return (

@@ -96,9 +96,6 @@ const COLLECTION_TYPE_LABELS: Record<CatalogueCollectionType, string> = {
   seasonal_catalogue: "Seasonal Catalogue",
 };
 
-/** Public `/c/:token` resolver is not deployed — share links remain gated. */
-const PUBLIC_SHARE_RESOLVER_ENABLED = false;
-
 export default function CatalogueBuilder() {
   const [searchParams] = useSearchParams();
   const requestedProductId = searchParams.get("product")?.trim() ?? "";
@@ -356,12 +353,6 @@ export default function CatalogueBuilder() {
     );
   };
 
-  const handleShareUrl = () => {
-    toast.info(
-      "Public share links are gated until the governed /c/:token resolver is deployed in Central.",
-    );
-  };
-
   const compatibleTemplates = useMemo(
     () =>
       activeCollection ? compatibleTemplatesForCollection(activeCollection.catalogue_type) : [],
@@ -592,15 +583,6 @@ export default function CatalogueBuilder() {
                       <Button variant="outline" size="sm" onClick={handleWhatsAppPreview}>
                         <MessageCircle className="h-4 w-4 mr-1" />
                         WhatsApp preview
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleShareUrl}
-                        disabled={!PUBLIC_SHARE_RESOLVER_ENABLED}
-                        title="Public share resolver not deployed"
-                      >
-                        Share URL (gated)
                       </Button>
                       <Button
                         size="sm"

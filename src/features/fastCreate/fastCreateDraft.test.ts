@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   emptyFastCreateDraft,
   FAST_CREATE_DRAFT_STORAGE_KEY,
+  FAST_CREATE_PRODUCT_LINES,
   type FastCreateDraftSnapshot,
   fastCreateFormPatchFromDraft,
   fastCreateReadinessCategories,
@@ -192,6 +193,31 @@ describe("fastCreateFormPatchFromDraft — Full Editor handoff", () => {
 });
 
 describe("loadFastCreateDraft — malformed session payloads", () => {
+  it("requires a deliberate product line and excludes the generic option", () => {
+    const draft = emptyFastCreateDraft();
+    expect(draft.categoryKey).toBe("");
+    expect(FAST_CREATE_PRODUCT_LINES.map(({ key }) => key)).not.toContain("other");
+    expect(fastCreateReadinessCategories(draft)).toContainEqual(
+      expect.objectContaining({ key: "category", state: "missing" }),
+    );
+  });
+
+  it.each(["other", "baklawa"])("asks to reconfirm legacy %s drafts", (categoryKey) => {
+    sessionStorage.setItem(
+      FAST_CREATE_DRAFT_STORAGE_KEY,
+      JSON.stringify({ productName: "Existing draft", categoryKey, resolvedSku: "STALE" }),
+    );
+    try {
+      expect(loadFastCreateDraft()).toMatchObject({
+        productName: "Existing draft",
+        categoryKey: "",
+        resolvedSku: null,
+      });
+    } finally {
+      sessionStorage.removeItem(FAST_CREATE_DRAFT_STORAGE_KEY);
+    }
+  });
+
   it("coerces non-string productName to empty string", () => {
     sessionStorage.setItem(
       FAST_CREATE_DRAFT_STORAGE_KEY,

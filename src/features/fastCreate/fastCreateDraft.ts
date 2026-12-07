@@ -16,14 +16,21 @@ import {
   getSaleTypeRequirements,
   productClassForSaleType,
 } from "@/features/productAuthority/saleType";
-import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
+import {
+  FAST_CREATE_CATEGORIES,
+  type FastCreateCategoryKey,
+} from "@/features/productDefaults/categoryDefaults";
 import type { FastCreateSuggestions } from "./fastCreateSuggestions";
 
 export const FAST_CREATE_DRAFT_STORAGE_KEY = "oasis-fast-create-draft-v2";
 
+export const FAST_CREATE_PRODUCT_LINES = FAST_CREATE_CATEGORIES.filter(
+  ({ key }) => key !== "other",
+);
+
 export type FastCreateDraftSnapshot = {
   productName: string;
-  categoryKey: FastCreateCategoryKey;
+  categoryKey: FastCreateCategoryKey | "";
   saleType: SaleType;
   packagingCode: string | null;
   packagingLabel: string | null;
@@ -45,7 +52,7 @@ export type FastCreateDraftSnapshot = {
 export function emptyFastCreateDraft(): FastCreateDraftSnapshot {
   return {
     productName: "",
-    categoryKey: "baklawa",
+    categoryKey: "",
     saleType: "retail_ready_pack",
     packagingCode: null,
     packagingLabel: null,
@@ -67,12 +74,21 @@ export function loadFastCreateDraft(): FastCreateDraftSnapshot | null {
   try {
     const raw = sessionStorage.getItem(FAST_CREATE_DRAFT_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = {
-      ...emptyFastCreateDraft(),
-      ...(JSON.parse(raw) as Partial<FastCreateDraftSnapshot>),
+    const stored = JSON.parse(raw) as Partial<FastCreateDraftSnapshot> & {
+      categorySelected?: true;
     };
+    const parsed = { ...emptyFastCreateDraft(), ...stored };
     if (typeof parsed.productName !== "string") {
       parsed.productName = "";
+    }
+    // Older Baklawa drafts may contain the former implicit default.
+    if (
+      (parsed.categoryKey === "baklawa" && !stored.categorySelected) ||
+      !FAST_CREATE_PRODUCT_LINES.some(({ key }) => key === parsed.categoryKey)
+    ) {
+      parsed.categoryKey = "";
+      parsed.resolvedSku = null;
+      parsed.suggestions = null;
     }
     return parsed;
   } catch {
@@ -82,7 +98,10 @@ export function loadFastCreateDraft(): FastCreateDraftSnapshot | null {
 
 export function saveFastCreateDraft(snapshot: FastCreateDraftSnapshot) {
   try {
-    sessionStorage.setItem(FAST_CREATE_DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
+    sessionStorage.setItem(
+      FAST_CREATE_DRAFT_STORAGE_KEY,
+      JSON.stringify({ ...snapshot, categorySelected: !!snapshot.categoryKey }),
+    );
   } catch {
     /* sessionStorage unavailable — draft simply won't survive navigation */
   }
@@ -132,6 +151,15 @@ export function fastCreateReadinessCategories(
     label: "Product name",
     state: draft.productName.trim() ? "pass" : "missing",
     nextAction: draft.productName.trim() ? null : "Enter a product name.",
+  });
+
+  categories.push({
+    key: "category",
+    label: "Category",
+    state: FAST_CREATE_PRODUCT_LINES.some(({ key }) => key === draft.categoryKey)
+      ? "pass"
+      : "missing",
+    nextAction: draft.categoryKey ? null : "Select a product line.",
   });
 
   categories.push({
