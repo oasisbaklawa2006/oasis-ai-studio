@@ -56,8 +56,9 @@ describe("ReadinessBar", () => {
     expect(label).toContain("Product name");
     expect(all.some((n) => String(n.props.className ?? "").includes("tabular-nums"))).toBe(true);
     const button = all.find((n) => n.type === "button");
-    expect(button).toBeDefined();
-    (button?.props.onClick as () => void)();
+    const onClick = button?.props.onClick;
+    if (typeof onClick !== "function") throw new Error("jump button has no click handler");
+    onClick();
     expect(jumped).toEqual(["Product name"]);
   });
 
