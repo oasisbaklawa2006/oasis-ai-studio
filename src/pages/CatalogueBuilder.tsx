@@ -62,9 +62,9 @@ import {
 import { buildCatalogueProductCard } from "@/features/catalogueBuilder/productCardBuilder";
 import { isSelectedCatalogueProductAvailable } from "@/features/catalogueBuilder/productSelection";
 import {
-  DIFF_MARKER_LABEL,
   diffAgainstTemplate,
   planTemplateClone,
+  summarizeDiff,
 } from "@/features/catalogueBuilder/templateClone";
 import {
   CATALOGUE_COLLECTION_TYPES,
@@ -567,7 +567,9 @@ export default function CatalogueBuilder() {
                       <input
                         type="checkbox"
                         checked={lockConfirmed}
-                        onChange={(e) => setLockConfirmed(e.target.checked)}
+                        onChange={(e) => {
+                          setLockConfirmed(e.target.checked);
+                        }}
                       />
                       <span>
                         The copy keeps the Zero-Modification Asset Protection Lock; no imagery is
@@ -591,19 +593,14 @@ export default function CatalogueBuilder() {
                     {cloneDiff && (
                       <div role="status" aria-live="polite" className="type-meta space-y-1">
                         <p>Compared with “{cloneSource?.templateTitle}”</p>
-                        {(["added", "removed", "moved", "featured_changed"] as const).map(
-                          (marker) =>
-                            cloneDiff.counts[marker] > 0 && (
-                              <p key={marker} className="tabular-nums">
-                                {DIFF_MARKER_LABEL[marker]}: {cloneDiff.counts[marker]}
-                              </p>
-                            ),
+                        {summarizeDiff(cloneDiff.counts).map((row) => (
+                          <p key={row.marker} className="tabular-nums">
+                            {row.label}: {row.count}
+                          </p>
+                        ))}
+                        {summarizeDiff(cloneDiff.counts).length === 0 && (
+                          <p>No changes from the template yet.</p>
                         )}
-                        {cloneDiff.counts.added +
-                          cloneDiff.counts.removed +
-                          cloneDiff.counts.moved +
-                          cloneDiff.counts.featured_changed ===
-                          0 && <p>No changes from the template yet.</p>}
                       </div>
                     )}
                   </div>

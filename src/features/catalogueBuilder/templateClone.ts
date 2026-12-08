@@ -110,3 +110,17 @@ export const DIFF_MARKER_LABEL: Record<Exclude<DiffMarker, "unchanged">, string>
   moved: "↕ Moved",
   featured_changed: "★ Featured changed",
 };
+
+/** Non-zero change counts, in display order, for rendering diff markers. */
+export function summarizeDiff(counts: Record<DiffMarker, number>) {
+  return [
+    { marker: "added" as const, label: DIFF_MARKER_LABEL.added, count: counts.added },
+    { marker: "removed" as const, label: DIFF_MARKER_LABEL.removed, count: counts.removed },
+    { marker: "moved" as const, label: DIFF_MARKER_LABEL.moved, count: counts.moved },
+    {
+      marker: "featured_changed" as const,
+      label: DIFF_MARKER_LABEL.featured_changed,
+      count: counts.featured_changed,
+    },
+  ].filter((row) => row.count > 0);
+}

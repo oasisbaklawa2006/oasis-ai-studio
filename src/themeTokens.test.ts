@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const css = readFileSync("src/index.css", "utf8");
@@ -60,23 +60,19 @@ it("uses a 2px espresso focus ring with a 2px offset and no teal/pink themes", (
   expect(css).not.toMatch(/teal|pink|magenta|fuchsia/i);
 });
 
+const sources = import.meta.glob("/src/**/*.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
 it("keeps component colours on semantic tokens (no raw Tailwind palette families)", () => {
-  const offenders: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) walk(path);
-      else if (/\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name)) {
-        const text = readFileSync(path, "utf8");
-        if (
-          /\b(?:text|bg|border|ring)-(?:red|green|amber|yellow|emerald|blue|sky|indigo|purple|violet|orange|lime|cyan|pink|rose|fuchsia|teal)-\d/.test(
-            text,
-          )
-        )
-          offenders.push(path);
-      }
-    }
-  };
-  walk("src");
+  const rawPalette =
+    /\b(?:text|bg|border|ring)-(?:red|green|amber|yellow|emerald|blue|sky|indigo|purple|violet|orange|lime|cyan|pink|rose|fuchsia|teal)-\d/;
+  const offenders = Object.entries(sources)
+    .filter(([path]) => !path.endsWith(".test.tsx"))
+    .filter(([, text]) => rawPalette.test(text))
+    .map(([path]) => path);
+  expect(Object.keys(sources).length).toBeGreaterThan(50);
   expect(offenders).toEqual([]);
 });

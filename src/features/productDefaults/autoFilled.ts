@@ -32,9 +32,9 @@ export function describeAutoFilledDefaults(
   key: FastCreateCategoryKey | "" | null | undefined,
 ): AutoFilledField[] {
   if (!key || key === "other") return [];
-  const defaults = getCategoryDefaults(key);
+  const preset = new Map<string, unknown>(Object.entries(getCategoryDefaults(key)));
   return LABELS.flatMap(([field, label]) => {
-    const value = defaults[field];
+    const value = preset.get(field);
     return value === undefined || value === "" ? [] : [{ field, label, value: String(value) }];
   });
 }

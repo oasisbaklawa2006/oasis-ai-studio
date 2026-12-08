@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffAgainstTemplate, planTemplateClone } from "./templateClone";
+import { diffAgainstTemplate, planTemplateClone, summarizeDiff } from "./templateClone";
 
 const item = (product_id: string, sort_order: number, is_featured = false) => ({
   product_id,
@@ -71,5 +71,25 @@ describe("diffAgainstTemplate", () => {
     const same = diffAgainstTemplate(template, template);
     expect(same.counts.unchanged).toBe(2);
     expect(same.counts.added + same.counts.removed + same.counts.moved).toBe(0);
+  });
+});
+
+describe("summarizeDiff", () => {
+  it("returns only non-zero markers in display order with labels", () => {
+    const rows = summarizeDiff({
+      added: 2,
+      removed: 0,
+      moved: 1,
+      featured_changed: 0,
+      unchanged: 9,
+    });
+    expect(rows.map((r) => [r.marker, r.count])).toEqual([
+      ["added", 2],
+      ["moved", 1],
+    ]);
+    expect(rows[0].label).toBe("+ Added");
+    expect(
+      summarizeDiff({ added: 0, removed: 0, moved: 0, featured_changed: 0, unchanged: 3 }),
+    ).toEqual([]);
   });
 });

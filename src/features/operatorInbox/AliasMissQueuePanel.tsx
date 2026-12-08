@@ -14,7 +14,7 @@ type Status = { tone: "ready" | "error"; text: string };
 export function AliasMissQueuePanel({ messages }: { messages: readonly InboundWhatsAppMessage[] }) {
   const entries = buildAliasMissQueue(messages);
   const [busy, setBusy] = useState<string | null>(null);
-  const [status, setStatus] = useState<Record<string, Status>>({});
+  const [status, setStatus] = useState<Map<string, Status>>(() => new Map());
 
   const propose = async (entry: AliasMissEntry, candidate: RuntimeAlternative) => {
     setBusy(entry.key);
@@ -25,12 +25,14 @@ export function AliasMissQueuePanel({ messages }: { messages: readonly InboundWh
       targetRecordId: null,
     });
     setBusy(null);
-    setStatus((prev) => ({
-      ...prev,
-      [entry.key]: result.ok
-        ? { tone: "ready", text: `Proposed for review → ${candidate.sku}` }
-        : { tone: "error", text: result.message },
-    }));
+    setStatus((prev) =>
+      new Map(prev).set(
+        entry.key,
+        result.ok
+          ? { tone: "ready", text: `Proposed for review → ${candidate.sku}` }
+          : { tone: "error", text: result.message },
+      ),
+    );
   };
 
   return (
@@ -70,15 +72,15 @@ export function AliasMissQueuePanel({ messages }: { messages: readonly InboundWh
                   ))}
                 </div>
               )}
-              {status[entry.key] && (
+              {status.get(entry.key) !== undefined && (
                 <p
                   role="status"
                   aria-live="polite"
                   className={`type-meta mt-2 inline-block rounded px-2 py-1 ${
-                    status[entry.key].tone === "ready" ? "status-ready" : "status-error"
+                    status.get(entry.key)?.tone === "ready" ? "status-ready" : "status-error"
                   }`}
                 >
-                  {status[entry.key].text}
+                  {status.get(entry.key)?.text}
                 </p>
               )}
             </li>
