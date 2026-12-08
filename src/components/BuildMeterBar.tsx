@@ -25,7 +25,7 @@ export function BuildMeterBar({ score, categories, onChipClick, sticky }: BuildM
         <div className="flex items-baseline gap-2">
           <span className="text-lg font-semibold text-foreground">{status.score}%</span>
           <span
-            className={`text-xs font-medium ${status.meetsThreshold ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
+            className={`text-xs font-medium ${status.meetsThreshold ? "text-success dark:text-success" : "text-warning dark:text-warning"}`}
           >
             {status.headline}
           </span>
@@ -35,7 +35,7 @@ export function BuildMeterBar({ score, categories, onChipClick, sticky }: BuildM
 
       <div className="relative h-2 rounded-full bg-muted overflow-hidden">
         <div
-          className={`h-full rounded-full ${status.meetsThreshold ? "bg-emerald-500" : "bg-amber-500"}`}
+          className={`h-full rounded-full ${status.meetsThreshold ? "bg-success" : "bg-warning"}`}
           style={{ width: `${status.score}%` }}
         />
         <div

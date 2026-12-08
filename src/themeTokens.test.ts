@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const css = readFileSync("src/index.css", "utf8");
@@ -58,4 +58,25 @@ it("uses a 2px espresso focus ring with a 2px offset and no teal/pink themes", (
   expect(css).toContain("--ring: var(--text-primary)");
   expect(css).not.toMatch(/184\s+60%\s+18%|#0a221c/i);
   expect(css).not.toMatch(/teal|pink|magenta|fuchsia/i);
+});
+
+it("keeps component colours on semantic tokens (no raw Tailwind palette families)", () => {
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name)) {
+        const text = readFileSync(path, "utf8");
+        if (
+          /\b(?:text|bg|border|ring)-(?:red|green|amber|yellow|emerald|blue|sky|indigo|purple|violet|orange|lime|cyan|pink|rose|fuchsia|teal)-\d/.test(
+            text,
+          )
+        )
+          offenders.push(path);
+      }
+    }
+  };
+  walk("src");
+  expect(offenders).toEqual([]);
 });

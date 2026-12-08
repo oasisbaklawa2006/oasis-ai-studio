@@ -2,6 +2,7 @@ import { ArrowRight, ImagePlus, Loader2, Plus, Sparkles, Trash2, Zap } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { AutoFilledNote } from "@/components/AutoFilledNote";
 import { BuildMeterBar } from "@/components/BuildMeterBar";
 import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner";
 import { FastCreateIntakePanel } from "@/components/FastCreateIntakePanel";
@@ -467,7 +468,7 @@ const FastCreateProduct = () => {
     <>
       <CatalogueWriteModeBanner />
       {bucketStatus && (
-        <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+        <div className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning dark:text-warning">
           <strong>Media bucket:</strong> {bucketStatus}
           <div className="text-xs mt-1 text-muted-foreground">{MEDIA_BUCKET_OWNER_ACTION}</div>
         </div>
@@ -586,6 +587,8 @@ const FastCreateProduct = () => {
             </select>
           </div>
 
+          <AutoFilledNote categoryKey={draft.categoryKey} />
+
           {requirements.requiresPackaging && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -624,12 +627,12 @@ const FastCreateProduct = () => {
                 </option>
               </select>
               {packagingRulesError && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-warning dark:text-warning">
                   Packaging options loaded with a warning: {packagingRulesError}
                 </p>
               )}
               {packagingBlocked && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-warning dark:text-warning">
                   No packaging selected — SKU generation and create are blocked until packaging is
                   chosen or a missing option is added to the taxonomy.
                 </p>
@@ -743,7 +746,7 @@ const FastCreateProduct = () => {
             ) : skuError ? (
               <p className="text-destructive text-xs">{skuError}</p>
             ) : packagingBlocked ? (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-warning dark:text-warning">
                 SKU invalid — fix packaging/category before approval.
               </p>
             ) : (
@@ -831,7 +834,7 @@ const FastCreateProduct = () => {
                   </div>
                 </div>
               </div>
-              <p className="text-[10px] text-amber-700 dark:text-amber-400">
+              <p className="text-[10px] text-warning dark:text-warning">
                 Suggested default only — requires compliance review.
               </p>
 

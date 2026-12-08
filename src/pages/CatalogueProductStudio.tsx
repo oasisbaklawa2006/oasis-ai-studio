@@ -328,29 +328,30 @@ const QUEUE_FILTER_OPTIONS: { key: WorkQueueStatus | "all" | "recent"; label: st
 
 const WORK_QUEUE_STATUS_BADGE_CLASS: Record<WorkQueueStatus, string> = {
   needs_truth: "bg-destructive/10 text-destructive border-destructive/40",
-  ready_for_generation: "bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-400/40",
+  ready_for_generation:
+    "bg-muted text-secondary-foreground dark:text-secondary-foreground border-border",
   draft: "bg-muted text-muted-foreground border-border",
-  under_review: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40",
+  under_review: "bg-warning/10 text-warning dark:text-warning border-warning/40",
   rejected: "bg-destructive/10 text-destructive border-destructive/40",
-  approved: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-400/40",
+  approved: "bg-success/10 text-success dark:text-success border-success/40",
 };
 
 const DRAFT_STATUS_BADGE_CLASS: Record<CatalogueDraftStatus, string> = {
   DRAFT: "bg-muted text-muted-foreground border-border",
-  UNDER_REVIEW: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40",
-  APPROVED: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-400/40",
+  UNDER_REVIEW: "bg-warning/10 text-warning dark:text-warning border-warning/40",
+  APPROVED: "bg-success/10 text-success dark:text-success border-success/40",
   REJECTED: "bg-destructive/10 text-destructive border-destructive/40",
 };
 
 const STATE_TEXT_COLOR: Record<ReadinessState, string> = {
-  pass: "text-emerald-600",
-  warn: "text-amber-600",
+  pass: "text-success",
+  warn: "text-warning",
   missing: "text-destructive",
 };
 
 const STATE_BADGE_CLASS: Record<ReadinessState, string> = {
-  pass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-400/40",
-  warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40",
+  pass: "bg-success/10 text-success dark:text-success border-success/40",
+  warn: "bg-warning/10 text-warning dark:text-warning border-warning/40",
   missing: "bg-destructive/10 text-destructive border-destructive/40",
 };
 
@@ -1623,7 +1624,7 @@ export default function CatalogueProductStudio() {
                           {hasUnsavedChanges && (
                             <Badge
                               variant="outline"
-                              className="text-[9px] uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40"
+                              className="text-[9px] uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
                             >
                               <PencilLine size={10} className="mr-1" /> Unsaved
                             </Badge>
@@ -1730,7 +1731,7 @@ export default function CatalogueProductStudio() {
                           <ImageIcon
                             size={12}
                             className={
-                              mediaSummary.heroUrl ? "text-emerald-600" : "text-muted-foreground/40"
+                              mediaSummary.heroUrl ? "text-success" : "text-muted-foreground/40"
                             }
                           />
                           {mediaSummary.heroUrl ? "Present" : "Not set"}
@@ -1835,7 +1836,7 @@ export default function CatalogueProductStudio() {
                         {hasUnsavedChanges && (
                           <Badge
                             variant="outline"
-                            className="text-[9px] uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40"
+                            className="text-[9px] uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
                           >
                             <PencilLine size={10} className="mr-1" /> Unsaved changes
                           </Badge>
@@ -2211,7 +2212,7 @@ export default function CatalogueProductStudio() {
                             </div>
                           </div>
                           {aiGenerationBlocked && (
-                            <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                            <p className="text-[10px] text-warning dark:text-warning">
                               Complete Step 1 (Complete Truth) first — core product identity is
                               missing.
                             </p>
@@ -2222,7 +2223,7 @@ export default function CatalogueProductStudio() {
                             </div>
                           )}
                           {aiGenerationState === "success" && (
-                            <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                            <p className="text-[10px] text-success dark:text-success">
                               AI draft generated — review each field below before saving.
                             </p>
                           )}
@@ -2249,7 +2250,7 @@ export default function CatalogueProductStudio() {
                                     {blockIsEdited && (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] uppercase bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-400/40"
+                                        className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                       >
                                         Edited
                                       </Badge>
@@ -2277,7 +2278,7 @@ export default function CatalogueProductStudio() {
                                 value={editor.content[block.key]}
                                 onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                 rows={block.key === "long_description" ? 4 : 2}
-                                className={`text-xs ${blockIsMissing ? "border-amber-400/60 bg-amber-500/5 text-amber-800 dark:text-amber-300" : ""}`}
+                                className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
                                 disabled={textLocked || draftLoading}
                               />
                             </div>
@@ -2326,7 +2327,7 @@ export default function CatalogueProductStudio() {
                                       {blockIsEdited && (
                                         <Badge
                                           variant="outline"
-                                          className="text-[9px] uppercase bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-400/40"
+                                          className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                         >
                                           Edited
                                         </Badge>
@@ -2356,7 +2357,7 @@ export default function CatalogueProductStudio() {
                                   value={editor.content[block.key]}
                                   onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                   rows={2}
-                                  className={`text-xs ${blockIsMissing ? "border-amber-400/60 bg-amber-500/5 text-amber-800 dark:text-amber-300" : ""}`}
+                                  className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
                                   disabled={textLocked || draftLoading}
                                 />
                               </div>
@@ -2446,7 +2447,7 @@ export default function CatalogueProductStudio() {
                                     {blockIsEdited && (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] uppercase bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-400/40"
+                                        className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                       >
                                         Edited
                                       </Badge>
@@ -2470,7 +2471,7 @@ export default function CatalogueProductStudio() {
                                 value={editor.prompts[block.key]}
                                 onChange={(e) => updatePromptBlock(block.key, e.target.value)}
                                 rows={2}
-                                className={`text-xs ${blockIsMissing ? "border-amber-400/60 bg-amber-500/5 text-amber-800 dark:text-amber-300" : ""}`}
+                                className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
                                 disabled={textLocked || draftLoading}
                               />
                               <div className="flex flex-wrap items-center gap-1.5">

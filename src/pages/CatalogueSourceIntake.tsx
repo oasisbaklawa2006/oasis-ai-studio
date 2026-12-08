@@ -225,9 +225,9 @@ export default function CatalogueSourceIntake() {
         }
       />
 
-      <Card className="mb-6 border-amber-500/40 bg-amber-500/5">
+      <Card className="mb-6 border-warning/40 bg-warning/10">
         <CardContent className="flex gap-3 p-4 sm:p-5">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="space-y-1 text-sm">
             <p className="font-medium">Product creation authority is disabled.</p>
             <p className="text-muted-foreground">
@@ -504,8 +504,8 @@ export default function CatalogueSourceIntake() {
                 />
               </div>
 
-              <div className="flex gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+              <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-muted-foreground">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
                 <p>
                   Candidate prices, names, SKUs, media or descriptions remain source evidence only.
                   They do not become product master or D2C commerce authority through this intake.

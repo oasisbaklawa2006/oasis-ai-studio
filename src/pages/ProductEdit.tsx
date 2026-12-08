@@ -3309,7 +3309,7 @@ const ProductEdit = () => {
               />
             </div>
             {catalogueReadySaveGate.allowed !== true && (
-              <ul className="text-[11px] text-amber-700 dark:text-amber-400 space-y-0.5 list-disc pl-4">
+              <ul className="text-[11px] text-warning dark:text-warning space-y-0.5 list-disc pl-4">
                 {catalogueReadySaveGate.blockers.map((b) => (
                   <li key={b}>{blockerAction(b)}</li>
                 ))}

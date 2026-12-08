@@ -62,6 +62,11 @@ import {
 import { buildCatalogueProductCard } from "@/features/catalogueBuilder/productCardBuilder";
 import { isSelectedCatalogueProductAvailable } from "@/features/catalogueBuilder/productSelection";
 import {
+  DIFF_MARKER_LABEL,
+  diffAgainstTemplate,
+  planTemplateClone,
+} from "@/features/catalogueBuilder/templateClone";
+import {
   CATALOGUE_COLLECTION_TYPES,
   type CatalogueCollectionItemRow,
   type CatalogueCollectionRow,
@@ -101,6 +106,12 @@ export default function CatalogueBuilder() {
   const requestedProductId = searchParams.get("product")?.trim() ?? "";
   const [collections, setCollections] = useState<CatalogueCollectionRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [lockConfirmed, setLockConfirmed] = useState(false);
+  const [cloneSource, setCloneSource] = useState<{
+    cloneId: string;
+    templateTitle: string;
+    templateItems: CatalogueCollectionItemRow[];
+  } | null>(null);
   const [items, setItems] = useState<CatalogueCollectionItemRow[]>([]);
   const [itemsLoadedFor, setItemsLoadedFor] = useState<string | null>(null);
   const [products, setProducts] = useState<Array<Record<string, unknown> & { id: string }>>([]);
@@ -287,6 +298,48 @@ export default function CatalogueBuilder() {
       toast.error(error instanceof Error ? error.message : "Could not create collection");
     }
   };
+
+  const handleCloneAsDraft = async () => {
+    if (!collectionsAvailable || !activeCollection) return;
+    const plan = planTemplateClone(activeCollection, items, {
+      assetProtectionLockConfirmed: lockConfirmed,
+    });
+    if (!plan.ok) {
+      toast.error(plan.message);
+      return;
+    }
+    try {
+      const copy = await createCollection({
+        title: plan.title,
+        catalogue_type: activeCollection.catalogue_type,
+        channel: activeCollection.channel,
+      });
+      for (const item of plan.items) {
+        await addProductToCollection({
+          collectionId: copy.id,
+          productId: item.product_id,
+          sortOrder: item.sort_order,
+          isFeatured: item.is_featured,
+        });
+      }
+      setCloneSource({
+        cloneId: copy.id,
+        templateTitle: activeCollection.title,
+        templateItems: items,
+      });
+      setCollections((prev) => [copy, ...prev]);
+      setActiveId(copy.id);
+      setLockConfirmed(false);
+      toast.success("Draft copy created. Promotion and print validation still apply.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clone collection");
+    }
+  };
+
+  const cloneDiff =
+    cloneSource && activeId === cloneSource.cloneId
+      ? diffAgainstTemplate(cloneSource.templateItems, items)
+      : null;
 
   const handleAddProduct = async () => {
     if (!collectionsAvailable || !activeId || !canAddSelectedProduct) return;
@@ -507,6 +560,54 @@ export default function CatalogueBuilder() {
                   <Plus className="h-4 w-4 mr-1" />
                   Create collection
                 </Button>
+                {activeCollection && (
+                  <div className="space-y-2 border-t pt-3" data-testid="clone-template">
+                    <p className="type-eyebrow text-muted-foreground">Template</p>
+                    <label className="type-caption flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={lockConfirmed}
+                        onChange={(e) => setLockConfirmed(e.target.checked)}
+                      />
+                      <span>
+                        The copy keeps the Zero-Modification Asset Protection Lock; no imagery is
+                        changed.
+                      </span>
+                    </label>
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCloneAsDraft}
+                      disabled={loading || !collectionsAvailable}
+                    >
+                      Clone as draft
+                    </Button>
+                    <p className="type-caption text-muted-foreground">
+                      Only an approved (published) collection can be cloned. The copy is a draft
+                      with the same products and order; share links, overrides and print versions
+                      are not copied.
+                    </p>
+                    {cloneDiff && (
+                      <div role="status" aria-live="polite" className="type-meta space-y-1">
+                        <p>Compared with “{cloneSource?.templateTitle}”</p>
+                        {(["added", "removed", "moved", "featured_changed"] as const).map(
+                          (marker) =>
+                            cloneDiff.counts[marker] > 0 && (
+                              <p key={marker} className="tabular-nums">
+                                {DIFF_MARKER_LABEL[marker]}: {cloneDiff.counts[marker]}
+                              </p>
+                            ),
+                        )}
+                        {cloneDiff.counts.added +
+                          cloneDiff.counts.removed +
+                          cloneDiff.counts.moved +
+                          cloneDiff.counts.featured_changed ===
+                          0 && <p>No changes from the template yet.</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
