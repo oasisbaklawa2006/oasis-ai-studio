@@ -20,6 +20,7 @@ import { ChannelPricingRules } from "@/components/ChannelPricingRules";
 import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
+import { ReadinessBar } from "@/components/ReadinessBar";
 import { SkuBuilder } from "@/components/SkuBuilder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -2065,21 +2066,18 @@ const ProductEdit = () => {
         </div>
       )}
 
-      {missing.length > 0 && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-          <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
-          <div>
-            <span className="font-medium">
-              {isContributorMode ? "Draft needs:" : "Fix missing fields:"}
-            </span>{" "}
-            <ul className="list-disc pl-4">
-              {missing.map((item) => (
-                <li key={item}>{blockerAction(item)}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
+      <ReadinessBar
+        blockers={missing}
+        renderBlocker={blockerAction}
+        onJumpFirst={(blocker) => {
+          const target = editorBlockerTarget(blocker);
+          if (!target) return;
+          if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
+          setTab(target.tab);
+          setFocusRequest(target);
+        }}
+        readyLabel={isContributorMode ? "Draft essentials complete" : "Core essentials complete"}
+      />
 
       {(dirty || isContributorMode) && (
         <div className="mb-4">
