@@ -47,7 +47,9 @@ export function ReadinessBar({
           <button
             type="button"
             className="type-meta ml-auto rounded-md border border-current px-3 py-1 hover:bg-[hsl(var(--hover-subtle))]"
-            onClick={() => onJumpFirst(blockers[0])}
+            onClick={() => {
+              onJumpFirst(blockers[0]);
+            }}
           >
             Jump to first blocker
           </button>
