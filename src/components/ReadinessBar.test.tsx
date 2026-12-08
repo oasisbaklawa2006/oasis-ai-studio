@@ -1,40 +1,69 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { Children, isValidElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { ReadinessBar } from "./ReadinessBar";
+import { ReadinessBar, type ReadinessBarProps } from "./ReadinessBar";
 
-const has = (markup: string, text: string): boolean => markup.includes(text);
+type Node = { props: Record<string, unknown>; type: unknown };
+
+/** Collects every element in the (hook-free) component's returned tree. */
+function elements(node: ReactNode, out: Node[] = []): Node[] {
+  if (!isValidElement(node)) return out;
+  const el = node as unknown as Node;
+  out.push(el);
+  for (const child of Children.toArray(el.props.children as ReactNode)) elements(child, out);
+  return out;
+}
+
+function text(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (!isValidElement(node)) return "";
+  const el = node as unknown as Node;
+  return Children.toArray(el.props.children as ReactNode)
+    .map(text)
+    .join("");
+}
+
+const render = (props: ReadinessBarProps) => {
+  const root = ReadinessBar(props);
+  return { root, all: elements(root), label: text(root) };
+};
 
 describe("ReadinessBar", () => {
-  it("shows Ready with icon and text, and no jump control, when nothing blocks", () => {
-    const html = renderToStaticMarkup(
-      <ReadinessBar blockers={[]} renderBlocker={(b) => b} onJumpFirst={() => {}} />,
-    );
-    expect(has(html, 'data-state="ready"')).toBe(true);
-    expect(has(html, "Ready")).toBe(true);
-    expect(has(html, "status-ready")).toBe(true);
-    expect(has(html, "Jump to first blocker")).toBe(false);
+  it("is ready, with icon + text and no jump control, when nothing blocks", () => {
+    const { root, all, label } = render({
+      blockers: [],
+      renderBlocker: (b) => b,
+      onJumpFirst: () => {},
+    });
+    const rootProps = (root as unknown as Node).props;
+    expect(rootProps["data-state"]).toBe("ready");
+    expect(String(rootProps.className)).toContain("status-ready");
+    expect(label).toContain("Ready");
+    expect(all.some((n) => n.type === "button")).toBe(false);
   });
 
-  it("lists blockers, counts them with tabular figures and offers a first-blocker jump", () => {
-    const html = renderToStaticMarkup(
-      <ReadinessBar
-        blockers={["Product name", "SKU"]}
-        renderBlocker={(b) => <span>{b}</span>}
-        onJumpFirst={() => {}}
-      />,
-    );
-    expect(has(html, 'data-state="blocked"')).toBe(true);
-    expect(has(html, "Blocked")).toBe(true);
-    expect(has(html, "2 blockers to resolve")).toBe(true);
-    expect(has(html, "tabular-nums")).toBe(true);
-    expect(has(html, "Product name")).toBe(true);
-    expect(has(html, "Jump to first blocker")).toBe(true);
-    expect(has(html, "status-warning")).toBe(true);
+  it("lists blockers with a tabular count and a first-blocker jump", () => {
+    const jumped: string[] = [];
+    const { root, all, label } = render({
+      blockers: ["Product name", "SKU"],
+      renderBlocker: (b) => b,
+      onJumpFirst: (b) => jumped.push(b),
+    });
+    const rootProps = (root as unknown as Node).props;
+    expect(rootProps["data-state"]).toBe("blocked");
+    expect(String(rootProps.className)).toContain("status-warning");
+    expect(label).toContain("Blocked");
+    expect(label).toContain("2 blockers to resolve");
+    expect(label).toContain("Product name");
+    expect(all.some((n) => String(n.props.className ?? "").includes("tabular-nums"))).toBe(true);
+    const button = all.find((n) => n.type === "button");
+    expect(button).toBeDefined();
+    (button?.props.onClick as () => void)();
+    expect(jumped).toEqual(["Product name"]);
   });
 
-  it("omits the jump control when no handler is supplied and pluralises one blocker", () => {
-    const html = renderToStaticMarkup(<ReadinessBar blockers={["SKU"]} renderBlocker={(b) => b} />);
-    expect(has(html, "1 blocker to resolve")).toBe(true);
-    expect(has(html, "Jump to first blocker")).toBe(false);
+  it("pluralises one blocker and omits the jump control without a handler", () => {
+    const { all, label } = render({ blockers: ["SKU"], renderBlocker: (b) => b });
+    expect(label).toContain("1 blocker to resolve");
+    expect(all.some((n) => n.type === "button")).toBe(false);
   });
 });
