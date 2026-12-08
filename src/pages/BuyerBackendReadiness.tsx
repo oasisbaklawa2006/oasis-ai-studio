@@ -24,12 +24,12 @@ const statusMeta: Record<
   ready: {
     label: "Ready",
     icon: CheckCircle2,
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    className: "bg-success/10 text-success border-success/40",
   },
   partial: {
     label: "Partial",
     icon: AlertTriangle,
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    className: "bg-warning/10 text-warning border-warning/40",
   },
   blocked: {
     label: "Blocked",
@@ -181,7 +181,7 @@ const BuyerBackendReadinessPage = () => {
       />
 
       {error && (
-        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
           <div className="font-medium">Readiness unavailable</div>
           <p className="mt-1 leading-relaxed">{error}</p>
         </div>
@@ -286,7 +286,7 @@ const BuyerBackendReadinessPage = () => {
           </span>
         </div>
 
-        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <div className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-warning">
           Stored legacy price and MOQ values are shown only as confirmation context. They are never
           treated as governed Buyer commercial facts and are not copied into approved pricing by
           this page.
@@ -295,7 +295,7 @@ const BuyerBackendReadinessPage = () => {
         {queueLoading ? (
           <p className="mt-5 text-sm text-muted-foreground">Loading owner-data gaps…</p>
         ) : queueError ? (
-          <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <div className="mt-5 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
             <div className="font-medium">Owner-data queue unavailable</div>
             <p className="mt-1">{queueError}</p>
             <p className="mt-1">
@@ -372,7 +372,7 @@ const BuyerBackendReadinessPage = () => {
                   <ul className="mt-2 space-y-1 text-sm">
                     {item.missing.map((missing) => (
                       <li key={missing} className="flex gap-2">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                         <span>{missing}</span>
                       </li>
                     ))}

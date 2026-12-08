@@ -6,6 +6,7 @@ import type {
   ProductUtteranceResolution,
   RuntimeAlternative,
 } from "@/features/productIntelligence/runtime";
+import { AliasMissQueuePanel } from "./AliasMissQueuePanel";
 import { DraftVisibilityPanel } from "./components/DraftVisibilityPanel";
 import { InboundMessageBubble } from "./components/InboundMessageBubble";
 import { createSalesOrderDraftFromOperator, recordOperatorDecision } from "./createSalesOrderDraft";
@@ -199,7 +200,7 @@ function MessageRow({ message, existingDraft, onDraftCreated }: MessageRowProps)
     <InboundMessageBubble message={message}>
       {loading && <p className="text-xs text-muted-foreground mt-2">Resolving product…</p>}
       {resolverError && !loading && (
-        <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">{resolverError}</p>
+        <p className="text-xs text-warning dark:text-warning mt-2">{resolverError}</p>
       )}
       {resolution && !loading && (
         <ProductSuggestionCard
@@ -214,7 +215,7 @@ function MessageRow({ message, existingDraft, onDraftCreated }: MessageRowProps)
       )}
       {confirming && <p className="text-xs text-muted-foreground mt-2">Confirming selection…</p>}
       {draftId && (
-        <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-2">
+        <p className="text-xs text-success dark:text-success mt-2">
           Sales order draft created: {draftId}
         </p>
       )}
@@ -315,8 +316,8 @@ export default function OperatorInboxPanel() {
       <div
         className={`rounded-lg border px-3 py-2 text-xs ${
           mode === "live"
-            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-            : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            ? "border-success/40 bg-success/10 text-success dark:text-success"
+            : "border-warning/40 bg-warning/10 text-warning dark:text-warning"
         }`}
         data-testid="inbox-feed-banner"
       >
@@ -343,6 +344,8 @@ export default function OperatorInboxPanel() {
             />
           ))}
       </div>
+
+      {inboxReady && <AliasMissQueuePanel messages={messages} />}
 
       <DraftVisibilityPanel
         drafts={drafts}

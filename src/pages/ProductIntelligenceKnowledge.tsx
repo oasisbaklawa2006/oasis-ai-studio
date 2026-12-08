@@ -279,12 +279,12 @@ export default function ProductIntelligenceKnowledgePage() {
         </div>
         <p className="text-sm text-muted-foreground">{catalogLabel}</p>
         {isFixture ? (
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-warning">
             Test fixture corpus — TEST_CANDIDATE only. NOT HANDOFF ELIGIBLE. Cannot become a live
             Core handoff candidate.
           </p>
         ) : (
-          <p className="text-xs text-emerald-800">
+          <p className="text-xs text-success">
             Live/canonical knowledge source — read-only product master and approved aliases.
           </p>
         )}
@@ -455,7 +455,7 @@ export default function ProductIntelligenceKnowledgePage() {
           <div className="rounded border border-dashed p-3 space-y-2">
             <p className="text-sm font-medium">{publicationUiLabel(handoffEvaluation.uiState)}</p>
             {handoffEvaluation.blockMessage ? (
-              <p className="text-sm text-amber-800">{handoffEvaluation.blockMessage}</p>
+              <p className="text-sm text-warning">{handoffEvaluation.blockMessage}</p>
             ) : null}
             {submissionError ? (
               <p className="text-sm text-destructive">
@@ -510,7 +510,7 @@ export default function ProductIntelligenceKnowledgePage() {
             <p className="font-mono text-xs break-all">idempotency {derivedIdempotencyKey}</p>
           ) : null}
           {isFixture ? (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-warning">
               Fixture source — regression/test candidate only. No live Core handoff.
             </p>
           ) : null}

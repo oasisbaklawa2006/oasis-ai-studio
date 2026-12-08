@@ -153,7 +153,7 @@ export default function UsersAccess() {
           Privileged changes require an AAL2-verified session and a recorded reason.
         </p>
       </div>
-      <div className="card-elevated p-4 mb-6 text-sm border-amber-500/40" role="note">
+      <div className="card-elevated p-4 mb-6 text-sm border-warning/40" role="note">
         <p>
           <strong>These roles do not yet change production data permissions.</strong> Product
           Master, media and variant writes remain governed by Core database rules (Core #407), and

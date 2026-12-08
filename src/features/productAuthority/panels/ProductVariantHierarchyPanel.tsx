@@ -62,7 +62,7 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
         </div>
       )}
       {canonical.validation.warnings.length > 0 && (
-        <div className="rounded-md border border-amber-400/40 bg-amber-500/5 p-2 text-xs text-amber-800 dark:text-amber-300">
+        <div className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning dark:text-warning">
           {canonical.validation.warnings.join(" · ")}
         </div>
       )}

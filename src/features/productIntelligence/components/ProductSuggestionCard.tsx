@@ -91,7 +91,7 @@ export function ProductSuggestionCard({
 
       {needsProductPick && (
         <p
-          className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2 py-1.5"
+          className="text-xs text-warning dark:text-warning bg-warning/10 border border-warning/40 rounded px-2 py-1.5"
           data-testid="clarification-required-banner"
         >
           Clarification required — select a product from the alternatives before confirming.
@@ -99,10 +99,7 @@ export function ProductSuggestionCard({
       )}
 
       {decided && operator.decision === "confirmed" && draftStatus && (
-        <p
-          className="text-xs text-emerald-800 dark:text-emerald-300"
-          data-testid="draft-status-banner"
-        >
+        <p className="text-xs text-success dark:text-success" data-testid="draft-status-banner">
           Draft {draftStatus.replace(/_/g, " ").toLowerCase()} ·{" "}
           {operator.selected_product_name ?? operator.selected_sku}
         </p>

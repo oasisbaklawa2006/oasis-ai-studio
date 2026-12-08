@@ -207,7 +207,7 @@ const PilotAliasReview = () => {
                     {collisionBadge(term.collision.level)}
                   </div>
                   {term.collision.level !== "none" && (
-                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="text-xs text-warning dark:text-warning">
                       {term.collision.reason}
                     </p>
                   )}

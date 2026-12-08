@@ -256,7 +256,7 @@ export function CentralSyncPreviewPanel({
         </p>
       )}
       {persistenceSource === "local_only" && (
-        <p className="text-xs text-orange-700 dark:text-orange-300">
+        <p className="text-xs text-warning dark:text-warning">
           Version history is being read from browser local storage — not authoritative.
         </p>
       )}

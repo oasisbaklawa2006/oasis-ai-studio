@@ -203,7 +203,7 @@ export function ComplianceAiPanel({
 
   return (
     <div className="space-y-4">
-      <Alert variant="default" className="border-amber-500/40 bg-amber-500/5">
+      <Alert variant="default" className="border-warning/40 bg-warning/10">
         <ShieldAlert className="h-4 w-4" />
         <AlertTitle>Compliance safety</AlertTitle>
         <AlertDescription>{AI_COMPLIANCE_UI_DISCLAIMER}</AlertDescription>

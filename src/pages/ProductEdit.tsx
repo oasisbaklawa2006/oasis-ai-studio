@@ -20,6 +20,7 @@ import { ChannelPricingRules } from "@/components/ChannelPricingRules";
 import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
+import { ReadinessBar } from "@/components/ReadinessBar";
 import { SkuBuilder } from "@/components/SkuBuilder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1546,7 +1547,9 @@ const ProductEdit = () => {
     return m;
   }, [form, isContributorMode]);
 
-  const blockerAction = (message: string) => {
+  // Single availability rule shared by blocker links and the readiness-bar jump, so a
+  // hidden/inactive tab (e.g. private label when not applicable) is never selected.
+  const blockerJumpTarget = (message: string) => {
     const target = editorBlockerTarget(message);
     if (
       !target ||
@@ -1554,17 +1557,26 @@ const ProductEdit = () => {
       (target.tab === "private_label" && !showPrivateLabel) ||
       (target.tab === "channels" && isNew)
     )
-      return message;
+      return null;
+    return target;
+  };
+
+  const jumpToBlocker = (message: string) => {
+    const target = blockerJumpTarget(message);
+    if (!target) return;
+    if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
+    setTab(target.tab);
+    setFocusRequest(target);
+  };
+
+  const blockerAction = (message: string) => {
+    if (!blockerJumpTarget(message)) return message;
 
     return (
       <button
         type="button"
         className="text-left underline underline-offset-2"
-        onClick={() => {
-          if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
-          setTab(target.tab);
-          setFocusRequest(target);
-        }}
+        onClick={() => jumpToBlocker(message)}
       >
         {message}
       </button>
@@ -2065,21 +2077,13 @@ const ProductEdit = () => {
         </div>
       )}
 
-      {missing.length > 0 && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-          <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
-          <div>
-            <span className="font-medium">
-              {isContributorMode ? "Draft needs:" : "Fix missing fields:"}
-            </span>{" "}
-            <ul className="list-disc pl-4">
-              {missing.map((item) => (
-                <li key={item}>{blockerAction(item)}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
+      <ReadinessBar
+        blockers={missing}
+        renderBlocker={blockerAction}
+        onJumpFirst={jumpToBlocker}
+        firstActionable={missing.find((item) => blockerJumpTarget(item) !== null)}
+        readyLabel={isContributorMode ? "Draft essentials complete" : "Core essentials complete"}
+      />
 
       {(dirty || isContributorMode) && (
         <div className="mb-4">
@@ -3305,7 +3309,7 @@ const ProductEdit = () => {
               />
             </div>
             {catalogueReadySaveGate.allowed !== true && (
-              <ul className="text-[11px] text-amber-700 dark:text-amber-400 space-y-0.5 list-disc pl-4">
+              <ul className="text-[11px] text-warning dark:text-warning space-y-0.5 list-disc pl-4">
                 {catalogueReadySaveGate.blockers.map((b) => (
                   <li key={b}>{blockerAction(b)}</li>
                 ))}

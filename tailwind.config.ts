@@ -20,8 +20,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Libre Caslon Text", "Georgia", "serif"],
-        sans: ["Hanken Grotesk", "system-ui", "sans-serif"],
+        display: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Inter", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

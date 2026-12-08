@@ -4,15 +4,14 @@ import type { evaluatePackagingLabelReadiness } from "@/features/productAuthorit
 
 const STATUS_BADGE_CLASS: Record<LabelReadinessResult["overallStatus"], string> = {
   Draft: "bg-muted text-muted-foreground border-border",
-  "Needs review": "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40",
-  "Ready for label designer":
-    "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-400/40",
-  Approved: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/40",
+  "Needs review": "bg-warning/10 text-warning dark:text-warning border-warning/40",
+  "Ready for label designer": "bg-success/10 text-success dark:text-success border-success/40",
+  Approved: "bg-success/10 text-success dark:text-success border-success/40",
 };
 
 const CATEGORY_BADGE_CLASS: Record<string, string> = {
-  pass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-400/40",
-  warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40",
+  pass: "bg-success/10 text-success dark:text-success border-success/40",
+  warn: "bg-warning/10 text-warning dark:text-warning border-warning/40",
   missing: "bg-destructive/10 text-destructive border-destructive/40",
   not_applicable: "bg-muted text-muted-foreground border-border",
 };
@@ -154,7 +153,7 @@ export function LabelReadinessPanel({
               <Badge
                 key={g.key}
                 variant="outline"
-                className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-400/40"
+                className="bg-warning/10 text-warning dark:text-warning border-warning/40"
                 title={g.note}
               >
                 {g.label}
