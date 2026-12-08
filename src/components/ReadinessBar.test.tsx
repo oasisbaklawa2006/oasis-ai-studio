@@ -47,6 +47,7 @@ describe("ReadinessBar", () => {
       blockers: ["Product name", "SKU"],
       renderBlocker: (b) => b,
       onJumpFirst: (b) => jumped.push(b),
+      firstActionable: "SKU",
     });
     const rootProps = (root as unknown as Node).props;
     expect(rootProps["data-state"]).toBe("blocked");
@@ -59,12 +60,33 @@ describe("ReadinessBar", () => {
     const onClick = button?.props.onClick;
     if (typeof onClick !== "function") throw new Error("jump button has no click handler");
     onClick();
-    expect(jumped).toEqual(["Product name"]);
+    expect(jumped).toEqual(["SKU"]);
   });
 
   it("pluralises one blocker and omits the jump control without a handler", () => {
     const { all, label } = render({ blockers: ["SKU"], renderBlocker: (b) => b });
     expect(label).toContain("1 blocker to resolve");
     expect(all.some((n) => n.type === "button")).toBe(false);
+  });
+
+  it("omits the jump control when no blocker is actionable (hidden tab)", () => {
+    const { all } = render({
+      blockers: ["Private label MOQ & cost"],
+      renderBlocker: (b) => b,
+      onJumpFirst: () => {},
+    });
+    expect(all.some((n) => n.type === "button")).toBe(false);
+  });
+
+  it("announces status through a polite live region that excludes the button", () => {
+    const { all } = render({
+      blockers: ["SKU"],
+      renderBlocker: (b) => b,
+      onJumpFirst: () => {},
+      firstActionable: "SKU",
+    });
+    const live = all.find((n) => n.props["aria-live"] === "polite");
+    expect(live?.props.role).toBe("status");
+    expect(elements(live as unknown as ReactNode).some((n) => n.type === "button")).toBe(false);
   });
 });

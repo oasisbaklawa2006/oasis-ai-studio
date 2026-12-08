@@ -1547,7 +1547,9 @@ const ProductEdit = () => {
     return m;
   }, [form, isContributorMode]);
 
-  const blockerAction = (message: string) => {
+  // Single availability rule shared by blocker links and the readiness-bar jump, so a
+  // hidden/inactive tab (e.g. private label when not applicable) is never selected.
+  const blockerJumpTarget = (message: string) => {
     const target = editorBlockerTarget(message);
     if (
       !target ||
@@ -1555,17 +1557,26 @@ const ProductEdit = () => {
       (target.tab === "private_label" && !showPrivateLabel) ||
       (target.tab === "channels" && isNew)
     )
-      return message;
+      return null;
+    return target;
+  };
+
+  const jumpToBlocker = (message: string) => {
+    const target = blockerJumpTarget(message);
+    if (!target) return;
+    if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
+    setTab(target.tab);
+    setFocusRequest(target);
+  };
+
+  const blockerAction = (message: string) => {
+    if (!blockerJumpTarget(message)) return message;
 
     return (
       <button
         type="button"
         className="text-left underline underline-offset-2"
-        onClick={() => {
-          if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
-          setTab(target.tab);
-          setFocusRequest(target);
-        }}
+        onClick={() => jumpToBlocker(message)}
       >
         {message}
       </button>
@@ -2069,13 +2080,8 @@ const ProductEdit = () => {
       <ReadinessBar
         blockers={missing}
         renderBlocker={blockerAction}
-        onJumpFirst={(blocker) => {
-          const target = editorBlockerTarget(blocker);
-          if (!target) return;
-          if (isAdvancedProductEditTab(target.tab)) setShowAdvancedTabs(true);
-          setTab(target.tab);
-          setFocusRequest(target);
-        }}
+        onJumpFirst={jumpToBlocker}
+        firstActionable={missing.find((item) => blockerJumpTarget(item) !== null)}
         readyLabel={isContributorMode ? "Draft essentials complete" : "Core essentials complete"}
       />
 

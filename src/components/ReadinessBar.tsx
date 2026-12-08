@@ -6,8 +6,13 @@ export type ReadinessBarProps = {
   blockers: readonly string[];
   /** Renders a blocker as an actionable control (e.g. jump to its owning tab/field). */
   renderBlocker: (blocker: string) => ReactNode;
-  /** Optional one-click jump to the first actionable blocker. */
+  /** One-click jump handler; receives the first *actionable* blocker. */
   onJumpFirst?: (blocker: string) => void;
+  /**
+   * First blocker whose owning tab/field is currently available. When omitted or
+   * empty the jump control is not rendered (never jump into a hidden/inactive tab).
+   */
+  firstActionable?: string;
   readyLabel?: string;
 };
 
@@ -19,6 +24,7 @@ export function ReadinessBar({
   blockers,
   renderBlocker,
   onJumpFirst,
+  firstActionable,
   readyLabel = "Core essentials complete",
 }: ReadinessBarProps) {
   const ready = blockers.length === 0;
@@ -37,18 +43,20 @@ export function ReadinessBar({
         ) : (
           <AlertTriangle aria-hidden="true" className="h-4 w-4" />
         )}
-        <span className="type-eyebrow">{ready ? "Ready" : "Blocked"}</span>
-        <span className="type-meta tabular-nums">
-          {ready
-            ? readyLabel
-            : `${blockers.length} blocker${blockers.length === 1 ? "" : "s"} to resolve`}
-        </span>
-        {!ready && onJumpFirst && (
+        <div role="status" aria-live="polite" className="flex items-center gap-3">
+          <span className="type-eyebrow">{ready ? "Ready" : "Blocked"}</span>
+          <span className="type-meta tabular-nums">
+            {ready
+              ? readyLabel
+              : `${blockers.length} blocker${blockers.length === 1 ? "" : "s"} to resolve`}
+          </span>
+        </div>
+        {!ready && onJumpFirst && firstActionable && (
           <button
             type="button"
             className="type-meta ml-auto rounded-md border border-current px-3 py-1 hover:bg-[hsl(var(--hover-subtle))]"
             onClick={() => {
-              onJumpFirst(blockers[0]);
+              onJumpFirst(firstActionable);
             }}
           >
             Jump to first blocker
