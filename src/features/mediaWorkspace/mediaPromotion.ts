@@ -105,7 +105,8 @@ export async function promoteMediaSubmission(draftId: string): Promise<Promotion
     });
     if (error) {
       const body = await bodyOf(error as InvokeError);
-      const code = body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
+      const code =
+        body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
       return { ok: false, message: messageFor(code) };
     }
     return interpretPromotionBody(data);
