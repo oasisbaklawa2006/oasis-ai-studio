@@ -140,6 +140,18 @@ describe("with promotion enabled", () => {
     });
   });
 
+  it("never confirms promotion from a failed HTTP response carrying a success body", async () => {
+    invoke.mockResolvedValue({
+      data: { ok: true },
+      error: { context: { json: async () => ({ ok: true, already_approved: true }) } },
+    });
+    expect(await approveMediaSubmission(DRAFT, staged)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/Refresh submissions/),
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("treats a 202 unknown outcome and an unreadable error body as failures", async () => {
     invoke.mockResolvedValue({ data: { error: "approval_outcome_unknown" }, error: null });
     expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
