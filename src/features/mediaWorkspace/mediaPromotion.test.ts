@@ -163,14 +163,13 @@ describe("success body must be self-consistent", () => {
   });
 
   it("keeps the message generic and never echoes response-supplied text", () => {
-    const out = interpretPromotionBody(
-      { ok: true, error: "boom", message: "<script>x</script>" },
-      DRAFT,
-    );
+    const hostile = "attacker-controlled-text";
+    const out = interpretPromotionBody({ ok: true, error: "boom", detail: hostile }, DRAFT);
     expect(out).toEqual({
       ok: false,
       message: "Promotion could not be confirmed. Refresh submissions before retrying.",
     });
+    expect(out.message).not.toContain(hostile);
   });
 });
 
