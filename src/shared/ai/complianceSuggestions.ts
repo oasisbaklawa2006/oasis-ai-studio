@@ -28,25 +28,6 @@ export function buildAiComplianceResponse(
   };
 }
 
-/** Heuristic placeholder until a model provider is wired — always suggestion-only. */
-export function buildHeuristicComplianceSuggestions(input: {
-  product_name?: string;
-  category?: string;
-}): AiComplianceResponse {
-  const name = (input.product_name ?? "").toLowerCase();
-  const isConfectionery = /chocolate|sweet|dragee|baklawa|confection/i.test(name);
-
-  return buildAiComplianceResponse({
-    hsn_code: isConfectionery ? "18069090" : "21069099",
-    gst_rate: isConfectionery ? "5" : "12",
-    shelf_life_days: "180",
-    ingredients: "AI draft — verify against recipe sheet.",
-    allergen_warnings: "May contain nuts, gluten, dairy — verify.",
-    nutritional_info: "Per 100g — values require lab verification.",
-    storage_instructions: "Store in a cool, dry place away from direct sunlight.",
-  });
-}
-
 function normalizeSuggestionPayload(raw: unknown): AiComplianceSuggestionPayload | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -108,23 +89,6 @@ function parseLegacyCentralComplianceResponse(
   if (row.approved === true) return null;
 
   return buildAiComplianceResponse(legacy);
-}
-
-/**
- * Use AI response when valid; otherwise heuristic suggestions (never throws).
- */
-export function resolveAiComplianceResponse(
-  data: unknown,
-  input: { product_name?: string; category?: string },
-): { response: AiComplianceResponse; usedHeuristic: boolean } {
-  const parsed = parseAiComplianceResponse(data);
-  if (parsed) {
-    return { response: parsed, usedHeuristic: false };
-  }
-  return {
-    response: buildHeuristicComplianceSuggestions(input),
-    usedHeuristic: true,
-  };
 }
 
 export function responseIncludesRequiredDisclaimer(response: AiComplianceResponse): boolean {

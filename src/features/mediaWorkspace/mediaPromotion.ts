@@ -15,9 +15,27 @@ export function isMediaPromotionEnabled(
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STAGING_PATH = /^products\/[^/\\]+\/submissions\/[^/\\]+$/;
+const STAGING_PATH = /^products\/([^/\\]+)\/submissions\/([^/\\]+)$/;
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/** The first non-empty value of two spellings of one field, or `conflict` when both are present and disagree. */
+function reconcile(a: unknown, b: unknown): string | null | "conflict" {
+  const left = text(a);
+  const right = text(b);
+  if (left !== null && right !== null && left.toLowerCase() !== right.toLowerCase()) {
+    return "conflict";
+  }
+  return left ?? right;
+}
 
 /**
  * Client-side preselection only (it decides which button path to use); Core re-verifies owner, folder and provenance.
@@ -27,12 +45,19 @@ export function isStagedPromotionCandidate(
   payload: Record<string, unknown> | null | undefined,
 ): boolean {
   if (!payload) return false;
-  const path = text(payload.storage_path) ?? text(payload.storagePath);
-  if (!path || !STAGING_PATH.test(path) || path.split("/").includes("..")) return false;
+  const path = reconcile(payload.storage_path, payload.storagePath);
+  if (path === null || path === "conflict" || hasControlCharacter(path)) return false;
+  const match = STAGING_PATH.exec(path);
+  if (!match || path.split("/").some((segment) => segment === ".." || segment === ".")) {
+    return false;
+  }
   const productId = text(payload.product_id);
   if (!productId || !UUID.test(productId)) return false;
+  // The staged folder must belong to the payload's own product; Core re-verifies, but a mismatch is never a candidate.
+  if (match[1].toLowerCase() !== productId.toLowerCase()) return false;
   if (text(payload.file_url) ?? text(payload.fileUrl)) return false;
-  const bucket = text(payload.bucket_id) ?? text(payload.storage_bucket);
+  const bucket = reconcile(payload.bucket_id, payload.storage_bucket);
+  if (bucket === "conflict") return false;
   return bucket === null || bucket.toLowerCase() === "product-media-staging";
 }
 
@@ -73,13 +98,47 @@ const messageFor = (code: unknown): string =>
   (typeof code === "string" ? MESSAGES.get(code) : undefined) ??
   "Promotion could not be confirmed. Refresh submissions before retrying.";
 
-/** Interpret a response body from catalogue-media-promote. Only an explicit ok:true is success. */
-export function interpretPromotionBody(body: unknown): PromotionOutcome {
+const UNCONFIRMED = messageFor(null);
+
+/** A promoted object path is only ever relative and traversal-free; anything else is never reported as promoted. */
+function isSafePromotedPath(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim() || value !== value.trim()) return false;
+  if (hasControlCharacter(value) || value.includes("\\") || value.includes("://")) return false;
+  if (value.startsWith("/")) return false;
+  return !value.split("/").some((segment) => segment === ".." || segment === "." || segment === "");
+}
+
+/**
+ * An explicit ok:true is necessary but not sufficient. The body must not contradict itself and must not describe a
+ * different draft or an unsafe object; anything inconsistent is reported as unconfirmed, never as promoted.
+ */
+function isConsistentSuccess(row: Record<string, unknown>, expectedDraftId?: string): boolean {
+  if (row.error !== undefined && row.error !== null) return false;
+  if (row.draft_id !== undefined) {
+    if (typeof row.draft_id !== "string" || !UUID.test(row.draft_id)) return false;
+    if (expectedDraftId !== undefined && row.draft_id.toLowerCase() !== expectedDraftId.toLowerCase()) {
+      return false;
+    }
+  }
+  if (row.already_approved !== undefined && typeof row.already_approved !== "boolean") return false;
+  if (row.promoted_path !== undefined && !isSafePromotedPath(row.promoted_path)) return false;
+  return true;
+}
+
+/**
+ * Interpret a response body from catalogue-media-promote. Only an explicit, self-consistent ok:true is success.
+ * Pass the requested draft id so a body that names another draft is never accepted for this one.
+ */
+export function interpretPromotionBody(body: unknown, expectedDraftId?: string): PromotionOutcome {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return { ok: false, message: messageFor(null) };
+    return { ok: false, message: UNCONFIRMED };
   }
   const row = body as Record<string, unknown>;
-  if (row.ok === true) return { ok: true, message: "Approved" };
+  if (row.ok === true) {
+    return isConsistentSuccess(row, expectedDraftId)
+      ? { ok: true, message: "Approved" }
+      : { ok: false, message: UNCONFIRMED };
+  }
   return { ok: false, message: messageFor(row.error) };
 }
 
@@ -94,11 +153,11 @@ function bodyOf(error: InvokeError): Promise<unknown> {
     .catch(() => null);
 }
 
-export async function promoteMediaSubmission(draftId: string): Promise<PromotionOutcome> {
-  if (!isMediaPromotionEnabled()) {
-    return { ok: false, message: "Staged media promotion is not enabled." };
-  }
-  if (!UUID.test(draftId)) return { ok: false, message: messageFor("draft_not_found") };
+// One request per draft at a time: a repeat call while one is pending joins it, so a second click or a
+// re-render can never issue a second promotion or report one draft's outcome for another.
+const inFlight = new Map<string, Promise<PromotionOutcome>>();
+
+async function requestPromotion(draftId: string): Promise<PromotionOutcome> {
   try {
     const { data, error } = await supabase.functions.invoke("catalogue-media-promote", {
       body: { draft_id: draftId },
@@ -109,11 +168,25 @@ export async function promoteMediaSubmission(draftId: string): Promise<Promotion
         body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
       return { ok: false, message: messageFor(code) };
     }
-    return interpretPromotionBody(data);
+    return interpretPromotionBody(data, draftId);
   } catch {
-    return {
-      ok: false,
-      message: "Promotion could not be confirmed. Refresh submissions before retrying.",
-    };
+    return { ok: false, message: UNCONFIRMED };
   }
+}
+
+export function promoteMediaSubmission(draftId: string): Promise<PromotionOutcome> {
+  if (!isMediaPromotionEnabled()) {
+    return Promise.resolve({ ok: false, message: "Staged media promotion is not enabled." });
+  }
+  if (typeof draftId !== "string" || !UUID.test(draftId)) {
+    return Promise.resolve({ ok: false, message: messageFor("draft_not_found") });
+  }
+  const key = draftId.toLowerCase();
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const run = requestPromotion(draftId).finally(() => {
+    inFlight.delete(key);
+  });
+  inFlight.set(key, run);
+  return run;
 }

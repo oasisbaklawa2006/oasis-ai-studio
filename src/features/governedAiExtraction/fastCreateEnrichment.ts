@@ -3,11 +3,7 @@ import type { AliasSeed } from "@/features/productLanguage/aliasSeedRules";
 import { supabase } from "@/integrations/supabase/client";
 import { parseChatCompletionStreamText } from "@/shared/ai/chatCompletionStream";
 import { extractGovernedAliases } from "./governedAliasExtraction";
-import {
-  applyGovernedComplianceToForm,
-  extractGovernedCompliance,
-} from "./governedComplianceAiExtraction";
-import { mergeComplianceMetaMaps } from "./governedComplianceFieldMerge";
+import { retiredComplianceProviderExtraction } from "./governedComplianceAiExtraction";
 import type { GovernedAiProvenance } from "./types";
 
 export const FAST_CREATE_ALIAS_FETCH_TIMEOUT_MS = 15_000;
@@ -73,8 +69,9 @@ function degradedAliasProvenance(reason: string): GovernedAiProvenance {
 }
 
 /**
- * Governed AI enrichment for Fast Create — compliance and alias suggestions remain
- * reviewable; canonical form values are never silently overwritten.
+ * Governed AI enrichment for Fast Create. Only alias suggestions are AI-assisted and they stay
+ * pending/reviewable; compliance fields are never AI-filled and canonical form values are never
+ * silently overwritten.
  */
 export async function enrichFastCreateWithGovernedAi(
   base: FastCreateSuggestions,
@@ -84,60 +81,11 @@ export async function enrichFastCreateWithGovernedAi(
   const next = cloneFastCreateSuggestions(base);
   const provenance: GovernedAiProvenance[] = [];
 
-  try {
-    const { data, error } = await supabase.functions.invoke("generate-product-attributes", {
-      timeout: 30_000,
-      body: { product_name: productName, category },
-    });
-
-    const extraction = extractGovernedCompliance({
-      product_name: productName,
-      category,
-      edgeData: data,
-      edgeError: error,
-    });
-    provenance.push(extraction.provenance);
-
-    const { form, appliedFields, complianceFieldMeta } = applyGovernedComplianceToForm(
-      next.formPatch,
-      extraction,
-      next.complianceFieldMeta,
-    );
-    next.formPatch = form;
-    next.complianceFieldMeta = mergeComplianceMetaMaps(
-      next.complianceFieldMeta,
-      complianceFieldMeta,
-    );
-
-    if (appliedFields.length > 0) {
-      next.labelStarter.ingredients_hint = String(next.formPatch.ingredients ?? "");
-      next.labelStarter.allergen_hint = String(next.formPatch.allergen_warnings ?? "");
-    }
-
-    next.sources.aiCompliance = extraction.provenance.provider_status === "ok";
-  } catch (e) {
-    const extraction = extractGovernedCompliance({
-      product_name: productName,
-      category,
-      edgeData: null,
-      edgeError: { message: e instanceof Error ? e.message : "Unknown enrichment error" },
-    });
-    provenance.push(extraction.provenance);
-
-    const { form, complianceFieldMeta } = applyGovernedComplianceToForm(
-      next.formPatch,
-      extraction,
-      next.complianceFieldMeta,
-    );
-    next.formPatch = form;
-    next.complianceFieldMeta = mergeComplianceMetaMaps(
-      next.complianceFieldMeta,
-      complianceFieldMeta,
-    );
-    next.labelStarter.ingredients_hint = String(next.formPatch.ingredients ?? "");
-    next.labelStarter.allergen_hint = String(next.formPatch.allergen_warnings ?? "");
-    next.sources.aiCompliance = false;
-  }
+  // The compliance provider `generate-product-attributes` is retired (HTTP 410) and is no longer called.
+  // GST, HSN, allergens, nutrition and shelf-life are entered manually or come from evidence; they are never
+  // filled by AI or by a local guess. Record the fail-closed outcome so the review UI can explain it.
+  provenance.push(retiredComplianceProviderExtraction().provenance);
+  next.sources.aiCompliance = false;
 
   try {
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();

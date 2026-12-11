@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
+import * as complianceSuggestions from "./complianceSuggestions";
 import {
   buildAiComplianceResponse,
-  buildHeuristicComplianceSuggestions,
   parseAiComplianceResponse,
-  resolveAiComplianceResponse,
   responseIncludesRequiredDisclaimer,
 } from "./complianceSuggestions";
 
@@ -16,11 +15,10 @@ describe("complianceSuggestions", () => {
     expect(response.disclaimer).toContain("GST/HSN");
   });
 
-  it("heuristic response is never auto-approved", () => {
-    const response = buildHeuristicComplianceSuggestions({ product_name: "Chocolate Truffle" });
-    expect(response.suggestion_only).toBe(true);
-    expect(response.approved).toBe(false);
-    expect(response.suggestions.hsn_code).toBeTruthy();
+  it("exposes no local generator of GST/HSN/shelf-life/allergen values", () => {
+    const exported = Object.keys(complianceSuggestions);
+    expect(exported).not.toContain("buildHeuristicComplianceSuggestions");
+    expect(exported).not.toContain("resolveAiComplianceResponse");
   });
 
   it("parseAiComplianceResponse accepts edge function shape", () => {
@@ -48,12 +46,9 @@ describe("complianceSuggestions", () => {
     expect(parsed?.suggestions.nutritional_info).toBe("Per 100g synthetic");
   });
 
-  it("resolveAiComplianceResponse falls back to heuristic on invalid payload", () => {
-    const { response, usedHeuristic } = resolveAiComplianceResponse(
-      { ok: false, message: "down" },
-      { product_name: "Baklawa" },
-    );
-    expect(usedHeuristic).toBe(true);
-    expect(response.suggestions.hsn_code).toBeTruthy();
+  it("parseAiComplianceResponse returns null for an unusable payload instead of inventing values", () => {
+    expect(parseAiComplianceResponse({ ok: false, message: "down" })).toBeNull();
+    expect(parseAiComplianceResponse(null)).toBeNull();
+    expect(parseAiComplianceResponse({})).toBeNull();
   });
 });
