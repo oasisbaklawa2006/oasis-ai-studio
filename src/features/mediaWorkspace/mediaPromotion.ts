@@ -103,7 +103,12 @@ export async function promoteMediaSubmission(draftId: string): Promise<Promotion
     const { data, error } = await supabase.functions.invoke("catalogue-media-promote", {
       body: { draft_id: draftId },
     });
-    if (error) return interpretPromotionBody(await bodyOf(error as InvokeError));
+    if (error) {
+      const body = await bodyOf(error as InvokeError);
+      const code =
+        body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
+      return { ok: false, message: messageFor(code) };
+    }
     return interpretPromotionBody(data);
   } catch {
     return {
