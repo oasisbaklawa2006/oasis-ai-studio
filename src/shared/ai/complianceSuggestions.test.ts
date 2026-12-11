@@ -71,4 +71,44 @@ describe("complianceSuggestions", () => {
       expect(parseAiComplianceResponse(payload)).toBeNull();
     }
   });
+  it("never falls back to the flat parser when a governed wrapper is present but unusable", () => {
+    const flat = { hsn_code: "18069090", gst_rate: "5", shelf_life_days: "180" };
+    const mixed = [
+      { suggestion_only: true, approved: "true", suggestions: {}, ...flat },
+      { suggestion_only: true, approved: false, suggestions: {}, ...flat },
+      { suggestion_only: true, approved: false, suggestions: null, ...flat },
+      { suggestion_only: true, approved: false, suggestions: "x", ...flat },
+      { suggestion_only: true, approved: false, suggestions: [], ...flat },
+      { suggestions: {}, ...flat },
+      { suggestion_only: true, approved: "true", suggestions: { ingredients: "x" }, ...flat },
+      { suggestion_only: true, suggestions: { hsn_code: "1" }, ...flat },
+    ];
+    for (const payload of mixed) {
+      expect(parseAiComplianceResponse(payload)).toBeNull();
+    }
+  });
+
+  it("still accepts a genuinely flat legacy payload, with or without safe flags", () => {
+    const flat = { hsn_code: "19059090", gst_percentage: 18 };
+    expect(parseAiComplianceResponse(flat)?.suggestions.hsn_code).toBe("19059090");
+    expect(parseAiComplianceResponse({ ...flat, approved: false })?.approved).toBe(false);
+    expect(
+      parseAiComplianceResponse({ ...flat, suggestion_only: true, approved: false }),
+    ).not.toBeNull();
+  });
+
+  it("rejects a flat legacy payload whose governance flags are not exactly the safe values", () => {
+    const flat = { hsn_code: "19059090", gst_percentage: 18 };
+    for (const flags of [
+      { approved: true },
+      { approved: "true" },
+      { approved: null },
+      { approved: 0 },
+      { suggestion_only: false },
+      { suggestion_only: "true" },
+      { suggestion_only: null },
+    ]) {
+      expect(parseAiComplianceResponse({ ...flat, ...flags })).toBeNull();
+    }
+  });
 });

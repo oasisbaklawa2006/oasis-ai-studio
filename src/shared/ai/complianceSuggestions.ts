@@ -48,10 +48,12 @@ export function parseAiComplianceResponse(data: unknown): AiComplianceResponse |
   const row = data as Record<string, unknown>;
   if (row.ok === false) return null;
 
-  const governedSuggestions = normalizeSuggestionPayload(row.suggestions);
-  if (governedSuggestions) {
-    // Governed shape: values are accepted only when the provider states suggestion_only === true AND approved === false.
-    // Anything else (missing, string "true", null, ...) is not a governed response and yields no values.
+  // A `suggestions` key is a commitment to the governed contract. The wrapper must then be usable AND correctly flagged
+  // (suggestion_only === true, approved === false); it never falls back to the flat legacy parser, which would otherwise
+  // read flat fields sitting beside an unusable or mis-flagged wrapper. Anything else yields no values.
+  if ("suggestions" in row) {
+    const governedSuggestions = normalizeSuggestionPayload(row.suggestions);
+    if (!governedSuggestions) return null;
     if (row.suggestion_only !== true || row.approved !== false) return null;
 
     return {
@@ -86,7 +88,9 @@ function parseLegacyCentralComplianceResponse(
     legacy.storage_instructions = String(row.storage_instructions);
 
   if (Object.keys(legacy).length === 0) return null;
-  if (row.approved === true) return null;
+  // The flat shape normally carries no governance flags. If it carries any, they must be exactly the safe values.
+  if (row.approved !== undefined && row.approved !== false) return null;
+  if (row.suggestion_only !== undefined && row.suggestion_only !== true) return null;
 
   return buildAiComplianceResponse(legacy);
 }

@@ -237,6 +237,24 @@ describe("extractGovernedCompliance", () => {
     }
   });
 
+  it("fails closed when an unusable governed wrapper sits beside flat compliance fields", () => {
+    for (const edgeData of [
+      { suggestion_only: true, approved: "true", suggestions: {}, hsn_code: "18069090" },
+      { suggestion_only: true, approved: false, suggestions: null, hsn_code: "18069090" },
+      { approved: "true", hsn_code: "18069090", gst_rate: "5" },
+    ]) {
+      const result = extractGovernedCompliance({
+        product_name: "Chocolate Truffle",
+        edgeData,
+        edgeError: null,
+      });
+      expect(result.suggestions).toEqual([]);
+      expect(result.complianceFieldMeta).toEqual({});
+      expect(result.provenance.provider_status).toBe("failed");
+      expect(result.provenance.fail_closed).toBe(true);
+    }
+  });
+
   it("rejects non-governed AI response that claims approval", () => {
     const result = extractGovernedCompliance({
       product_name: "Test",
