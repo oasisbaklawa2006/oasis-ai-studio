@@ -25,11 +25,9 @@ import {
 
 type Props = {
   form: Record<string, unknown>;
-  set: (key: string, value: unknown) => void;
   roles: string[];
   metaMap: ComplianceFieldMetaMap;
   setMetaMap: React.Dispatch<React.SetStateAction<ComplianceFieldMetaMap>>;
-  onManualEdit: (field: ComplianceSensitiveField) => void;
 };
 
 export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
