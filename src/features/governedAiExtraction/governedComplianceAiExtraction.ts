@@ -3,7 +3,6 @@ import { AI_COMPLIANCE_LEGAL_DISCLAIMER } from "@/shared/ai/complianceConstants"
 import {
   type AiComplianceResponse,
   type AiComplianceSuggestionPayload,
-  buildHeuristicComplianceSuggestions,
   parseAiComplianceResponse,
 } from "@/shared/ai/complianceSuggestions";
 import { mergeGovernedComplianceSuggestions } from "./governedComplianceFieldMerge";
@@ -174,17 +173,37 @@ export type GovernedComplianceExtractionInput = {
   edgeError: { message?: string; context?: unknown } | null;
 };
 
+const EMPTY_REVIEW_ONLY_RESPONSE: AiComplianceResponse = {
+  suggestion_only: true,
+  approved: false,
+  disclaimer: AI_COMPLIANCE_LEGAL_DISCLAIMER,
+  suggestions: {},
+};
+
 /**
- * Resolve governed compliance extraction from the generate-product-attributes edge function.
- * Provider/runtime uncertainty is fail-closed: suggestions remain review-only and are never
- * treated as approved catalogue truth.
+ * The AI compliance provider (`generate-product-attributes`) is retired in production (HTTP 410).
+ * Callers must not invoke it. This returns the fail-closed outcome with NO field values, so GST, HSN,
+ * allergens, nutrition and shelf-life stay human/evidence-governed and are never filled from a guess.
+ */
+export function retiredComplianceProviderExtraction(): GovernedComplianceExtraction {
+  return buildGovernedExtractionFromResponse(EMPTY_REVIEW_ONLY_RESPONSE, {
+    service: "generate-product-attributes",
+    provider_status: "failed",
+    used_heuristic_fallback: false,
+    uncertainty_reason:
+      "AI compliance provider retired (HTTP 410). Verified manual entry required.",
+  });
+}
+
+/**
+ * Interpret a response from the (retired) generate-product-attributes edge function.
+ * Only a well-formed, review-only, unapproved provider payload yields suggestions. Every other outcome
+ * (retirement, transport error, malformed or non-governed shape) is fail-closed with no values:
+ * there is deliberately no local heuristic substitute for GST/HSN/shelf-life/allergen/nutrition facts.
  */
 export function extractGovernedCompliance(
   input: GovernedComplianceExtractionInput,
 ): GovernedComplianceExtraction {
-  // The production generate-product-attributes function is retired (HTTP 410).
-  // Do not replace an explicit retirement with fabricated GST/HSN/shelf-life
-  // heuristics. Unknown/network failures retain their existing review-only path.
   const context = input.edgeError?.context;
   const httpStatus =
     context && typeof context === "object" && "status" in context ? context.status : null;
@@ -193,21 +212,7 @@ export function extractGovernedCompliance(
       ? (input.edgeData as Record<string, unknown>).error === "endpoint_retired"
       : false;
   if (httpStatus === 410 || retiredPayload) {
-    return buildGovernedExtractionFromResponse(
-      {
-        suggestion_only: true,
-        approved: false,
-        disclaimer: AI_COMPLIANCE_LEGAL_DISCLAIMER,
-        suggestions: {},
-      },
-      {
-        service: "generate-product-attributes",
-        provider_status: "failed",
-        used_heuristic_fallback: false,
-        uncertainty_reason:
-          "AI compliance provider retired (HTTP 410). Verified manual entry required.",
-      },
-    );
+    return retiredComplianceProviderExtraction();
   }
 
   const parsed = parseAiComplianceResponse(input.edgeData);
@@ -221,20 +226,13 @@ export function extractGovernedCompliance(
     });
   }
 
-  const uncertaintyReason = hasEdgeError
-    ? (input.edgeError?.message ?? "Edge function unavailable")
-    : "Invalid or non-governed AI response shape";
-
-  const heuristic = buildHeuristicComplianceSuggestions({
-    product_name: input.product_name,
-    category: input.category,
-  });
-
-  return buildGovernedExtractionFromResponse(heuristic, {
-    service: "heuristic",
+  return buildGovernedExtractionFromResponse(EMPTY_REVIEW_ONLY_RESPONSE, {
+    service: "generate-product-attributes",
     provider_status: hasEdgeError ? "degraded" : "failed",
-    used_heuristic_fallback: true,
-    uncertainty_reason: uncertaintyReason,
+    used_heuristic_fallback: false,
+    uncertainty_reason: hasEdgeError
+      ? (input.edgeError?.message ?? "Edge function unavailable")
+      : "Invalid or non-governed AI response shape",
   });
 }
 

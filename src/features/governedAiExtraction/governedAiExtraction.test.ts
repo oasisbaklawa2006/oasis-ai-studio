@@ -144,7 +144,7 @@ describe("extractGovernedCompliance", () => {
     expect(result.suggestions.some((s) => s.field === "hsn_code")).toBe(true);
   });
 
-  it("fail-closes on edge error and uses heuristic suggestions", () => {
+  it("fail-closes on an edge error with no invented values", () => {
     const result = extractGovernedCompliance({
       product_name: "Chocolate Truffle",
       category: "chocolates",
@@ -154,10 +154,32 @@ describe("extractGovernedCompliance", () => {
 
     expect(result.provenance.provider_status).toBe("degraded");
     expect(result.provenance.fail_closed).toBe(true);
-    expect(result.provenance.used_heuristic_fallback).toBe(true);
-    expect(result.suggestions.length).toBeGreaterThan(0);
+    expect(result.provenance.used_heuristic_fallback).toBe(false);
+    expect(result.suggestions).toEqual([]);
+    expect(result.complianceFieldMeta).toEqual({});
     expect(result.suggestion_only).toBe(true);
     expect(result.approved).toBe(false);
+  });
+
+  it("never produces GST, HSN, shelf-life, allergen or nutrition values from any failure input", () => {
+    const failures = [
+      { edgeData: null, edgeError: { message: "offline" } },
+      { edgeData: null, edgeError: null },
+      { edgeData: { ok: false, message: "down" }, edgeError: null },
+      { edgeData: "not an object", edgeError: null },
+      { edgeData: { suggestions: "x" }, edgeError: null },
+      { edgeData: null, edgeError: { message: "boom", context: { status: 500 } } },
+      { edgeData: null, edgeError: { message: "gone", context: { status: 410 } } },
+    ];
+    for (const failure of failures) {
+      for (const name of ["Chocolate Truffle", "Pistachio Baklawa", "Plain Namkeen"]) {
+        const result = extractGovernedCompliance({ product_name: name, category: "x", ...failure });
+        expect(result.suggestions).toEqual([]);
+        expect(result.complianceFieldMeta).toEqual({});
+        expect(result.provenance.fail_closed).toBe(true);
+        expect(result.provenance.used_heuristic_fallback).toBe(false);
+      }
+    }
   });
 
   it("rejects the production-retired HTTP 410 endpoint without invented compliance facts", () => {
@@ -192,6 +214,45 @@ describe("extractGovernedCompliance", () => {
     expect(result.provenance.provider_status).toBe("failed");
     expect(result.provenance.used_heuristic_fallback).toBe(false);
     expect(result.suggestions).toEqual([]);
+  });
+
+  it("fails closed with no values when governance flags are not exactly suggestion_only:true and approved:false", () => {
+    const suggestions = { hsn_code: "18069090", gst_rate: "5", shelf_life_days: "180" };
+    for (const flags of [
+      { suggestion_only: true, approved: "true" },
+      { suggestion_only: true, approved: null },
+      { suggestion_only: true },
+      { approved: false },
+      { suggestion_only: "true", approved: false },
+    ]) {
+      const result = extractGovernedCompliance({
+        product_name: "Chocolate Truffle",
+        edgeData: { disclaimer: "AI suggestion only.", suggestions, ...flags },
+        edgeError: null,
+      });
+      expect(result.suggestions).toEqual([]);
+      expect(result.complianceFieldMeta).toEqual({});
+      expect(result.provenance.provider_status).toBe("failed");
+      expect(result.provenance.fail_closed).toBe(true);
+    }
+  });
+
+  it("fails closed when an unusable governed wrapper sits beside flat compliance fields", () => {
+    for (const edgeData of [
+      { suggestion_only: true, approved: "true", suggestions: {}, hsn_code: "18069090" },
+      { suggestion_only: true, approved: false, suggestions: null, hsn_code: "18069090" },
+      { approved: "true", hsn_code: "18069090", gst_rate: "5" },
+    ]) {
+      const result = extractGovernedCompliance({
+        product_name: "Chocolate Truffle",
+        edgeData,
+        edgeError: null,
+      });
+      expect(result.suggestions).toEqual([]);
+      expect(result.complianceFieldMeta).toEqual({});
+      expect(result.provenance.provider_status).toBe("failed");
+      expect(result.provenance.fail_closed).toBe(true);
+    }
   });
 
   it("rejects non-governed AI response that claims approval", () => {
@@ -282,14 +343,15 @@ describe("extractGovernedAliases", () => {
 });
 
 describe("enrichFastCreateWithGovernedAi", () => {
-  it("does not mutate caller-owned labelStarter on enrichment", async () => {
+  it("does not call the retired compliance endpoint or fill compliance fields", async () => {
     const base = buildBaseSuggestions();
+    const baseFormPatch = JSON.stringify(base.formPatch);
     invokeMock.mockResolvedValue({
       data: {
         suggestion_only: true,
         approved: false,
         disclaimer: "AI suggestion only.",
-        suggestions: { ingredients: "AI ingredients", allergen_warnings: "AI allergens" },
+        suggestions: { hsn_code: "18069090", gst_rate: "5", shelf_life_days: "180" },
       },
       error: null,
     });
@@ -303,16 +365,27 @@ describe("enrichFastCreateWithGovernedAi", () => {
         ].join("\n"),
     });
 
-    const { suggestions } = await enrichFastCreateWithGovernedAi(
+    const { suggestions, provenance } = await enrichFastCreateWithGovernedAi(
       base,
       "Pyramid Baklawa",
       "baklawa",
     );
 
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(suggestions.formPatch)).toBe(baseFormPatch);
+    expect(suggestions.labelStarter.ingredients_hint).toBe("base ingredients");
+    expect(suggestions.labelStarter.allergen_hint).toBe("base allergens");
     expect(base.labelStarter.ingredients_hint).toBe("base ingredients");
-    expect(base.labelStarter.allergen_hint).toBe("base allergens");
-    expect(suggestions.labelStarter.ingredients_hint).toBe("AI ingredients");
-    expect(suggestions.labelStarter.allergen_hint).toBe("AI allergens");
+    expect(suggestions.sources.aiCompliance).toBe(false);
+    expect(suggestions.complianceFieldMeta ?? {}).toEqual(base.complianceFieldMeta ?? {});
+    expect(provenance).toContainEqual(
+      expect.objectContaining({
+        service: "generate-product-attributes",
+        provider_status: "failed",
+        fail_closed: true,
+        used_heuristic_fallback: false,
+      }),
+    );
   });
 
   it("records degraded provenance when alias fetch times out", async () => {

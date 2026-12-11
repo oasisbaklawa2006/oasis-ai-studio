@@ -28,25 +28,6 @@ export function buildAiComplianceResponse(
   };
 }
 
-/** Heuristic placeholder until a model provider is wired — always suggestion-only. */
-export function buildHeuristicComplianceSuggestions(input: {
-  product_name?: string;
-  category?: string;
-}): AiComplianceResponse {
-  const name = (input.product_name ?? "").toLowerCase();
-  const isConfectionery = /chocolate|sweet|dragee|baklawa|confection/i.test(name);
-
-  return buildAiComplianceResponse({
-    hsn_code: isConfectionery ? "18069090" : "21069099",
-    gst_rate: isConfectionery ? "5" : "12",
-    shelf_life_days: "180",
-    ingredients: "AI draft — verify against recipe sheet.",
-    allergen_warnings: "May contain nuts, gluten, dairy — verify.",
-    nutritional_info: "Per 100g — values require lab verification.",
-    storage_instructions: "Store in a cool, dry place away from direct sunlight.",
-  });
-}
-
 function normalizeSuggestionPayload(raw: unknown): AiComplianceSuggestionPayload | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -67,11 +48,13 @@ export function parseAiComplianceResponse(data: unknown): AiComplianceResponse |
   const row = data as Record<string, unknown>;
   if (row.ok === false) return null;
 
-  const governedSuggestions = normalizeSuggestionPayload(row.suggestions);
-  if (governedSuggestions) {
-    const suggestionOnly = row.suggestion_only !== false;
-    const approved = row.approved === true;
-    if (!suggestionOnly || approved) return null;
+  // A `suggestions` key is a commitment to the governed contract. The wrapper must then be usable AND correctly flagged
+  // (suggestion_only === true, approved === false); it never falls back to the flat legacy parser, which would otherwise
+  // read flat fields sitting beside an unusable or mis-flagged wrapper. Anything else yields no values.
+  if ("suggestions" in row) {
+    const governedSuggestions = normalizeSuggestionPayload(row.suggestions);
+    if (!governedSuggestions) return null;
+    if (row.suggestion_only !== true || row.approved !== false) return null;
 
     return {
       suggestion_only: true,
@@ -105,26 +88,11 @@ function parseLegacyCentralComplianceResponse(
     legacy.storage_instructions = String(row.storage_instructions);
 
   if (Object.keys(legacy).length === 0) return null;
-  if (row.approved === true) return null;
+  // The flat shape normally carries no governance flags. If it carries any, they must be exactly the safe values.
+  if (row.approved !== undefined && row.approved !== false) return null;
+  if (row.suggestion_only !== undefined && row.suggestion_only !== true) return null;
 
   return buildAiComplianceResponse(legacy);
-}
-
-/**
- * Use AI response when valid; otherwise heuristic suggestions (never throws).
- */
-export function resolveAiComplianceResponse(
-  data: unknown,
-  input: { product_name?: string; category?: string },
-): { response: AiComplianceResponse; usedHeuristic: boolean } {
-  const parsed = parseAiComplianceResponse(data);
-  if (parsed) {
-    return { response: parsed, usedHeuristic: false };
-  }
-  return {
-    response: buildHeuristicComplianceSuggestions(input),
-    usedHeuristic: true,
-  };
 }
 
 export function responseIncludesRequiredDisclaimer(response: AiComplianceResponse): boolean {

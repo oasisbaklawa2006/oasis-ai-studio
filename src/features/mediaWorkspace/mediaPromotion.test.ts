@@ -12,8 +12,9 @@ const invoke = vi.hoisted(() => vi.fn());
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke }, rpc } }));
 
-const DRAFT = "11111111-1111-4111-8111-111111111111";
-const PRODUCT = "22222222-2222-4222-8222-222222222222";
+const DRAFT = "a1b2c3d4-1111-4111-8111-abcdefabcdef";
+const PRODUCT = "c0ffee00-2222-4222-8222-fedcbafedcba";
+const PROMOTED = `products/${PRODUCT}/promoted/${DRAFT}.jpg`;
 const staged = {
   product_id: PRODUCT,
   storage_path: `products/${PRODUCT}/submissions/photo.jpg`,
@@ -56,6 +57,205 @@ describe("staged candidate preselection", () => {
     ]) {
       expect(isStagedPromotionCandidate(bad as Record<string, unknown> | null)).toBe(false);
     }
+  });
+});
+
+describe("staged candidate hardening", () => {
+  it("refuses a staged folder that is another product's id", () => {
+    const OTHER = "33333333-3333-4333-8333-333333333333";
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        storage_path: `products/${OTHER}/submissions/a.jpg`,
+      }),
+    ).toBe(false);
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        product_id: PRODUCT.toUpperCase(),
+      }),
+    ).toBe(true);
+  });
+
+  it("accepts a SKU staged folder, which Core allows and both uploaders write", () => {
+    const sku = { ...staged, storage_path: "products/BKL-PYR-001/submissions/photo.jpg" };
+    expect(isStagedPromotionCandidate(sku)).toBe(true);
+    expect(isStagedPromotionCandidate({ ...sku, storagePath: sku.storage_path })).toBe(true);
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        storage_path: `products/${PRODUCT}/submissions/a.jpg`,
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses control characters and padding on either raw path spelling", () => {
+    for (const suffix of ["\n", "\t", " ", "\r"]) {
+      const dirty = `${staged.storage_path}${suffix}`;
+      expect(isStagedPromotionCandidate({ ...staged, storage_path: dirty })).toBe(false);
+      expect(isStagedPromotionCandidate({ ...staged, storagePath: dirty })).toBe(false);
+      expect(
+        isStagedPromotionCandidate({
+          ...staged,
+          storage_path: staged.storage_path,
+          storagePath: dirty,
+        }),
+      ).toBe(false);
+    }
+    expect(isStagedPromotionCandidate({ ...staged, storage_path: ` ${staged.storage_path}` })).toBe(
+      false,
+    );
+  });
+
+  it("compares path spellings case-sensitively but bucket names case-insensitively", () => {
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        storage_path: `products/${PRODUCT}/submissions/photo.jpg`,
+        storagePath: `products/${PRODUCT}/submissions/PHOTO.jpg`,
+      }),
+    ).toBe(false);
+    expect(isStagedPromotionCandidate({ ...staged, bucket_id: "PRODUCT-MEDIA-STAGING" })).toBe(
+      true,
+    );
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        bucket_id: "product-media-staging",
+        storage_bucket: "Product-Media-Staging",
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses conflicting spellings of the same field", () => {
+    expect(
+      isStagedPromotionCandidate({
+        ...staged,
+        storagePath: `products/${PRODUCT}/submissions/other.jpg`,
+      }),
+    ).toBe(false);
+    expect(isStagedPromotionCandidate({ ...staged, storagePath: staged.storage_path })).toBe(true);
+    expect(isStagedPromotionCandidate({ ...staged, storage_bucket: "product-media" })).toBe(false);
+    expect(isStagedPromotionCandidate({ ...staged, storage_bucket: "product-media-staging" })).toBe(
+      true,
+    );
+    expect(isStagedPromotionCandidate({ ...staged, fileUrl: "https://x/y.jpg" })).toBe(false);
+  });
+
+  it("refuses dot segments and control characters in the staged path", () => {
+    for (const path of [
+      `products/${PRODUCT}/submissions/.`,
+      `products/${PRODUCT}/submissions/..`,
+      `products/${PRODUCT}/submissions/a\nb.jpg`,
+      `products/${PRODUCT}/submissions/a\u0000.jpg`,
+      `products/${PRODUCT}/submissions/a\\b.jpg`,
+      `products/${PRODUCT}/submissions/a/b.jpg`,
+    ]) {
+      expect(isStagedPromotionCandidate({ ...staged, storage_path: path })).toBe(false);
+    }
+  });
+
+  it("refuses non-string and non-object payload fields", () => {
+    expect(isStagedPromotionCandidate({ ...staged, storage_path: 42 })).toBe(false);
+    expect(isStagedPromotionCandidate({ ...staged, product_id: ["x"] })).toBe(false);
+    expect(isStagedPromotionCandidate(undefined)).toBe(false);
+  });
+});
+
+describe("success body must be self-consistent", () => {
+  it("rejects ok:true that also carries an error", () => {
+    for (const error of ["origin_not_allowed", "x", 1, true, {}]) {
+      expect(interpretPromotionBody({ ok: true, error }, DRAFT).ok).toBe(false);
+    }
+    expect(interpretPromotionBody({ ok: true, error: null }, DRAFT).ok).toBe(true);
+  });
+
+  it("rejects a success body that names a different or malformed draft", () => {
+    const OTHER = "44444444-4444-4444-8444-444444444444";
+    expect(interpretPromotionBody({ ok: true, draft_id: OTHER }, DRAFT).ok).toBe(false);
+    expect(interpretPromotionBody({ ok: true, draft_id: "nope" }, DRAFT).ok).toBe(false);
+    expect(interpretPromotionBody({ ok: true, draft_id: 7 }, DRAFT).ok).toBe(false);
+    expect(interpretPromotionBody({ ok: true, draft_id: null }, DRAFT).ok).toBe(false);
+    expect(interpretPromotionBody({ ok: true, draft_id: DRAFT }, DRAFT).ok).toBe(true);
+    expect(interpretPromotionBody({ ok: true, draft_id: DRAFT.toUpperCase() }, DRAFT).ok).toBe(
+      true,
+    );
+  });
+
+  it("rejects a non-boolean already_approved flag", () => {
+    for (const flag of ["true", 1, null, {}]) {
+      expect(interpretPromotionBody({ ok: true, already_approved: flag }, DRAFT).ok).toBe(false);
+    }
+    expect(interpretPromotionBody({ ok: true, already_approved: false }, DRAFT).ok).toBe(true);
+  });
+
+  it("rejects an unsafe promoted object path", () => {
+    for (const path of [
+      "",
+      " ",
+      ` ${PROMOTED}`,
+      "/etc/passwd",
+      `../${PROMOTED}`,
+      `products/${PRODUCT}/../promoted/${DRAFT}.jpg`,
+      `products//promoted/${DRAFT}.jpg`,
+      "https://evil.example/a.jpg",
+      `products/${PRODUCT}\\promoted/${DRAFT}.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}.jpg\n`,
+      42,
+      null,
+      {},
+    ]) {
+      expect(interpretPromotionBody({ ok: true, promoted_path: path }, DRAFT).ok).toBe(false);
+    }
+    expect(interpretPromotionBody({ ok: true, promoted_path: PROMOTED }, DRAFT).ok).toBe(true);
+  });
+
+  it("accepts a promoted path only in Core's layout for the requested draft", () => {
+    const OTHER = "99999999-9999-4999-8999-999999999999";
+    const bad = [
+      `products/${PRODUCT}/promoted/${OTHER}.jpg`, // another draft's object (stale or crossed response)
+      `products/${PRODUCT}/submissions/photo.jpg`, // still in private staging
+      `products/${PRODUCT}/promoted/${DRAFT}.exe`, // extension Core never promotes
+      `products/${PRODUCT}/promoted/${DRAFT}`, // no extension
+      `products/not-a-uuid/promoted/${DRAFT}.jpg`,
+      `other/${PRODUCT}/promoted/${DRAFT}.jpg`,
+      "p",
+    ];
+    for (const path of bad) {
+      expect(interpretPromotionBody({ ok: true, promoted_path: path }, DRAFT).ok).toBe(false);
+    }
+    expect(
+      interpretPromotionBody(
+        { ok: true, promoted_path: `products/${PRODUCT}/promoted/${DRAFT.toUpperCase()}.JPG` },
+        DRAFT,
+      ).ok,
+    ).toBe(true);
+    for (const ext of ["jpeg", "png", "webp", "gif", "avif", "mp4", "webm", "pdf"]) {
+      const body = { ok: true, promoted_path: `products/${PRODUCT}/promoted/${DRAFT}.${ext}` };
+      expect(interpretPromotionBody(body, DRAFT).ok).toBe(true);
+    }
+  });
+
+  it("accepts the success bodies Core actually returns", () => {
+    expect(interpretPromotionBody({ ok: true, already_approved: true }, DRAFT).ok).toBe(true);
+    expect(
+      interpretPromotionBody({ ok: true, promoted_path: PROMOTED, approval: { id: "x" } }, DRAFT)
+        .ok,
+    ).toBe(true);
+    expect(
+      interpretPromotionBody({ ok: true, promoted_path: PROMOTED, reconciled: true }, DRAFT).ok,
+    ).toBe(true);
+    expect(interpretPromotionBody({ ok: true, reconciled: "yes" }, DRAFT).ok).toBe(false);
+  });
+
+  it("keeps the message generic and never echoes response-supplied text", () => {
+    const hostile = "attacker-controlled-text";
+    const out = interpretPromotionBody({ ok: true, error: "boom", detail: hostile }, DRAFT);
+    expect(out).toEqual({
+      ok: false,
+      message: "Promotion could not be confirmed. Refresh submissions before retrying.",
+    });
+    expect(out.message).not.toContain(hostile);
   });
 });
 
@@ -113,7 +313,7 @@ describe("with promotion enabled", () => {
   });
 
   it("routes a staged draft through the function and never the plain approval RPC", async () => {
-    invoke.mockResolvedValue({ data: { ok: true, promoted_path: "p" }, error: null });
+    invoke.mockResolvedValue({ data: { ok: true, promoted_path: PROMOTED }, error: null });
     const res = await approveMediaSubmission(DRAFT, staged);
     expect(res).toEqual({ ok: true, message: "Approved" });
     expect(invoke).toHaveBeenCalledWith("catalogue-media-promote", { body: { draft_id: DRAFT } });
@@ -169,6 +369,67 @@ describe("with promotion enabled", () => {
 
   it("rejects a malformed draft id before any network call", async () => {
     expect((await promoteMediaSubmission("nope")).ok).toBe(false);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+  it("joins a pending promotion of the same draft instead of sending a second request", async () => {
+    let release: (v: unknown) => void = () => {};
+    invoke.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const first = promoteMediaSubmission(DRAFT);
+    const second = promoteMediaSubmission(DRAFT.toUpperCase());
+    expect(invoke).toHaveBeenCalledTimes(1);
+    release({ data: { ok: true, draft_id: DRAFT }, error: null });
+    expect(await first).toEqual({ ok: true, message: "Approved" });
+    expect(await second).toEqual({ ok: true, message: "Approved" });
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a fresh request once the previous one has settled, including after a failure", async () => {
+    invoke.mockRejectedValueOnce(new Error("network"));
+    expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
+    invoke.mockResolvedValueOnce({ data: { ok: true }, error: null });
+    expect((await promoteMediaSubmission(DRAFT)).ok).toBe(true);
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it("never lets one draft's late response decide another draft's outcome", async () => {
+    const OTHER = "55555555-5555-4555-8555-555555555555";
+    const resolvers = new Map<string, (v: unknown) => void>();
+    invoke.mockImplementation(
+      (_fn: string, opts: { body: { draft_id: string } }) =>
+        new Promise((resolve) => {
+          resolvers.set(opts.body.draft_id, resolve);
+        }),
+    );
+    const a = promoteMediaSubmission(DRAFT);
+    const b = promoteMediaSubmission(OTHER);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    // Resolve out of order: B first (failure), then A (success).
+    resolvers.get(OTHER)?.({ data: { error: "provenance_refused" }, error: null });
+    resolvers.get(DRAFT)?.({ data: { ok: true, draft_id: DRAFT }, error: null });
+    expect((await a).ok).toBe(true);
+    expect((await b).ok).toBe(false);
+  });
+
+  it("rejects a response that was meant for a different draft even if it says ok", async () => {
+    const OTHER = "55555555-5555-4555-8555-555555555555";
+    invoke.mockResolvedValue({ data: { ok: true, draft_id: OTHER }, error: null });
+    expect(await promoteMediaSubmission(DRAFT)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/Refresh submissions/),
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("stays fully disabled and makes no call when the flag is not exactly true", async () => {
+    vi.stubEnv("VITE_MEDIA_PROMOTION_ENABLED", "false");
+    expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
+    vi.stubEnv("VITE_MEDIA_PROMOTION_ENABLED", "");
+    expect((await promoteMediaSubmission(DRAFT)).ok).toBe(false);
     expect(invoke).not.toHaveBeenCalled();
   });
 });

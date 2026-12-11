@@ -1,28 +1,15 @@
-import { CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { bumpComplianceManualEditGeneration } from "@/features/compliance/complianceAiStaleGuard";
 import {
-  bumpComplianceManualEditGeneration,
-  captureComplianceAiRequestGuard,
-  complianceFormRevisionFingerprint,
-  isStaleComplianceAiRequest,
-  isStaleComplianceFormRevision,
-} from "@/features/compliance/complianceAiStaleGuard";
-import {
-  applyAppliedComplianceFields,
   approveComplianceFieldInMap,
   complianceFieldDisplayLabel,
   manualComplianceFieldMetaPatch,
   readComplianceFieldMeta,
   readComplianceFormField,
 } from "@/features/compliance/complianceFieldLiterals";
-import {
-  applyGovernedComplianceToForm,
-  extractGovernedCompliance,
-} from "@/features/governedAiExtraction";
-import { supabase } from "@/integrations/supabase/client";
 import {
   type ComplianceFieldMetaMap,
   canApproveComplianceFields,
@@ -38,130 +25,13 @@ import {
 
 type Props = {
   form: Record<string, unknown>;
-  set: (key: string, value: unknown) => void;
   roles: string[];
   metaMap: ComplianceFieldMetaMap;
   setMetaMap: React.Dispatch<React.SetStateAction<ComplianceFieldMetaMap>>;
-  onManualEdit: (field: ComplianceSensitiveField) => void;
 };
 
-export function ComplianceAiPanel({
-  form,
-  set,
-  roles,
-  metaMap,
-  setMetaMap,
-  onManualEdit: _onManualEdit,
-}: Props) {
-  const [loading, setLoading] = useState(false);
+export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
   const canApprove = canApproveComplianceFields(roles);
-  const formRef = useRef(form);
-
-  useEffect(() => {
-    formRef.current = form;
-  }, [form]);
-
-  const applyGovernedExtraction = (extraction: ReturnType<typeof extractGovernedCompliance>) => {
-    const {
-      form: mergedForm,
-      appliedFields,
-      preservedFields,
-      complianceFieldMeta,
-    } = applyGovernedComplianceToForm(form, extraction, metaMap);
-
-    setMetaMap((prev) => ({ ...prev, ...complianceFieldMeta }));
-
-    applyAppliedComplianceFields(appliedFields, mergedForm, set);
-
-    if (preservedFields.length > 0) {
-      toast.message(
-        `AI suggestions applied to ${appliedFields.length} field(s). ${preservedFields.length} canonical field(s) preserved.`,
-      );
-      return;
-    }
-
-    toast.message(
-      "AI suggestions applied to form — not approved for save until authorized user approves.",
-    );
-  };
-
-  const generateSuggestions = async () => {
-    setLoading(true);
-    const guardAtStart = captureComplianceAiRequestGuard();
-    const formFingerprintAtStart = complianceFormRevisionFingerprint(formRef.current);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-product-attributes", {
-        timeout: 30_000,
-        body: {
-          product_name: form.product_name,
-          category: form.category,
-        },
-      });
-
-      if (
-        isStaleComplianceAiRequest(guardAtStart) ||
-        isStaleComplianceFormRevision(formFingerprintAtStart, formRef.current)
-      ) {
-        toast.message("Discarded stale AI compliance suggestions after manual edits.");
-        return;
-      }
-
-      const extraction = extractGovernedCompliance({
-        product_name: String(form.product_name ?? ""),
-        category: String(form.category ?? ""),
-        edgeData: data,
-        edgeError: error,
-      });
-
-      if (extraction.suggestions.length === 0) {
-        toast.error(
-          "AI compliance provider unavailable. No fields changed; enter verified values manually.",
-        );
-        return;
-      }
-      if (extraction.provenance.used_heuristic_fallback && import.meta.env.DEV) {
-        console.warn(
-          "[ComplianceAiPanel] governed fallback:",
-          extraction.provenance.uncertainty_reason ?? "provider uncertain",
-        );
-      }
-
-      applyGovernedExtraction(extraction);
-      toast.message(
-        extraction.provenance.fail_closed
-          ? "Offline compliance suggestions applied — review and approve before save."
-          : "AI suggestions applied to form — not approved for save until authorized user approves.",
-      );
-    } catch (e) {
-      if (
-        isStaleComplianceAiRequest(guardAtStart) ||
-        isStaleComplianceFormRevision(formFingerprintAtStart, formRef.current)
-      ) {
-        toast.message("Discarded stale AI compliance suggestions after manual edits.");
-        return;
-      }
-
-      const extraction = extractGovernedCompliance({
-        product_name: String(form.product_name ?? ""),
-        category: String(form.category ?? ""),
-        edgeData: null,
-        edgeError: { message: e instanceof Error ? e.message : "Unknown error" },
-      });
-      if (extraction.suggestions.length === 0) {
-        toast.error(
-          "AI compliance provider unavailable. No fields changed; enter verified values manually.",
-        );
-        return;
-      }
-      applyGovernedExtraction(extraction);
-      if (import.meta.env.DEV) {
-        console.warn("[ComplianceAiPanel] governed fallback after error:", e);
-      }
-      toast.message("Offline compliance suggestions applied — review and approve before save.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const approveField = (field: ComplianceSensitiveField) => {
     if (!canApprove) {
@@ -224,21 +94,14 @@ export function ComplianceAiPanel({
         </ul>
       </div>
 
-      <div className="flex flex-wrap gap-2 items-center">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={loading}
-          onClick={generateSuggestions}
-        >
-          <Sparkles className="h-4 w-4 mr-1" />
-          {loading ? "Generating…" : "Generate AI compliance suggestions"}
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          Apply fills the form only — does not approve for catalogue truth.
-        </span>
-      </div>
+      <Alert variant="default">
+        <AlertTitle>Manual entry required</AlertTitle>
+        <AlertDescription>
+          The AI compliance provider is retired, so GST, HSN, allergens, nutrition and shelf-life
+          are not suggested or filled automatically. Enter each value from the recipe sheet, lab
+          report or other verified evidence; an authorized approver then approves it for save.
+        </AlertDescription>
+      </Alert>
 
       {pendingFields.length > 0 && (
         <div className="rounded-md border p-3 space-y-2">

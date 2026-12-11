@@ -93,32 +93,11 @@ export const AI_INFERENCE_BOUNDARY_CENSUS: readonly InferenceBoundaryRecord[] = 
     can_mutate_canonical_without_approval: false,
     records_provenance: true,
     production_vs_test:
-      "Repo edge fn is heuristic placeholder until model provider configured; same contract as Central",
-    retry_timeout_owner:
-      "supabase.functions.invoke single call; heuristic fallback on invalid shape",
-    pii_secrets_handling:
-      "product_name/category only; suggestion_only + approved:false enforced client-side",
+      "RETIRED in production (HTTP 410). No client in this repo invokes it any more (WA-13).",
+    retry_timeout_owner: "None: the endpoint is not called",
+    pii_secrets_handling: "Not applicable: no request is sent",
     notes:
-      "ComplianceAiPanel + Fast Create enrichment. prepareFormForComplianceSave strips unapproved fields on save.",
-  },
-  {
-    id: "compliance-heuristic-client",
-    service: "heuristic",
-    kind: "heuristic",
-    programme_scope: "point30-extraction",
-    owner_repo: "ai-studio-client",
-    client_module: "src/shared/ai/complianceSuggestions.ts",
-    structured_output: true,
-    validation_before_use: true,
-    fail_closed_on_malformed: true,
-    human_review_gate: true,
-    can_mutate_canonical_without_approval: false,
-    records_provenance: true,
-    production_vs_test:
-      "Deterministic client fallback when edge unavailable or response non-governed",
-    retry_timeout_owner: "Client-owned fallback in extractGovernedCompliance",
-    pii_secrets_handling: "Category/name pattern match only",
-    notes: "Never marks approved:true. Used when edge returns invalid shape or transport error.",
+      "ComplianceAiPanel and Fast Create no longer call this function. GST, HSN, allergens, nutrition and shelf-life are manual/evidence-governed. extractGovernedCompliance only parses a governed payload and otherwise fails closed with no values. The in-repo edge function source is retained but not deployed or called from the client.",
   },
   {
     id: "catalogue-template-generator",
@@ -224,11 +203,11 @@ export const SHADOW_INFERENCE_RISKS: readonly ShadowInferenceRisk[] = [
   },
   {
     id: "generate-product-attributes-no-live-llm",
-    severity: "low",
+    severity: "resolved",
     description:
-      "In-repo edge fn is heuristic-only until provider configured in deployment target.",
+      "generate-product-attributes is retired (HTTP 410) and its client heuristic fallback could invent GST/HSN/shelf-life/allergen values.",
     mitigation:
-      "Client enforces suggestion_only/approved:false regardless of provider; fail-closed parse + heuristic fallback.",
+      "WA-13: no client calls the endpoint and the heuristic fallback is removed; compliance fields are manual/evidence-governed and extraction fails closed with no values.",
   },
 ];
 

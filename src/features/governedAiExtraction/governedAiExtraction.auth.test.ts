@@ -152,7 +152,7 @@ describe("alias enrichment deadline", () => {
       const result = await pending;
       expect(signal?.aborted).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(invokeMock.mock.calls[0][1]).toMatchObject({ timeout: 30_000 });
+      expect(invokeMock).not.toHaveBeenCalled();
       expect(result.provenance).toContainEqual(
         expect.objectContaining({ service: "oasis-ai-chat", fail_closed: true }),
       );

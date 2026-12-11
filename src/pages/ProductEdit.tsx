@@ -3055,15 +3055,9 @@ const ProductEdit = () => {
 
               <ComplianceAiPanel
                 form={form}
-                set={set}
                 roles={roles}
                 metaMap={complianceMetaMap}
                 setMetaMap={setComplianceMetaMap}
-                onManualEdit={(field) => {
-                  if (canApproveComplianceFields(roles)) {
-                    setComplianceMetaMap((prev) => ({ ...prev, [field]: createManualFieldMeta() }));
-                  }
-                }}
               />
 
               <div className="card-elevated p-6">
