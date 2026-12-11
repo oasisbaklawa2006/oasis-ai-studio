@@ -63,7 +63,10 @@ describe("staged candidate hardening", () => {
   it("refuses a staged folder that belongs to a different product", () => {
     const OTHER = "33333333-3333-4333-8333-333333333333";
     expect(
-      isStagedPromotionCandidate({ ...staged, storage_path: `products/${OTHER}/submissions/a.jpg` }),
+      isStagedPromotionCandidate({
+        ...staged,
+        storage_path: `products/${OTHER}/submissions/a.jpg`,
+      }),
     ).toBe(false);
     expect(
       isStagedPromotionCandidate({

@@ -116,7 +116,10 @@ function isConsistentSuccess(row: Record<string, unknown>, expectedDraftId?: str
   if (row.error !== undefined && row.error !== null) return false;
   if (row.draft_id !== undefined) {
     if (typeof row.draft_id !== "string" || !UUID.test(row.draft_id)) return false;
-    if (expectedDraftId !== undefined && row.draft_id.toLowerCase() !== expectedDraftId.toLowerCase()) {
+    if (
+      expectedDraftId !== undefined &&
+      row.draft_id.toLowerCase() !== expectedDraftId.toLowerCase()
+    ) {
       return false;
     }
   }

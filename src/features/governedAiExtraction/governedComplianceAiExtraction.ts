@@ -190,7 +190,8 @@ export function retiredComplianceProviderExtraction(): GovernedComplianceExtract
     service: "generate-product-attributes",
     provider_status: "failed",
     used_heuristic_fallback: false,
-    uncertainty_reason: "AI compliance provider retired (HTTP 410). Verified manual entry required.",
+    uncertainty_reason:
+      "AI compliance provider retired (HTTP 410). Verified manual entry required.",
   });
 }
 

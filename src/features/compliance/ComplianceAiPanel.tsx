@@ -32,12 +32,7 @@ type Props = {
   onManualEdit: (field: ComplianceSensitiveField) => void;
 };
 
-export function ComplianceAiPanel({
-  form,
-  roles,
-  metaMap,
-  setMetaMap,
-}: Props) {
+export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
   const canApprove = canApproveComplianceFields(roles);
 
   const approveField = (field: ComplianceSensitiveField) => {
@@ -104,9 +99,9 @@ export function ComplianceAiPanel({
       <Alert variant="default">
         <AlertTitle>Manual entry required</AlertTitle>
         <AlertDescription>
-          The AI compliance provider is retired, so GST, HSN, allergens, nutrition and shelf-life are
-          not suggested or filled automatically. Enter each value from the recipe sheet, lab report or
-          other verified evidence; an authorized approver then approves it for save.
+          The AI compliance provider is retired, so GST, HSN, allergens, nutrition and shelf-life
+          are not suggested or filled automatically. Enter each value from the recipe sheet, lab
+          report or other verified evidence; an authorized approver then approves it for save.
         </AlertDescription>
       </Alert>
 
