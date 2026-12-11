@@ -51,4 +51,24 @@ describe("complianceSuggestions", () => {
     expect(parseAiComplianceResponse(null)).toBeNull();
     expect(parseAiComplianceResponse({})).toBeNull();
   });
+  it("requires suggestion_only === true and approved === false before accepting governed values", () => {
+    const base = { disclaimer: "AI suggestion only.", suggestions: { hsn_code: "1" } };
+    const valid = { ...base, suggestion_only: true, approved: false };
+    expect(parseAiComplianceResponse(valid)?.suggestions.hsn_code).toBe("1");
+    const rejected = [
+      { ...base, suggestion_only: true, approved: "true" },
+      { ...base, suggestion_only: true, approved: "false" },
+      { ...base, suggestion_only: true, approved: 0 },
+      { ...base, suggestion_only: true, approved: null },
+      { ...base, suggestion_only: true },
+      { ...base, suggestion_only: true, approved: true },
+      { ...base, approved: false },
+      { ...base, suggestion_only: "true", approved: false },
+      { ...base, suggestion_only: 1, approved: false },
+      { ...base, suggestion_only: false, approved: false },
+    ];
+    for (const payload of rejected) {
+      expect(parseAiComplianceResponse(payload)).toBeNull();
+    }
+  });
 });

@@ -216,6 +216,27 @@ describe("extractGovernedCompliance", () => {
     expect(result.suggestions).toEqual([]);
   });
 
+  it("fails closed with no values when governance flags are not exactly suggestion_only:true and approved:false", () => {
+    const suggestions = { hsn_code: "18069090", gst_rate: "5", shelf_life_days: "180" };
+    for (const flags of [
+      { suggestion_only: true, approved: "true" },
+      { suggestion_only: true, approved: null },
+      { suggestion_only: true },
+      { approved: false },
+      { suggestion_only: "true", approved: false },
+    ]) {
+      const result = extractGovernedCompliance({
+        product_name: "Chocolate Truffle",
+        edgeData: { disclaimer: "AI suggestion only.", suggestions, ...flags },
+        edgeError: null,
+      });
+      expect(result.suggestions).toEqual([]);
+      expect(result.complianceFieldMeta).toEqual({});
+      expect(result.provenance.provider_status).toBe("failed");
+      expect(result.provenance.fail_closed).toBe(true);
+    }
+  });
+
   it("rejects non-governed AI response that claims approval", () => {
     const result = extractGovernedCompliance({
       product_name: "Test",

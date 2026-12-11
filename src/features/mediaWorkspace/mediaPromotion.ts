@@ -38,6 +38,22 @@ function reconcile(a: unknown, b: unknown): string | null | "conflict" {
 }
 
 /**
+ * Two spellings of the storage path. Object keys are case-sensitive, so they must match exactly, and the RAW values are
+ * checked first: padding or a control character is never trimmed away into a path that Core would read differently.
+ */
+function reconcilePath(a: unknown, b: unknown): string | null | "conflict" {
+  for (const raw of [a, b]) {
+    if (typeof raw === "string" && (raw !== raw.trim() || hasControlCharacter(raw))) {
+      return "conflict";
+    }
+  }
+  const left = text(a);
+  const right = text(b);
+  if (left !== null && right !== null && left !== right) return "conflict";
+  return left ?? right;
+}
+
+/**
  * Client-side preselection only (it decides which button path to use); Core re-verifies owner, folder and provenance.
  * A candidate is a staged object at the governed layout, for a known product, with no pre-existing durable URL.
  */
@@ -45,16 +61,18 @@ export function isStagedPromotionCandidate(
   payload: Record<string, unknown> | null | undefined,
 ): boolean {
   if (!payload) return false;
-  const path = reconcile(payload.storage_path, payload.storagePath);
-  if (path === null || path === "conflict" || hasControlCharacter(path)) return false;
+  const path = reconcilePath(payload.storage_path, payload.storagePath);
+  if (path === null || path === "conflict") return false;
   const match = STAGING_PATH.exec(path);
   if (!match || path.split("/").some((segment) => segment === ".." || segment === ".")) {
     return false;
   }
   const productId = text(payload.product_id);
   if (!productId || !UUID.test(productId)) return false;
-  // The staged folder must belong to the payload's own product; Core re-verifies, but a mismatch is never a candidate.
-  if (match[1].toLowerCase() !== productId.toLowerCase()) return false;
+  // Core accepts the product id OR its SKU as the staged folder, and both uploaders write sku || id. The client cannot
+  // know the SKU, so a non-UUID folder is left to Core; a UUID-shaped folder must be this product's own id.
+  const folder = match[1];
+  if (UUID.test(folder) && folder.toLowerCase() !== productId.toLowerCase()) return false;
   if (text(payload.file_url) ?? text(payload.fileUrl)) return false;
   const bucket = reconcile(payload.bucket_id, payload.storage_bucket);
   if (bucket === "conflict") return false;
@@ -108,6 +126,36 @@ function isSafePromotedPath(value: unknown): boolean {
   return !value.split("/").some((segment) => segment === ".." || segment === "." || segment === "");
 }
 
+const PROMOTED_EXTENSIONS: ReadonlySet<string> = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "avif",
+  "mp4",
+  "webm",
+  "pdf",
+]);
+
+/**
+ * Core names the promoted object products/<product_id>/promoted/<draft_id>.<ext>. With the requested draft id known, a
+ * promoted_path for any other draft (a stale or crossed response) or any other layout is never reported as promoted.
+ */
+function isPromotedPathFor(value: unknown, expectedDraftId?: string): boolean {
+  if (!isSafePromotedPath(value)) return false;
+  if (expectedDraftId === undefined) return true;
+  const match = /^products\/([^/]+)\/promoted\/([^/]+)\.([a-z0-9]+)$/i.exec(value as string);
+  if (!match) return false;
+  const [, productId, draftId, extension] = match;
+  return (
+    UUID.test(productId) &&
+    UUID.test(draftId) &&
+    draftId.toLowerCase() === expectedDraftId.toLowerCase() &&
+    PROMOTED_EXTENSIONS.has(extension.toLowerCase())
+  );
+}
+
 /**
  * An explicit ok:true is necessary but not sufficient. The body must not contradict itself and must not describe a
  * different draft or an unsafe object; anything inconsistent is reported as unconfirmed, never as promoted.
@@ -124,7 +172,10 @@ function isConsistentSuccess(row: Record<string, unknown>, expectedDraftId?: str
     }
   }
   if (row.already_approved !== undefined && typeof row.already_approved !== "boolean") return false;
-  if (row.promoted_path !== undefined && !isSafePromotedPath(row.promoted_path)) return false;
+  if (row.reconciled !== undefined && typeof row.reconciled !== "boolean") return false;
+  if (row.promoted_path !== undefined && !isPromotedPathFor(row.promoted_path, expectedDraftId)) {
+    return false;
+  }
   return true;
 }
 

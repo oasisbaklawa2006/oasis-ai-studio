@@ -50,9 +50,9 @@ export function parseAiComplianceResponse(data: unknown): AiComplianceResponse |
 
   const governedSuggestions = normalizeSuggestionPayload(row.suggestions);
   if (governedSuggestions) {
-    const suggestionOnly = row.suggestion_only !== false;
-    const approved = row.approved === true;
-    if (!suggestionOnly || approved) return null;
+    // Governed shape: values are accepted only when the provider states suggestion_only === true AND approved === false.
+    // Anything else (missing, string "true", null, ...) is not a governed response and yields no values.
+    if (row.suggestion_only !== true || row.approved !== false) return null;
 
     return {
       suggestion_only: true,
