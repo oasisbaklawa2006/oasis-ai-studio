@@ -163,6 +163,74 @@ async function countFormControls(page: Page) {
   });
 }
 
+function readPreCredentialDom(page: Page) {
+  return page
+    .evaluate((expected) => {
+      const body = document.body?.innerText ?? "";
+      return {
+        readyState: document.readyState,
+        authPath: location.pathname === "/auth",
+        deploymentMatches:
+          Boolean(expected) &&
+          document.querySelector('meta[name="oasis-build-commit"]')?.getAttribute("content") ===
+            expected,
+        appRootMounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
+        emailInputCount: document.querySelectorAll(
+          'input[type="email"], input[name="email"], input[autocomplete="username"]',
+        ).length,
+        passwordInputCount: document.querySelectorAll('input[type="password"]').length,
+        employeeSignInMarker: /employee sign in/i.test(body),
+        workspaceLoadingMarker: /loading workspace/i.test(body),
+        protectionPageMarker:
+          /vercel authentication|authentication required|deployment protection/i.test(body),
+      };
+    }, process.env.EXPECTED_DEPLOYMENT_SHA ?? "")
+    .catch(() => null);
+}
+
+function trackPreCredentialReadiness(page: Page) {
+  const counts = {
+    failedDocumentOrScriptRequests: 0,
+    errorDocumentOrScriptResponses: 0,
+    pageErrors: 0,
+  };
+  const isDocumentOrScript = (request: Request) =>
+    ["document", "script"].includes(request.resourceType());
+  const onRequestFailed = (request: Request) => {
+    if (isDocumentOrScript(request)) {
+      counts.failedDocumentOrScriptRequests += 1;
+    }
+  };
+  const onResponse = (response: Response) => {
+    if (response.status() >= 400 && isDocumentOrScript(response.request())) {
+      counts.errorDocumentOrScriptResponses += 1;
+    }
+  };
+  const onPageError = () => {
+    counts.pageErrors += 1;
+  };
+  page.on("requestfailed", onRequestFailed);
+  page.on("response", onResponse);
+  page.on("pageerror", onPageError);
+
+  return {
+    async report(phase: string, initialNavigationStatus: number | null) {
+      // Only fixed labels, counts, and booleans; never raw DOM, URLs, headers,
+      // credentials or traces. This runs before either credential is filled.
+      const dom = await readPreCredentialDom(page);
+      console.warn(
+        "[studio-audit] pre-credential readiness failure",
+        JSON.stringify({ phase, initialNavigationStatus, ...counts, dom }),
+      );
+    },
+    dispose() {
+      page.off("requestfailed", onRequestFailed);
+      page.off("response", onResponse);
+      page.off("pageerror", onPageError);
+    },
+  };
+}
+
 async function loginStudio(page: Page, email: string, password: string) {
   const emailInput = page
     .locator('input[type="email"], input[name="email"], input[autocomplete="username"]')
@@ -170,21 +238,7 @@ async function loginStudio(page: Page, email: string, password: string) {
   const passwordInput = page.locator('input[type="password"]').first();
   let phase = "navigate";
   let initialNavigationStatus: number | null = null;
-  let failedDocumentOrScriptRequests = 0;
-  let errorDocumentOrScriptResponses = 0;
-  let pageErrors = 0;
-  const onRequestFailed = (request: Request) => {
-    if (["document", "script"].includes(request.resourceType())) failedDocumentOrScriptRequests += 1;
-  };
-  const onResponse = (response: Response) => {
-    if (response.status() >= 400 && ["document", "script"].includes(response.request().resourceType())) {
-      errorDocumentOrScriptResponses += 1;
-    }
-  };
-  const onPageError = () => { pageErrors += 1; };
-  page.on("requestfailed", onRequestFailed);
-  page.on("response", onResponse);
-  page.on("pageerror", onPageError);
+  const diagnostics = trackPreCredentialReadiness(page);
   try {
     const navigation = await page.goto(`${STUDIO_URL}/auth`, { waitUntil: "domcontentloaded" });
     initialNavigationStatus = navigation?.status() ?? null;
@@ -200,32 +254,10 @@ async function loginStudio(page: Page, email: string, password: string) {
     phase = "verify-origin-before-credentials";
     assertStudioPageOrigin(page);
   } catch (error) {
-    // Report only fixed labels, counts, and booleans, before entering any
-    // credentials. Never persist page text, URLs, headers, secrets or traces.
-    const dom = await page.evaluate((expected) => {
-      const body = document.body?.innerText ?? "";
-      return {
-        readyState: document.readyState,
-        authPath: location.pathname === "/auth",
-        deploymentMatches: Boolean(expected) &&
-          document.querySelector('meta[name="oasis-build-commit"]')?.getAttribute("content") === expected,
-        appRootMounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
-        emailInputCount: document.querySelectorAll('input[type="email"], input[name="email"], input[autocomplete="username"]').length,
-        passwordInputCount: document.querySelectorAll('input[type="password"]').length,
-        employeeSignInMarker: /employee sign in/i.test(body),
-        workspaceLoadingMarker: /loading workspace/i.test(body),
-        protectionPageMarker: /vercel authentication|authentication required|deployment protection/i.test(body),
-      };
-    }, process.env.EXPECTED_DEPLOYMENT_SHA ?? "").catch(() => null);
-    console.warn("[studio-audit] pre-credential readiness failure", JSON.stringify({
-      phase, initialNavigationStatus, failedDocumentOrScriptRequests,
-      errorDocumentOrScriptResponses, pageErrors, dom,
-    }));
+    await diagnostics.report(phase, initialNavigationStatus);
     throw error;
   } finally {
-    page.off("requestfailed", onRequestFailed);
-    page.off("response", onResponse);
-    page.off("pageerror", onPageError);
+    diagnostics.dispose();
   }
   await emailInput.fill(email);
   await passwordInput.fill(password);
