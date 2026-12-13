@@ -166,7 +166,7 @@ async function countFormControls(page: Page) {
 function readPreCredentialDom(page: Page) {
   return page
     .evaluate((expected) => {
-      const body = document.body?.innerText ?? "";
+      const body = document.body.innerText;
       return {
         readyState: document.readyState,
         authPath: location.pathname === "/auth",
