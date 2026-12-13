@@ -163,29 +163,45 @@ async function countFormControls(page: Page) {
   });
 }
 
-function readPreCredentialDom(page: Page) {
-  return page
-    .evaluate((expected) => {
-      const body = document.body.innerText;
-      return {
-        readyState: document.readyState,
-        authPath: location.pathname === "/auth",
-        deploymentMatches:
-          Boolean(expected) &&
-          document.querySelector('meta[name="oasis-build-commit"]')?.getAttribute("content") ===
-            expected,
-        appRootMounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
-        emailInputCount: document.querySelectorAll(
-          'input[type="email"], input[name="email"], input[autocomplete="username"]',
-        ).length,
-        passwordInputCount: document.querySelectorAll('input[type="password"]').length,
-        employeeSignInMarker: /employee sign in/i.test(body),
-        workspaceLoadingMarker: /loading workspace/i.test(body),
-        protectionPageMarker:
-          /vercel authentication|authentication required|deployment protection/i.test(body),
-      };
-    }, process.env.EXPECTED_DEPLOYMENT_SHA ?? "")
-    .catch(() => null);
+async function readPreCredentialDom(page: Page) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // Playwright evaluate has no operation timeout. Bound diagnostic waiting
+    // on the Node side so a stalled renderer cannot mask the original error.
+    const deadline = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(null);
+      }, 2_000);
+    });
+    const evaluation = page
+      .evaluate((expected) => {
+        const body = document.body.innerText;
+        return {
+          readyState: document.readyState,
+          authPath: location.pathname === "/auth",
+          deploymentMatches:
+            Boolean(expected) &&
+            document.querySelector('meta[name="oasis-build-commit"]')?.getAttribute("content") ===
+              expected,
+          appRootMounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
+          emailInputCount: document.querySelectorAll(
+            'input[type="email"], input[name="email"], input[autocomplete="username"]',
+          ).length,
+          passwordInputCount: document.querySelectorAll('input[type="password"]').length,
+          employeeSignInMarker: /employee sign in/i.test(body),
+          workspaceLoadingMarker: /loading workspace/i.test(body),
+          protectionPageMarker:
+            /vercel authentication|authentication required|deployment protection/i.test(body),
+        };
+      }, process.env.EXPECTED_DEPLOYMENT_SHA ?? "")
+      .catch(() => null);
+    // The evaluation's catch also consumes a rejection after the deadline.
+    return await Promise.race([evaluation, deadline]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function trackPreCredentialReadiness(page: Page) {
