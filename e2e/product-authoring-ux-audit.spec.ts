@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, type Response, test } from "@playwright/test";
 import { approvedStudioOrigin } from "../scripts/verify-studio-audit-target.mjs";
 import {
   assertExpectedStudioDeployment,
@@ -164,17 +164,69 @@ async function countFormControls(page: Page) {
 }
 
 async function loginStudio(page: Page, email: string, password: string) {
-  await page.goto(`${STUDIO_URL}/auth`, { waitUntil: "domcontentloaded" });
-  assertStudioPageOrigin(page);
-  await assertExpectedStudioDeployment(page);
-  await page.waitForURL(/\/auth(?:$|[?#])/, { timeout: 30_000 });
   const emailInput = page
     .locator('input[type="email"], input[name="email"], input[autocomplete="username"]')
     .first();
   const passwordInput = page.locator('input[type="password"]').first();
-  await emailInput.waitFor({ state: "visible", timeout: 30_000 });
-  await passwordInput.waitFor({ state: "visible", timeout: 30_000 });
-  assertStudioPageOrigin(page);
+  let phase = "navigate";
+  let initialNavigationStatus: number | null = null;
+  let failedDocumentOrScriptRequests = 0;
+  let errorDocumentOrScriptResponses = 0;
+  let pageErrors = 0;
+  const onRequestFailed = (request: Request) => {
+    if (["document", "script"].includes(request.resourceType())) failedDocumentOrScriptRequests += 1;
+  };
+  const onResponse = (response: Response) => {
+    if (response.status() >= 400 && ["document", "script"].includes(response.request().resourceType())) {
+      errorDocumentOrScriptResponses += 1;
+    }
+  };
+  const onPageError = () => { pageErrors += 1; };
+  page.on("requestfailed", onRequestFailed);
+  page.on("response", onResponse);
+  page.on("pageerror", onPageError);
+  try {
+    const navigation = await page.goto(`${STUDIO_URL}/auth`, { waitUntil: "domcontentloaded" });
+    initialNavigationStatus = navigation?.status() ?? null;
+    phase = "verify-origin-and-deployment";
+    assertStudioPageOrigin(page);
+    await assertExpectedStudioDeployment(page);
+    phase = "wait-for-auth-route";
+    await page.waitForURL(/\/auth(?:$|[?#])/, { timeout: 30_000 });
+    phase = "wait-for-email";
+    await emailInput.waitFor({ state: "visible", timeout: 30_000 });
+    phase = "wait-for-password";
+    await passwordInput.waitFor({ state: "visible", timeout: 30_000 });
+    phase = "verify-origin-before-credentials";
+    assertStudioPageOrigin(page);
+  } catch (error) {
+    // Report only fixed labels, counts, and booleans, before entering any
+    // credentials. Never persist page text, URLs, headers, secrets or traces.
+    const dom = await page.evaluate((expected) => {
+      const body = document.body?.innerText ?? "";
+      return {
+        readyState: document.readyState,
+        authPath: location.pathname === "/auth",
+        deploymentMatches: Boolean(expected) &&
+          document.querySelector('meta[name="oasis-build-commit"]')?.getAttribute("content") === expected,
+        appRootMounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
+        emailInputCount: document.querySelectorAll('input[type="email"], input[name="email"], input[autocomplete="username"]').length,
+        passwordInputCount: document.querySelectorAll('input[type="password"]').length,
+        employeeSignInMarker: /employee sign in/i.test(body),
+        workspaceLoadingMarker: /loading workspace/i.test(body),
+        protectionPageMarker: /vercel authentication|authentication required|deployment protection/i.test(body),
+      };
+    }, process.env.EXPECTED_DEPLOYMENT_SHA ?? "").catch(() => null);
+    console.warn("[studio-audit] pre-credential readiness failure", JSON.stringify({
+      phase, initialNavigationStatus, failedDocumentOrScriptRequests,
+      errorDocumentOrScriptResponses, pageErrors, dom,
+    }));
+    throw error;
+  } finally {
+    page.off("requestfailed", onRequestFailed);
+    page.off("response", onResponse);
+    page.off("pageerror", onPageError);
+  }
   await emailInput.fill(email);
   await passwordInput.fill(password);
   await page.getByRole("button", { name: "Sign In" }).click();
