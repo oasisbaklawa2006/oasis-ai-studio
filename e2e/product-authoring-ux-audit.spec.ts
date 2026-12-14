@@ -167,7 +167,9 @@ async function countFormControls(page: Page) {
 function readPreCredentialDom(page: Page) {
   return page
     .evaluate((expected) => {
-      const body = document.body.innerText;
+      // querySelector is nullable by type, so a missing <body> (navigation failed
+      // before the document streamed one) keeps the remaining diagnostics.
+      const body = document.querySelector("body")?.innerText ?? "";
       return {
         readyState: document.readyState,
         authPath: location.pathname === "/auth",
