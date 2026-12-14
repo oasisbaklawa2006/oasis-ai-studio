@@ -191,16 +191,14 @@ function readPreCredentialDom(page: Page) {
 
 // A stalled renderer cannot delay failure handling indefinitely. The
 // Node timer is cancellable, and both promises consume late rejections.
-async function collectPreCredentialDom(page: Page) {
+function collectPreCredentialDom(page: Page) {
   const controller = new AbortController();
-  try {
-    const deadline = delay(2_000, null, { signal: controller.signal }).catch(() => null);
-    return await Promise.race([readPreCredentialDom(page), deadline]);
-  } catch {
-    return null;
-  } finally {
-    controller.abort();
-  }
+  const deadline = delay(2_000, null, { signal: controller.signal }).catch(() => null);
+  return Promise.race([readPreCredentialDom(page), deadline])
+    .finally(() => {
+      controller.abort();
+    })
+    .catch(() => null);
 }
 
 function trackPreCredentialReadiness(page: Page) {
