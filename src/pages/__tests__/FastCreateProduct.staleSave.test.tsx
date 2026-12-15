@@ -364,34 +364,13 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     expect(host.textContent).not.toContain("stale SKU failure");
   });
 
-  it("a stale hero upload cannot attach its image to the replacement draft", async () => {
+  it("does not offer a binary upload for a product without an approved identity", async () => {
     await mountPageWithOriginalDraft();
-    const upload = deferred<string>();
-    h.upload.mockReturnValue(upload.promise);
-
-    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(input, "files", {
-      value: [new File(["x"], "stale.jpg", { type: "image/jpeg" })],
-    });
-    await act(async () => {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await flush();
-    expect(h.upload).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      h.onApply?.(
-        readyDraft({ productName: "Intake replacement", heroUrl: "https://x/replacement.jpg" }),
-      );
-    });
-    await flush();
-    await act(async () => {
-      upload.resolve("https://x/stale-hero.jpg");
-    });
-    await flush();
-
-    expect(loadFastCreateDraft()?.heroUrl).toBe("https://x/replacement.jpg");
-    expect(h.toast.success).not.toHaveBeenCalledWith("Image uploaded");
+    expect(host.querySelector('input[aria-label="Select hero photo"]')).toBeNull();
+    expect(host.textContent).toContain("Product photo — step 2");
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(loadFastCreateDraft()?.heroUrl).toBeNull();
+    expect(createButton().disabled).toBe(false);
   });
 
   it("a stale Add packaging option cannot select its code on the replacement draft", async () => {
@@ -450,19 +429,15 @@ describe("FastCreateProduct async handlers still work when the draft is unchange
     expect(buttonByText("Generate suggestions", host).disabled).toBe(false);
   });
 
-  it("a hero upload attaches to the current draft", async () => {
-    await mountPageWithOriginalDraft();
-    h.upload.mockResolvedValue("https://x/new-hero.jpg");
-    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(input, "files", {
-      value: [new File(["x"], "hero.jpg", { type: "image/jpeg" })],
-    });
+  it("submits a product without a legacy URL and opens its photo continuation", async () => {
+    await startSaveWithOriginalDraft();
+    expect(h.save.mock.calls[0][0]).toMatchObject({ heroUrl: null });
     await act(async () => {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      finishSave({ draft: true, draftId: "new-draft", alreadyPending: false });
     });
     await flush();
-    expect(loadFastCreateDraft()?.heroUrl).toBe("https://x/new-hero.jpg");
-    expect(h.toast.success).toHaveBeenCalledWith("Image uploaded");
+    expect(h.navigate).toHaveBeenCalledWith("/products/new/fast/media?draft=new-draft");
+    expect(h.upload).not.toHaveBeenCalled();
   });
 
   it("a new packaging option is selected on the draft it was added for", async () => {

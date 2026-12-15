@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { PrivateMediaPreview } from "@/components/PrivateMediaPreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,6 +19,7 @@ import {
   shouldShowMediaReviewEmptyState,
   summarizeMediaSubmissionPayload,
 } from "@/features/mediaWorkspace/mediaLibraryDisplay";
+import { isStagedPromotionCandidate } from "@/features/mediaWorkspace/mediaPromotion";
 import {
   approveMediaSubmission,
   fetchMediaSubmissions,
@@ -281,6 +283,8 @@ const MediaReview = () => {
                         />
                       )}
                     </div>
+                  ) : isPending && isStagedPromotionCandidate(row.payload) ? (
+                    <PrivateMediaPreview draftId={row.id} payload={row.payload} />
                   ) : (
                     <div className="text-xs text-muted-foreground rounded-lg border border-dashed p-4">
                       No preview URL in submission payload.

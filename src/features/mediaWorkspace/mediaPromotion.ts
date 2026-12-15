@@ -105,6 +105,14 @@ const MESSAGES: ReadonlyMap<string, string> = new Map(
       "The copy finished but could not be recorded. Do not retry; ask an operator to review the promotion claim.",
     origin_not_allowed:
       "This Studio origin is not authorised to promote media. Ask an administrator to configure it.",
+    claim_outcome_unknown:
+      "The promotion claim could not be confirmed. Do not retry; ask an operator to review the claim.",
+    copy_start_unconfirmed:
+      "The start of the file copy could not be confirmed. Do not retry; ask an operator to review the claim.",
+    promotion_origin_not_configured:
+      "Media promotion is not configured for this Studio origin. Ask an administrator to configure it.",
+    draft_id_required:
+      "The media draft identifier is missing. Refresh submissions and select the draft again.",
     reviewer_required: "Catalogue reviewer permission required",
     unauthorized: "Your session could not be verified. Sign in again.",
     draft_not_found: "This media draft no longer exists. Refresh submissions.",
@@ -139,20 +147,31 @@ const PROMOTED_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Core names the promoted object products/<product_id>/promoted/<draft_id>.<ext>. With the requested draft id known, a
+ * Core v1 names promoted objects products/<product_id>/promoted/<draft_id>/<claim_token>.<ext>.
+ * Legacy draft-only filenames remain supported. With the requested draft id known, a
  * promoted_path for any other draft (a stale or crossed response) or any other layout is never reported as promoted.
  */
 function isPromotedPathFor(value: unknown, expectedDraftId?: string): boolean {
   if (!isSafePromotedPath(value)) return false;
   if (expectedDraftId === undefined) return true;
-  const match = /^products\/([^/]+)\/promoted\/([^/]+)\.([a-z0-9]+)$/i.exec(value as string);
-  if (!match) return false;
-  const [, productId, draftId, extension] = match;
+  // Parse exact segments instead of matching overlapping variable-width regex groups.
+  const parts = (value as string).split("/");
+  if (parts.length !== 4 && parts.length !== 5) return false;
+  const [root, productId, kind, draftSegment] = parts;
+  if (root.toLowerCase() !== "products" || kind.toLowerCase() !== "promoted") return false;
+  const perAttempt = parts.length === 5;
+  const filename = perAttempt ? parts[4] : draftSegment;
+  const dot = filename.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const stem = filename.slice(0, dot);
+  const extension = filename.slice(dot + 1).toLowerCase();
+  const draftId = perAttempt ? draftSegment : stem;
+  if (perAttempt && !/^[a-z0-9_-]{1,128}$/i.test(stem)) return false;
   return (
     UUID.test(productId) &&
     UUID.test(draftId) &&
     draftId.toLowerCase() === expectedDraftId.toLowerCase() &&
-    PROMOTED_EXTENSIONS.has(extension.toLowerCase())
+    PROMOTED_EXTENSIONS.has(extension)
   );
 }
 

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { Component, lazy, type ReactNode, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AccessRestricted } from "@/components/AccessRestricted";
 import { AppLayout } from "@/components/AppLayout";
 import { CapabilityUnavailable } from "@/components/CapabilityUnavailable";
 import { CatalogueReviewerGate } from "@/components/CatalogueReviewerGate";
@@ -22,6 +23,7 @@ const CatalogueSourceIntake = lazy(() => import("./pages/CatalogueSourceIntake")
 const Category1ImportStaging = lazy(() => import("./pages/Category1ImportStaging"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const DataCorrection = lazy(() => import("./pages/DataCorrection"));
+const FastCreateHeroSubmission = lazy(() => import("./pages/FastCreateHeroSubmission"));
 const FastCreateProduct = lazy(() => import("./pages/FastCreateProduct"));
 const Media = lazy(() => import("./pages/Media"));
 const MediaReview = lazy(() => import("./pages/MediaReview"));
@@ -44,10 +46,42 @@ const UsersAccess = lazy(() => import("./pages/UsersAccess"));
 const Testing = lazy(() => import("./pages/Testing"));
 
 const RouteFallback = () => (
-  <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground"
+  >
     Loading workspace…
   </div>
 );
+
+class AIStudioRouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="space-y-3 p-6">
+          <p>AI Studio could not be loaded. Reload to try again.</p>
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              window.location.reload();
+            }}
+          >
+            Reload AI Studio
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -94,6 +128,14 @@ const App = () => (
                     element={
                       <RoleGate page="products">
                         <Products />
+                      </RoleGate>
+                    }
+                  />
+                  <Route
+                    path="/products/new/fast/media"
+                    element={
+                      <RoleGate page="products">
+                        <FastCreateHeroSubmission />
                       </RoleGate>
                     }
                   />
@@ -247,7 +289,11 @@ const App = () => (
                     path="/ai-studio"
                     element={
                       <RoleGate page="ai_studio">
-                        <AIStudio />
+                        <AIStudioRouteBoundary>
+                          <Suspense fallback={<RouteFallback />}>
+                            <AIStudio />
+                          </Suspense>
+                        </AIStudioRouteBoundary>
                       </RoleGate>
                     }
                   />
@@ -255,7 +301,11 @@ const App = () => (
                     path="/testing"
                     element={
                       <RoleGate page="testing">
-                        <Testing />
+                        {import.meta.env.DEV ? (
+                          <Testing />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />
@@ -263,7 +313,11 @@ const App = () => (
                     path="/testing/pilot-readiness"
                     element={
                       <RoleGate page="testing">
-                        <PilotReadinessDashboard />
+                        {import.meta.env.DEV ? (
+                          <PilotReadinessDashboard />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />
@@ -271,7 +325,11 @@ const App = () => (
                     path="/testing/pilot-aliases"
                     element={
                       <RoleGate page="testing">
-                        <PilotAliasReview />
+                        {import.meta.env.DEV ? (
+                          <PilotAliasReview />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />

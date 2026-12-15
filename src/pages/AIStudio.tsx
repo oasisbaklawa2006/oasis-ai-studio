@@ -31,7 +31,10 @@ const AIStudio = () => {
         subtitle="A governed operating workspace for product creation, catalogue content, media and human approval."
       />
 
-      <section className="card-elevated mb-8 overflow-hidden gradient-hero p-6 text-primary-foreground">
+      <section
+        aria-label="AI Studio readiness summary"
+        className="card-elevated mb-8 overflow-hidden gradient-hero p-4 text-primary-foreground sm:p-6"
+      >
         <p className="text-xs font-medium uppercase tracking-[0.2em] opacity-70">Current build</p>
         <h2 className="mt-2 font-display text-3xl">
           Work with what is live. See what still needs authority.
@@ -72,7 +75,7 @@ const AIStudio = () => {
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-display text-xl">{workspace.title}</h3>
                   <Badge variant="outline" className={statusStyle[workspace.status]}>
-                    <StatusIcon className="mr-1 h-3 w-3" />
+                    <StatusIcon aria-hidden="true" className="mr-1 h-3 w-3" />
                     {workspace.statusLabel}
                   </Badge>
                 </div>
@@ -81,9 +84,12 @@ const AIStudio = () => {
                 </p>
                 {workspace.href ? (
                   <Button asChild className="mt-5 w-full justify-between">
-                    <Link to={workspace.href}>
+                    <Link
+                      to={workspace.href}
+                      aria-label={`${workspace.nextAction}: ${workspace.title}`}
+                    >
                       {workspace.nextAction}
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
                     </Link>
                   </Button>
                 ) : (

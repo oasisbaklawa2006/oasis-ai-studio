@@ -161,12 +161,14 @@ export const submitMediaCatalogueDraft = async (
   intent: MediaOperationIntent,
   input: MediaDraftPayloadInput,
   targetRecordId?: string | null,
+  expectedSubmitterId?: string,
 ) =>
   submitCatalogueDraft({
     draftType: "media",
     operation: mapIntentToDraftOperation(intent),
     payload: buildMediaDraftPayload(input),
     targetRecordId: targetRecordId ?? null,
+    expectedSubmitterId,
   });
 
 export type CatalogueMediaPermissionChecks = {

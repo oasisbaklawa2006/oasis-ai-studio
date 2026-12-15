@@ -114,7 +114,10 @@ export function verifiedFastCreatePieceQuantity(
  * SKU is an idempotent no-op, NOT a new submission or an update to the earlier
  * payload. Retain all unsaved operator inputs on that path.
  */
-export function resolveFastCreateSubmitReceipt(result: FastCreateSaveResult): {
+export function resolveFastCreateSubmitReceipt(
+  result: FastCreateSaveResult,
+  requiresHero = false,
+): {
   clearDraft: boolean;
   navigateTo: string | null;
   tone: "success" | "warning";
@@ -139,9 +142,13 @@ export function resolveFastCreateSubmitReceipt(result: FastCreateSaveResult): {
     }
     return {
       clearDraft: true,
-      navigateTo: "/approvals",
+      navigateTo: requiresHero
+        ? `/products/new/fast/media?draft=${encodeURIComponent(result.draftId)}`
+        : "/approvals",
       tone: "success",
-      message: "Product draft submitted for approval.",
+      message: requiresHero
+        ? "Product draft submitted. Submit the hero photo after product approval."
+        : "Product draft submitted for approval.",
       detachedMessage: `A save that was in progress finished after the draft changed: its product draft was submitted for approval (see Approval Inbox). ${untouched}`,
     };
   }
@@ -157,7 +164,7 @@ export function resolveFastCreateSubmitReceipt(result: FastCreateSaveResult): {
 /** Build the grouped catalogue_product_drafts payload for Fast Create. */
 export function buildFastCreateGroupedDraftPayload(
   form: Record<string, unknown>,
-  heroUrl: string | null,
+  _heroUrl: string | null,
   suggestions: FastCreateSuggestions,
   skuResult: { sku: string; codes: FastCreateSkuCodeSet },
   contentQuantity: FastCreateContentQuantity | null = null,
@@ -185,7 +192,7 @@ export function buildFastCreateGroupedDraftPayload(
       form,
     ),
     media: {
-      hero_image_url: heroUrl,
+      hero_image_url: null,
     },
     ...(contentQuantity ? { packing: { content_quantity: contentQuantity } } : {}),
     search: {
@@ -223,7 +230,8 @@ export async function saveFastCreateProduct(
   const form: Record<string, unknown> = {
     ...input.suggestions.formPatch,
     ...(input.extraFormPatch ?? {}),
-    hero_image_url: input.heroUrl,
+    hero_image_url: null,
+    image_url: null,
     is_active: true,
     is_catalogue_ready: false,
   };
@@ -277,7 +285,7 @@ export async function saveFastCreateProduct(
   const groupedPayload = withReviewedIntakeBarcode(
     buildFastCreateGroupedDraftPayload(
       safeForm,
-      input.heroUrl,
+      null,
       input.suggestions,
       skuResult,
       contentQuantity,

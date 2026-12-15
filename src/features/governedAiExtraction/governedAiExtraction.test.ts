@@ -388,92 +388,23 @@ describe("enrichFastCreateWithGovernedAi", () => {
     );
   });
 
-  it("records degraded provenance when alias fetch times out", async () => {
+  it("preserves local aliases without invoking an ungoverned provider", async () => {
     const base = buildBaseSuggestions();
-    invokeMock.mockResolvedValue({ data: null, error: { message: "offline" } });
-    vi.useFakeTimers();
-    const timeoutDescriptor = Object.getOwnPropertyDescriptor(AbortSignal, "timeout");
-    Object.defineProperty(AbortSignal, "timeout", {
-      configurable: true,
-      value: undefined,
-    });
-    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
-      return new Promise((_resolve, reject) => {
-        const signal = init?.signal;
-        if (!signal) {
-          reject(new DOMException("The operation timed out.", "TimeoutError"));
-          return;
-        }
-        const onAbort = () => {
-          reject(new DOMException("The operation timed out.", "TimeoutError"));
-        };
-        if (signal.aborted) {
-          onAbort();
-          return;
-        }
-        signal.addEventListener("abort", onAbort, { once: true });
-      });
-    });
-
-    try {
-      const enrichmentPromise = enrichFastCreateWithGovernedAi(base, "Pyramid Baklawa", "baklawa");
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0]?.[1]?.signal.aborted).toBe(true);
-
-      const { provenance } = await enrichmentPromise;
-
-      expect(provenance.some((entry) => entry.service === "oasis-ai-chat")).toBe(true);
-      expect(
-        provenance.some(
-          (entry) =>
-            entry.service === "oasis-ai-chat" &&
-            entry.provider_status === "degraded" &&
-            entry.fail_closed === true,
-        ),
-      ).toBe(true);
-    } finally {
-      vi.useRealTimers();
-      if (timeoutDescriptor) {
-        Object.defineProperty(AbortSignal, "timeout", timeoutDescriptor);
-      } else {
-        Reflect.deleteProperty(AbortSignal, "timeout");
-      }
-    }
-  });
-
-  it("keeps AI aliases pending instead of merging them into persistable aliases", async () => {
-    const base = buildBaseSuggestions();
-    invokeMock.mockResolvedValue({ data: null, error: { message: "offline" } });
-    fetchMock.mockResolvedValue({
-      ok: true,
-      text: async () =>
-        [
-          'data: {"choices":[{"delta":{"content":"pyramid baklawa, "}}]}',
-          'data: {"choices":[{"delta":{"content":"cashew pyramid"}}]}',
-          "data: [DONE]",
-        ].join("\n"),
-    });
-
     const { suggestions, provenance } = await enrichFastCreateWithGovernedAi(
       base,
       "Pyramid Baklawa",
       "baklawa",
     );
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(
-      provenance.some(
-        (entry) => entry.service === "oasis-ai-chat" && entry.provider_status === "ok",
-      ),
-    ).toBe(true);
-    expect(suggestions.pendingAiAliases?.map((alias) => alias.alias)).toEqual([
-      "pyramid baklawa",
-      "cashew pyramid",
-    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(invokeMock).not.toHaveBeenCalled();
     expect(suggestions.aliases).toEqual(base.aliases);
     expect(suggestions.whatsappKeywords).toEqual(base.whatsappKeywords);
     expect(suggestions.searchKeywords).toEqual(base.searchKeywords);
+    expect(suggestions.pendingAiAliases).toBeUndefined();
+    expect(suggestions.sources.aiAliases).toBe(false);
+    expect(provenance).toContainEqual(
+      expect.objectContaining({ service: "oasis-ai-chat", fail_closed: true }),
+    );
   });
 });
 

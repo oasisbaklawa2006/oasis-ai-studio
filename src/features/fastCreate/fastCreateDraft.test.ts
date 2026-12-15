@@ -5,9 +5,9 @@ import {
   FAST_CREATE_PRODUCT_LINES,
   type FastCreateDraftSnapshot,
   fastCreateFormPatchFromDraft,
+  fastCreateMissingDraftFields,
   fastCreateReadinessCategories,
   fastCreateReadinessScore,
-  heroPreviewFromDraft,
   loadFastCreateDraft,
   validFastCreatePieceCount,
 } from "./fastCreateDraft";
@@ -106,7 +106,7 @@ describe("fastCreateReadinessCategories — adaptive required fields", () => {
 });
 
 describe("fastCreateFormPatchFromDraft — Full Editor handoff", () => {
-  it("carries name, class, sku, packaging, qty, prices, and image", () => {
+  it("carries name, class, sku, packaging, qty and prices without an unreviewed image", () => {
     const patch = fastCreateFormPatchFromDraft(misr15Draft());
     expect(patch.product_name).toBe("Misr 15");
     expect(patch.product_class).toBe("ready_pack");
@@ -114,7 +114,7 @@ describe("fastCreateFormPatchFromDraft — Full Editor handoff", () => {
     expect(patch.packaging_code).toBe("PAPERBOX");
     expect(patch.pcs_per_pack).toBe("6");
     expect(patch.mrp).toBe("450");
-    expect(patch.hero_image_url).toBe("https://x/hero.jpg");
+    expect(patch).not.toHaveProperty("hero_image_url");
   });
 
   it("does not transfer a stale hidden piece count after changing sale type", () => {
@@ -228,17 +228,33 @@ describe("loadFastCreateDraft — malformed session payloads", () => {
   });
 });
 
-describe("heroPreviewFromDraft (Defect 6 regression — restored draft hides hero preview)", () => {
-  it("restores the preview from a stored hero URL", () => {
-    expect(heroPreviewFromDraft(misr15Draft())).toBe("https://x/hero.jpg");
+describe("product-first private media", () => {
+  it("keeps hero missing for readiness but permits a complete product draft to be submitted", () => {
+    const categories = fastCreateReadinessCategories(misr15Draft());
+    expect(categories.find((c) => c.key === "hero")?.state).toBe("missing");
+    expect(fastCreateMissingDraftFields(categories)).toEqual([]);
   });
 
-  it("clears the preview when the restored draft has no image", () => {
-    expect(heroPreviewFromDraft({ ...misr15Draft(), heroUrl: null })).toBeNull();
+  it("never restores a legacy unreviewed hero URL from session storage", () => {
+    sessionStorage.setItem(
+      FAST_CREATE_DRAFT_STORAGE_KEY,
+      JSON.stringify({ ...misr15Draft(), categorySelected: true }),
+    );
+    try {
+      expect(loadFastCreateDraft()?.heroUrl).toBeNull();
+    } finally {
+      sessionStorage.removeItem(FAST_CREATE_DRAFT_STORAGE_KEY);
+    }
   });
 
-  it("reflects a replaced hero URL rather than an earlier one", () => {
-    const replaced = { ...misr15Draft(), heroUrl: "https://x/new-hero.jpg" };
-    expect(heroPreviewFromDraft(replaced)).toBe("https://x/new-hero.jpg");
+  it("drops suggestion-supplied URLs in Full Editor handoff", () => {
+    const patch = fastCreateFormPatchFromDraft({
+      ...misr15Draft(),
+      suggestions: {
+        formPatch: { hero_image_url: "https://unreviewed/photo.jpg", image_url: "blob:local" },
+      } as unknown as FastCreateDraftSnapshot["suggestions"],
+    });
+    expect(patch).not.toHaveProperty("hero_image_url");
+    expect(patch).not.toHaveProperty("image_url");
   });
 });

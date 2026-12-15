@@ -1,4 +1,4 @@
-import { ArrowRight, ImagePlus, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -31,9 +31,9 @@ import {
   FAST_CREATE_PRODUCT_LINES,
   type FastCreateDraftSnapshot,
   fastCreateFormPatchFromDraft,
+  fastCreateMissingDraftFields,
   fastCreateReadinessCategories,
   fastCreateReadinessScore,
-  heroPreviewFromDraft,
   loadFastCreateDraft,
   saveFastCreateDraft,
 } from "@/features/fastCreate/fastCreateDraft";
@@ -49,12 +49,7 @@ import {
   saveFastCreateProduct,
 } from "@/features/fastCreate/saveFastCreateProduct";
 import { deriveShortSku } from "@/features/fastCreate/shortSku";
-import { uploadFastCreateHero } from "@/features/fastCreate/uploadFastCreateHero";
 import { getBuildMeterStatus } from "@/features/productAuthority/buildMeter";
-import {
-  MEDIA_BUCKET_OWNER_ACTION,
-  probeProductMediaBucket,
-} from "@/features/productAuthority/mediaReadiness";
 import {
   getSaleTypeRequirements,
   SALE_TYPES,
@@ -76,15 +71,12 @@ const FastCreateProduct = () => {
   // changed while it was waiting (a render closure would still show the old values).
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const [heroPreview, setHeroPreview] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   // Which in-flight save (if any) still owns the active draft. Invalidated on discard,
   // draft replacement and unmount so a stale save can never clear or leave a new draft.
   const [saveOwnership] = useState(createDraftSaveOwnership);
   const [skuError, setSkuError] = useState<string | null>(null);
-  const [bucketStatus, setBucketStatus] = useState<string | null>(null);
   const [pendingNavPath, setPendingNavPath] = useState<string | null>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
@@ -101,20 +93,25 @@ const FastCreateProduct = () => {
   const patchDraft = (patch: Partial<FastCreateDraftSnapshot>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
 
-  useEffect(() => {
-    probeProductMediaBucket().then((r) => {
-      if (r.status !== "available") setBucketStatus(r.message);
-    });
-  }, []);
-
+  const packagingRequestRef = useRef(0);
+  const packagingMounted = useRef(false);
   const loadPackagingOptions = useCallback(async () => {
+    if (!packagingMounted.current) return;
+    const requestId = ++packagingRequestRef.current;
     const { rules, error } = await fetchActiveSkuCodeRules();
+    // Cleanup advances the request generation, so an unmounted or remounted instance is stale.
+    if (requestId !== packagingRequestRef.current) return;
     setPackagingRules(rules.filter((r) => r.code_type === "packaging"));
     setPackagingRulesError(error);
   }, []);
 
   useEffect(() => {
+    packagingMounted.current = true;
     void loadPackagingOptions();
+    return () => {
+      packagingMounted.current = false;
+      packagingRequestRef.current += 1;
+    };
   }, [loadPackagingOptions]);
 
   // Unmounting abandons any in-flight save's claim on the draft.
@@ -126,11 +123,10 @@ const FastCreateProduct = () => {
     if (!stored) return;
     saveOwnership.invalidate();
     setDraft(stored);
-    setHeroPreview(heroPreviewFromDraft(stored));
     setRestoredFromDraft(true);
   }, [saveOwnership]);
 
-  const hasUnsavedWork = !!draft.productName.trim() || !!draft.suggestions || !!draft.heroUrl;
+  const hasUnsavedWork = !!draft.productName.trim() || !!draft.suggestions;
 
   // Keep the session draft in sync while the user works, so accidental navigation never loses it.
   useEffect(() => {
@@ -188,45 +184,15 @@ const FastCreateProduct = () => {
     saveOwnership.invalidate();
     setSaving(false);
     setGenerating(false);
-    setUploading(false);
   };
 
   const discardDraft = () => {
     abandonInFlightWork();
     clearFastCreateDraft();
     setDraft(emptyFastCreateDraft());
-    setHeroPreview(null);
     setSkuError(null);
     setDiscardConfirmOpen(false);
     toast.success("Draft cleared.");
-  };
-
-  useEffect(() => {
-    return () => {
-      if (heroPreview?.startsWith("blob:")) URL.revokeObjectURL(heroPreview);
-    };
-  }, [heroPreview]);
-
-  const onPickImage = async (file: File | null) => {
-    if (!file) return;
-    const session = saveOwnership.session();
-    setUploading(true);
-    try {
-      if (heroPreview?.startsWith("blob:")) URL.revokeObjectURL(heroPreview);
-      setHeroPreview(URL.createObjectURL(file));
-      const url = await uploadFastCreateHero(file);
-      if (!saveOwnership.isCurrentSession(session)) {
-        toast.info("An image upload finished after the draft changed and was not attached.");
-        return;
-      }
-      patchDraft({ heroUrl: url });
-      toast.success("Image uploaded");
-    } catch (e) {
-      if (!saveOwnership.isCurrentSession(session)) return;
-      toast.error(e instanceof Error ? e.message : "Image upload failed");
-    } finally {
-      if (saveOwnership.isCurrentSession(session)) setUploading(false);
-    }
   };
 
   const resolveSkuPreview = async (session = saveOwnership.session()) => {
@@ -337,9 +303,7 @@ const FastCreateProduct = () => {
     return next;
   };
 
-  const missingRequired = readinessCategories
-    .filter((c) => c.state === "missing")
-    .map((c) => c.label);
+  const missingRequired = fastCreateMissingDraftFields(readinessCategories);
   const readyToCreate = missingRequired.length === 0 && !skuError && !packagingBlocked;
 
   const create = async () => {
@@ -368,7 +332,7 @@ const FastCreateProduct = () => {
         buildHeuristicSuggestions(draft.productName.trim(), draft.categoryKey);
       const result = await saveFastCreateProduct({
         suggestions: payload,
-        heroUrl: draft.heroUrl,
+        heroUrl: null,
         roles,
         categoryKey: draft.categoryKey,
         resolvedSku: skuResult.sku,
@@ -376,7 +340,7 @@ const FastCreateProduct = () => {
         saleType: draft.saleType,
       });
 
-      const receipt = resolveFastCreateSubmitReceipt(result);
+      const receipt = resolveFastCreateSubmitReceipt(result, requirements.requiresHeroImage);
       completeOwnedSave(
         saveOwnership,
         token,
@@ -467,12 +431,6 @@ const FastCreateProduct = () => {
   return (
     <>
       <CatalogueWriteModeBanner />
-      {bucketStatus && (
-        <div className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning dark:text-warning">
-          <strong>Media bucket:</strong> {bucketStatus}
-          <div className="text-xs mt-1 text-muted-foreground">{MEDIA_BUCKET_OWNER_ACTION}</div>
-        </div>
-      )}
       {restoredFromDraft && (
         <div className="mb-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-foreground">
           Restored your unsaved draft from this session.
@@ -482,12 +440,20 @@ const FastCreateProduct = () => {
         title="Fast Create"
         subtitle="Fast draft inputs — the system fills compliance, search, and packaging defaults; you review and create a draft."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {hasUnsavedWork && (
               <Button variant="ghost" onClick={() => setDiscardConfirmOpen(true)}>
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
               </Button>
             )}
+            <Button
+              variant="outline"
+              onClick={() => {
+                requestNavigation("/products/new/fast/media");
+              }}
+            >
+              Resume photo submission
+            </Button>
             <Button variant="outline" onClick={() => requestNavigation("/products/new")}>
               Full editor
             </Button>
@@ -507,8 +473,8 @@ const FastCreateProduct = () => {
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="card-elevated p-6 space-y-5">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-5">
           <div className="flex items-center gap-2 text-accent">
             <Zap className="h-5 w-5" />
             <h2 className="font-display text-xl">Fast draft inputs</h2>
@@ -554,6 +520,7 @@ const FastCreateProduct = () => {
           <div className="space-y-2">
             <Label>Product name</Label>
             <Input
+              aria-label="Product name"
               value={draft.productName}
               onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
               placeholder="Misr 15 / Cashew Pyramid Gift Box"
@@ -646,6 +613,7 @@ const FastCreateProduct = () => {
               <Input
                 type="number"
                 min="1"
+                aria-label="Quantity per pack in pieces"
                 value={draft.qtyPerPack}
                 onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
                 placeholder="6"
@@ -654,13 +622,14 @@ const FastCreateProduct = () => {
           )}
 
           {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {requirements.requiresMrp && (
                 <div className="space-y-2">
                   <Label>MRP (₹)</Label>
                   <Input
                     type="number"
                     min="0"
+                    aria-label="MRP in rupees"
                     value={draft.mrp}
                     onChange={(e) => patchDraft({ mrp: e.target.value })}
                     placeholder="450"
@@ -673,6 +642,7 @@ const FastCreateProduct = () => {
                   <Input
                     type="number"
                     min="0"
+                    aria-label="B2B price in rupees"
                     value={draft.b2bPrice}
                     onChange={(e) => patchDraft({ b2bPrice: e.target.value })}
                     placeholder="380"
@@ -689,24 +659,13 @@ const FastCreateProduct = () => {
           )}
 
           {requirements.requiresHeroImage && (
-            <div className="space-y-2">
-              <Label>Product image</Label>
-              <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-md border cursor-pointer hover:bg-muted/50 text-sm">
-                  <ImagePlus className="h-4 w-4" />
-                  {uploading ? "Uploading…" : "Upload hero"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={uploading}
-                    onChange={(e) => onPickImage(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {heroPreview && (
-                  <img src={heroPreview} alt="" className="h-16 w-16 rounded object-cover border" />
-                )}
-              </div>
+            <div className="space-y-2 rounded-md border border-dashed p-3">
+              <h3 className="text-sm font-medium">Product photo — step 2</h3>
+              <p className="text-xs text-muted-foreground">
+                First submit the product draft for approval. Once approved, resume photo submission
+                using its assigned product record. The photo stays private until separately reviewed
+                and promoted.
+              </p>
             </div>
           )}
 
@@ -794,13 +753,13 @@ const FastCreateProduct = () => {
           )}
         </div>
 
-        <div className="card-elevated p-6 space-y-4">
+        <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-4">
           <h2 className="font-display text-xl">System suggestions (editable)</h2>
           {!suggestions ? (
             <p className="text-sm text-muted-foreground">
               Pick a category to preview defaults, then click <strong>Generate suggestions</strong>{" "}
-              for descriptions, aliases, WhatsApp keywords, and compliance fields — all editable
-              before create.
+              for local descriptions, aliases, WhatsApp keywords, and category defaults — all
+              editable before create.
             </p>
           ) : (
             <div className="space-y-4 text-sm">
@@ -811,6 +770,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={3}
                   className="text-xs"
+                  aria-label="Description"
                   value={descriptionText}
                   onChange={(e) => patchDraft({ editedDescription: e.target.value })}
                 />
@@ -845,6 +805,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={2}
                   className="text-xs"
+                  aria-label="Search aliases"
                   value={aliasesText}
                   onChange={(e) => patchDraft({ editedAliases: e.target.value })}
                 />
@@ -857,6 +818,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={2}
                   className="text-xs"
+                  aria-label="WhatsApp keywords"
                   value={keywordsText}
                   onChange={(e) => patchDraft({ editedWhatsappKeywords: e.target.value })}
                 />
@@ -878,7 +840,7 @@ const FastCreateProduct = () => {
           {!suggestions && (
             <div className="rounded-md border p-3 text-sm bg-muted/30 space-y-2">
               <div className="font-medium">Category preview: {categoryLabel}</div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                 {(
                   [
                     "hsn_code",
@@ -979,6 +941,7 @@ const FastCreateProduct = () => {
             <div className="space-y-1">
               <Label>Code (A–Z, 0–9)</Label>
               <Input
+                aria-label="Packaging code"
                 value={newOptionCode}
                 onChange={(e) => setNewOptionCode(e.target.value)}
                 placeholder="PREMBOX"
@@ -987,6 +950,7 @@ const FastCreateProduct = () => {
             <div className="space-y-1">
               <Label>Label</Label>
               <Input
+                aria-label="Packaging label"
                 value={newOptionLabel}
                 onChange={(e) => setNewOptionLabel(e.target.value)}
                 placeholder="Branded Premium Box"

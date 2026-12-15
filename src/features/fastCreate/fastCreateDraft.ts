@@ -77,7 +77,7 @@ export function loadFastCreateDraft(): FastCreateDraftSnapshot | null {
     const stored = JSON.parse(raw) as Partial<FastCreateDraftSnapshot> & {
       categorySelected?: true;
     };
-    const parsed = { ...emptyFastCreateDraft(), ...stored };
+    const parsed = { ...emptyFastCreateDraft(), ...stored, heroUrl: null };
     if (typeof parsed.productName !== "string") {
       parsed.productName = "";
     }
@@ -100,7 +100,7 @@ export function saveFastCreateDraft(snapshot: FastCreateDraftSnapshot) {
   try {
     sessionStorage.setItem(
       FAST_CREATE_DRAFT_STORAGE_KEY,
-      JSON.stringify({ ...snapshot, categorySelected: !!snapshot.categoryKey }),
+      JSON.stringify({ ...snapshot, heroUrl: null, categorySelected: !!snapshot.categoryKey }),
     );
   } catch {
     /* sessionStorage unavailable — draft simply won't survive navigation */
@@ -125,18 +125,6 @@ export function validFastCreatePieceCount(value: unknown): boolean {
   if (!/^[0-9]+$/.test(trimmed)) return false;
   const parsed = Number(trimmed);
   return Number.isSafeInteger(parsed) && parsed > 0;
-}
-
-/**
- * The hero thumbnail preview to show immediately after restoring a draft. The Fast
- * Create thumbnail renders only from `heroPreview` state, not `draft.heroUrl` directly —
- * restoring the draft without also deriving this left an uploaded image invisible
- * (still present in state and still saved, but no thumbnail shown). Also clears any
- * stale preview left over from whatever was on screen before restore when the restored
- * draft has no image of its own.
- */
-export function heroPreviewFromDraft(draft: FastCreateDraftSnapshot): string | null {
-  return draft.heroUrl ?? null;
 }
 
 /** Fast Create build-meter categories — required set adapts to the selected sale type. */
@@ -212,8 +200,8 @@ export function fastCreateReadinessCategories(
     categories.push({
       key: "hero",
       label: "Hero image",
-      state: draft.heroUrl ? "pass" : "missing",
-      nextAction: draft.heroUrl ? null : "Upload a product image.",
+      state: "missing",
+      nextAction: "Submit a private photo after product approval.",
     });
   }
 
@@ -227,6 +215,11 @@ export function fastCreateReadinessCategories(
   }
 
   return categories;
+}
+
+/** Media remains missing for publication, but does not prevent creating a product draft. */
+export function fastCreateMissingDraftFields(categories: ReadinessCategoryLike[]): string[] {
+  return categories.filter((c) => c.state === "missing" && c.key !== "hero").map((c) => c.label);
 }
 
 export function fastCreateReadinessScore(categories: ReadinessCategoryLike[]): number {
@@ -253,7 +246,9 @@ export function fastCreateFormPatchFromDraft(
   const hasVisiblePieceCount =
     requirements.requiresQtyPerPack && validFastCreatePieceCount(draft.qtyPerPack);
   if (productClass) patch.product_class = productClass;
-  if (draft.heroUrl) patch.hero_image_url = draft.heroUrl;
+  // Legacy session URLs and suggestion fields are not approved media authority.
+  delete patch.hero_image_url;
+  delete patch.image_url;
   if (draft.resolvedSku) patch.sku = draft.resolvedSku;
   if (draft.packagingCode) patch.packaging_code = draft.packagingCode;
   // Changing sale type can hide this field without clearing session state.
