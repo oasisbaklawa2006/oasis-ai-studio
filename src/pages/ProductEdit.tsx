@@ -2219,6 +2219,7 @@ const ProductEdit = () => {
               <div className="card-elevated p-6 grid sm:grid-cols-2 gap-4">
                 <Field target="product-name" label="Product Name *">
                   <Input
+                    aria-label="Product Name *"
                     value={form.product_name}
                     onChange={(e) => set("product_name", e.target.value)}
                     placeholder="Example: Cashew Pyramid Baklawa / Baklawa Acrylic Box 6 pcs"
@@ -2227,6 +2228,7 @@ const ProductEdit = () => {
 
                 <Field label="Short Name">
                   <Input
+                    aria-label="Short Name"
                     value={form.short_name ?? ""}
                     onChange={(e) => set("short_name", e.target.value)}
                     placeholder="Example: Cashew Pyramid"
@@ -2243,6 +2245,7 @@ const ProductEdit = () => {
 
                 <Field target="product-type" label="Product Type">
                   <Input
+                    aria-label="Product Type"
                     value={form.product_type ?? ""}
                     onChange={(e) => set("product_type", e.target.value)}
                     placeholder="Example: Baklawa, Hamper, Jar pack"
@@ -2251,6 +2254,7 @@ const ProductEdit = () => {
 
                 <Field label="Display Category">
                   <Input
+                    aria-label="Display Category"
                     value={form.category ?? ""}
                     onChange={(e) => set("category", e.target.value)}
                     placeholder="Example: Baklawa, Dates, Dragees, Hampers, Packaging Material"
@@ -2259,6 +2263,7 @@ const ProductEdit = () => {
 
                 <Field label="Display Subcategory">
                   <Input
+                    aria-label="Display Subcategory"
                     value={form.subcategory ?? ""}
                     onChange={(e) => set("subcategory", e.target.value)}
                     placeholder="Example: Pyramid, Roll, Acrylic Box"
@@ -2297,6 +2302,7 @@ const ProductEdit = () => {
                 <div className="sm:col-span-2">
                   <Field label="Short description">
                     <Input
+                      aria-label="Short description"
                       value={form.short_description ?? ""}
                       onChange={(e) => set("short_description", e.target.value)}
                       placeholder="Example: Premium pyramid-shaped baklawa filled with roasted cashews."
@@ -2307,6 +2313,7 @@ const ProductEdit = () => {
                 <div className="sm:col-span-2">
                   <Field label="Description">
                     <Textarea
+                      aria-label="Description"
                       rows={4}
                       value={form.description ?? ""}
                       onChange={(e) => set("description", e.target.value)}
@@ -2381,6 +2388,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Price basis">
                     <Input
+                      aria-label="Price basis"
                       value={form.price_basis ?? ""}
                       onChange={(e) => set("price_basis", e.target.value)}
                       placeholder="per kg / per pc / per 100g"
@@ -2388,6 +2396,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="B2B price basis">
                     <Input
+                      aria-label="B2B price basis"
                       value={form.b2b_price_basis ?? ""}
                       onChange={(e) => set("b2b_price_basis", e.target.value)}
                       placeholder="per kg"
@@ -2395,6 +2404,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Retail price basis">
                     <Input
+                      aria-label="Retail price basis"
                       value={form.retail_price_basis ?? ""}
                       onChange={(e) => set("retail_price_basis", e.target.value)}
                       placeholder="per pc / per 100g"
@@ -2404,6 +2414,7 @@ const ProductEdit = () => {
                   <div className="sm:col-span-3">
                     <Field label="Unit conversion note">
                       <Textarea
+                        aria-label="Unit conversion note"
                         rows={2}
                         value={form.unit_conversion_note ?? ""}
                         onChange={(e) => set("unit_conversion_note", e.target.value)}
@@ -2414,6 +2425,7 @@ const ProductEdit = () => {
 
                   <Field label="Pieces per kg">
                     <Input
+                      aria-label="Pieces per kg"
                       type="number"
                       value={form.pieces_per_kg ?? ""}
                       onChange={(e) => set("pieces_per_kg", e.target.value)}
@@ -2422,6 +2434,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Approx. piece weight (g)">
                     <Input
+                      aria-label="Approx. piece weight (g)"
                       type="number"
                       value={form.approximate_piece_weight_g ?? ""}
                       onChange={(e) => set("approximate_piece_weight_g", e.target.value)}
@@ -2478,6 +2491,7 @@ const ProductEdit = () => {
 
                   <Field label="Qty per Pack">
                     <Input
+                      aria-label="Qty per Pack"
                       type="number"
                       value={form.qty_per_pack ?? ""}
                       onChange={(e) => patch(fullEditorQuantityPatch(form, e.target.value))}
@@ -2582,6 +2596,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field target="moq-value" label="MOQ value">
                     <Input
+                      aria-label="MOQ value"
                       type="number"
                       value={form.moq_value ?? ""}
                       onChange={(e) => set("moq_value", e.target.value)}
@@ -2597,6 +2612,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Increment value">
                     <Input
+                      aria-label="Increment value"
                       type="number"
                       value={form.increment_value ?? ""}
                       onChange={(e) => set("increment_value", e.target.value)}
@@ -2612,6 +2628,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Legacy MOQ note">
                     <Input
+                      aria-label="Legacy MOQ note"
                       value={form.moq_text ?? ""}
                       onChange={(e) => set("moq_text", e.target.value)}
                       placeholder="Free text fallback"
@@ -2655,6 +2672,7 @@ const ProductEdit = () => {
                     <div className="grid sm:grid-cols-3 gap-4">
                       <Field label="Carton qty">
                         <Input
+                          aria-label="Carton qty"
                           type="number"
                           value={form.carton_qty ?? ""}
                           onChange={(e) => set("carton_qty", e.target.value)}
@@ -2670,6 +2688,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Master carton qty">
                         <Input
+                          aria-label="Master carton qty"
                           type="number"
                           value={form.master_carton_qty ?? ""}
                           onChange={(e) => set("master_carton_qty", e.target.value)}
@@ -2692,6 +2711,7 @@ const ProductEdit = () => {
                       </div>
                       <Field label="Case cartons per pallet">
                         <Input
+                          aria-label="Case cartons per pallet"
                           type="number"
                           min={1}
                           max={10000}
@@ -2703,6 +2723,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Master cartons per pallet">
                         <Input
+                          aria-label="Master cartons per pallet"
                           type="number"
                           min={1}
                           max={10000}
@@ -2714,6 +2735,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Pallet UOM / type">
                         <Input
+                          aria-label="Pallet UOM / type"
                           value={form.pallet_uom ?? ""}
                           onChange={(e) => set("pallet_uom", e.target.value)}
                           maxLength={64}
@@ -2723,6 +2745,7 @@ const ProductEdit = () => {
                       <div className="sm:col-span-3">
                         <Field label="Carton logic note">
                           <Input
+                            aria-label="Carton logic note"
                             value={form.carton_logic ?? ""}
                             onChange={(e) => set("carton_logic", e.target.value)}
                             placeholder="Example: Sold only in closed carton of 50 pcs."
@@ -2772,6 +2795,7 @@ const ProductEdit = () => {
                     <div className="grid sm:grid-cols-2 gap-4">
                       <Field target="private-moq" label="Private label MOQ">
                         <Input
+                          aria-label="Private label MOQ"
                           type="number"
                           value={form.private_label_moq ?? ""}
                           onChange={(e) => set("private_label_moq", e.target.value)}
@@ -2787,6 +2811,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Cost per unit (₹)">
                         <Input
+                          aria-label="Cost per unit (₹)"
                           type="number"
                           value={form.private_label_cost_per_unit ?? ""}
                           onChange={(e) => set("private_label_cost_per_unit", e.target.value)}
@@ -2795,6 +2820,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Upfront cost (₹)">
                         <Input
+                          aria-label="Upfront cost (₹)"
                           type="number"
                           value={form.private_label_upfront_cost ?? ""}
                           onChange={(e) => set("private_label_upfront_cost", e.target.value)}
@@ -2865,6 +2891,7 @@ const ProductEdit = () => {
 
                       <Field label="Customisation note">
                         <Textarea
+                          aria-label="Customisation note"
                           rows={3}
                           value={form.customization_note ?? ""}
                           onChange={(e) => set("customization_note", e.target.value)}
@@ -2874,6 +2901,7 @@ const ProductEdit = () => {
 
                       <Field label="Customisation caution">
                         <Textarea
+                          aria-label="Customisation caution"
                           rows={3}
                           value={form.customization_caution ?? ""}
                           onChange={(e) => set("customization_caution", e.target.value)}
@@ -2899,6 +2927,7 @@ const ProductEdit = () => {
                   <div className="grid sm:grid-cols-3 gap-4">
                     <Field label="Length (cm)">
                       <Input
+                        aria-label="Length (cm)"
                         type="number"
                         value={form.dimension_l_cm ?? ""}
                         onChange={(e) => set("dimension_l_cm", e.target.value)}
@@ -2907,6 +2936,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Width (cm)">
                       <Input
+                        aria-label="Width (cm)"
                         type="number"
                         value={form.dimension_w_cm ?? ""}
                         onChange={(e) => set("dimension_w_cm", e.target.value)}
@@ -2915,6 +2945,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Height (cm)">
                       <Input
+                        aria-label="Height (cm)"
                         type="number"
                         value={form.dimension_h_cm ?? ""}
                         onChange={(e) => set("dimension_h_cm", e.target.value)}
@@ -2923,6 +2954,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Material type">
                       <Input
+                        aria-label="Material type"
                         value={form.material_type ?? ""}
                         onChange={(e) => set("material_type", e.target.value)}
                         placeholder="Acrylic / Kraft / Velvet"
@@ -2931,6 +2963,7 @@ const ProductEdit = () => {
                     <div className="sm:col-span-2">
                       <Field label="Colour / finish notes">
                         <Input
+                          aria-label="Colour / finish notes"
                           value={form.color_finish_notes ?? ""}
                           onChange={(e) => set("color_finish_notes", e.target.value)}
                           placeholder="Matte gold, transparent lid"
@@ -2965,6 +2998,7 @@ const ProductEdit = () => {
                   <div className="grid sm:grid-cols-2 gap-4">
                     <Field label="Frozen shelf life (days)">
                       <Input
+                        aria-label="Frozen shelf life (days)"
                         type="number"
                         value={form.frozen_shelf_life_days ?? ""}
                         onChange={(e) => set("frozen_shelf_life_days", e.target.value)}
@@ -2973,6 +3007,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Post-processing shelf life (days)">
                       <Input
+                        aria-label="Post-processing shelf life (days)"
                         type="number"
                         value={form.post_processing_shelf_life_days ?? ""}
                         onChange={(e) => set("post_processing_shelf_life_days", e.target.value)}
@@ -2981,6 +3016,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Temperature requirement">
                       <Input
+                        aria-label="Temperature requirement"
                         value={form.temperature_requirement ?? ""}
                         onChange={(e) => set("temperature_requirement", e.target.value)}
                         placeholder="-18°C"
@@ -2988,6 +3024,7 @@ const ProductEdit = () => {
                     </Field>
                     <Field label="Thawing instruction">
                       <Input
+                        aria-label="Thawing instruction"
                         value={form.thawing_instruction ?? ""}
                         onChange={(e) => set("thawing_instruction", e.target.value)}
                         placeholder="Thaw at 4°C overnight"
@@ -3066,6 +3103,7 @@ const ProductEdit = () => {
                 <div className="grid sm:grid-cols-3 gap-4">
                   <Field label="Pack size">
                     <Input
+                      aria-label="Pack size"
                       value={form.pack_size ?? ""}
                       onChange={(e) => set("pack_size", e.target.value)}
                       placeholder="500g jar / 6 pcs box"
@@ -3073,6 +3111,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Net weight (g)">
                     <Input
+                      aria-label="Net weight (g)"
                       type="number"
                       value={form.net_weight_g ?? ""}
                       onChange={(e) => patch(fullEditorWeightPatch(form, e.target.value))}
@@ -3080,6 +3119,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Gross weight (g)">
                     <Input
+                      aria-label="Gross weight (g)"
                       type="number"
                       value={form.gross_weight_g ?? ""}
                       onChange={(e) => set("gross_weight_g", e.target.value)}
@@ -3087,6 +3127,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Shelf life (days)">
                     <Input
+                      aria-label="Shelf life (days)"
                       type="number"
                       value={form.shelf_life_days ?? ""}
                       onChange={(e) => setComplianceField("shelf_life_days", e.target.value)}
@@ -3096,6 +3137,7 @@ const ProductEdit = () => {
                   <div className="sm:col-span-3">
                     <Field label="Storage instructions">
                       <Textarea
+                        aria-label="Storage instructions"
                         rows={2}
                         value={form.storage_instructions ?? ""}
                         onChange={(e) => setComplianceField("storage_instructions", e.target.value)}
@@ -3165,12 +3207,14 @@ const ProductEdit = () => {
                 <div className="grid sm:grid-cols-3 gap-4">
                   <Field label="HSN">
                     <Input
+                      aria-label="HSN"
                       value={form.hsn_code ?? ""}
                       onChange={(e) => setComplianceField("hsn_code", e.target.value)}
                     />
                   </Field>
                   <Field label="GST %">
                     <Input
+                      aria-label="GST %"
                       type="number"
                       value={form.gst_rate ?? ""}
                       onChange={(e) => setComplianceField("gst_rate", e.target.value)}
@@ -3178,12 +3222,14 @@ const ProductEdit = () => {
                   </Field>
                   <Field label="Currency">
                     <Input
+                      aria-label="Currency"
                       value={form.currency ?? "INR"}
                       onChange={(e) => set("currency", e.target.value)}
                     />
                   </Field>
                   <Field target="mrp" label="MRP">
                     <Input
+                      aria-label="MRP"
                       type="number"
                       value={form.mrp ?? ""}
                       onChange={(e) => set("mrp", e.target.value)}
@@ -3191,6 +3237,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field target="b2b-price" label="B2B price">
                     <Input
+                      aria-label="B2B price"
                       type="number"
                       value={form.b2b_price ?? ""}
                       onChange={(e) => set("b2b_price", e.target.value)}
@@ -3198,6 +3245,7 @@ const ProductEdit = () => {
                   </Field>
                   <Field target="export-price" label="Export price">
                     <Input
+                      aria-label="Export price"
                       type="number"
                       value={form.export_price ?? ""}
                       onChange={(e) => set("export_price", e.target.value)}
@@ -3211,6 +3259,7 @@ const ProductEdit = () => {
               <div className="card-elevated p-6 space-y-4">
                 <Field label="Pricing notes">
                   <Textarea
+                    aria-label="Pricing notes"
                     rows={3}
                     value={form.pricing_notes ?? ""}
                     onChange={(e) => set("pricing_notes", e.target.value)}
@@ -3220,6 +3269,7 @@ const ProductEdit = () => {
 
                 <Field label="Operational notes">
                   <Textarea
+                    aria-label="Operational notes"
                     rows={3}
                     value={form.operational_notes ?? ""}
                     onChange={(e) => set("operational_notes", e.target.value)}
