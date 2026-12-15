@@ -51,12 +51,29 @@ describe("mediaAuthorityContract", () => {
     try {
       import.meta.env.VITE_MEDIA_GOVERNANCE_MODE = "production";
       const snap = buildProductReadinessSnapshot(
-        { id: "p1", name: "Test", category: "Bulk Sweets", sub_category: "Dragees", media_status: "missing" },
-        { productMediaRows: [{ product_id: "p1", type: "hero_image", file_url: "https://cdn/hero.jpg", status: "approved" }] },
+        {
+          id: "p1",
+          product_name: "Test",
+          category: "Bulk Sweets",
+          sub_category: "Dragees",
+          media_status: "missing",
+        },
+        {
+          productMediaRows: [
+            {
+              product_id: "p1",
+              type: "hero_image",
+              file_url: "https://cdn/hero.jpg",
+              status: "approved",
+            },
+          ],
+        },
       );
       expect(snap.derivedMediaStatus).toBe("approved");
       expect(snap.authorityForm.media_status).toBe("approved");
-      expect(snap.readiness.dimensions.find((d) => d.dimension === "media_status")?.complete).toBe(true);
+      expect(
+        snap.readiness.dimensions.find((d) => d.dimension === "media_status")?.complete,
+      ).toBe(true);
     } finally {
       import.meta.env.VITE_MEDIA_GOVERNANCE_MODE = previous;
     }
