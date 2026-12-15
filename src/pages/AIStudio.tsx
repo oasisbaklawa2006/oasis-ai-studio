@@ -31,7 +31,10 @@ const AIStudio = () => {
         subtitle="A governed operating workspace for product creation, catalogue content, media and human approval."
       />
 
-      <section aria-label="AI Studio readiness summary" className="card-elevated mb-8 overflow-hidden gradient-hero p-4 text-primary-foreground sm:p-6">
+      <section
+        aria-label="AI Studio readiness summary"
+        className="card-elevated mb-8 overflow-hidden gradient-hero p-4 text-primary-foreground sm:p-6"
+      >
         <p className="text-xs font-medium uppercase tracking-[0.2em] opacity-70">Current build</p>
         <h2 className="mt-2 font-display text-3xl">
           Work with what is live. See what still needs authority.
@@ -81,7 +84,10 @@ const AIStudio = () => {
                 </p>
                 {workspace.href ? (
                   <Button asChild className="mt-5 w-full justify-between">
-                    <Link to={workspace.href} aria-label={`${workspace.nextAction}: ${workspace.title}`}>
+                    <Link
+                      to={workspace.href}
+                      aria-label={`${workspace.nextAction}: ${workspace.title}`}
+                    >
                       {workspace.nextAction}
                       <ArrowRight aria-hidden="true" className="h-4 w-4" />
                     </Link>
