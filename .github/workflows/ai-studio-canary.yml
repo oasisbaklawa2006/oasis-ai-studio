@@ -1,0 +1,137 @@
+name: AI Studio canary (catalogue-ai-copy)
+
+# Manual-only, single-call Production canary for the catalogue-ai-copy Edge Function.
+# It signs in as the existing Studio test staff user, sends exactly ONE POST (no retries) and
+# asserts the governed response contract. It never prints the staff JWT, the password or any key.
+# Note: a 200 means one real, budgeted AI provider call was made.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ai-studio-canary
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: https://tcxvcatsqqertcnycuop.supabase.co
+  CANARY_ORIGIN: https://oasis-ai-studio.vercel.app
+
+jobs:
+  canary:
+    name: catalogue-ai-copy single canary call
+    # Secrets are only exposed to the reviewed workflow on the default branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Staff sign-in, single canary call and assertions
+        shell: bash
+        env:
+          TEST_STUDIO_EMAIL: ${{ secrets.TEST_STUDIO_EMAIL }}
+          TEST_STUDIO_PASSWORD: ${{ secrets.TEST_STUDIO_PASSWORD }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+
+          fail() {
+            echo "::error::$1"
+            {
+              echo "### AI Studio canary: FAILED"
+              echo
+              echo "$1"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+
+          # Redacts JWTs, bearer values and Supabase keys, then bounds the length.
+          sanitize() {
+            sed -E \
+              -e 's/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/[REDACTED_JWT]/g' \
+              -e 's/sb_(publishable|secret)_[A-Za-z0-9_-]+/[REDACTED_KEY]/g' \
+              -e 's/([Bb]earer|[Aa]pikey|[Aa]uthorization)[^,"}]*/\1 [REDACTED]/g' \
+              | tr -d '\r' | head -c 600
+          }
+
+          for name in TEST_STUDIO_EMAIL TEST_STUDIO_PASSWORD SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!name}" ]; then
+              fail "Required GitHub Actions secret ${name} is not configured."
+            fi
+          done
+          echo "::add-mask::${TEST_STUDIO_PASSWORD}"
+          echo "::add-mask::${SUPABASE_PUBLISHABLE_KEY}"
+
+          # The browser-safe publishable key only: refuse a secret or service-role key.
+          case "$SUPABASE_PUBLISHABLE_KEY" in
+            sb_secret_*) fail "SUPABASE_PUBLISHABLE_KEY holds a secret key; refusing to continue." ;;
+          esac
+          if [[ "$SUPABASE_PUBLISHABLE_KEY" == eyJ* ]]; then
+            role="$(printf '%s' "$SUPABASE_PUBLISHABLE_KEY" | cut -d. -f2 | tr '_-' '/+' \
+              | { base64 -d 2>/dev/null || true; } | jq -r '.role // empty' 2>/dev/null || true)"
+            if [ "$role" = "service_role" ]; then
+              fail "SUPABASE_PUBLISHABLE_KEY is a service_role JWT; refusing to continue."
+            fi
+          fi
+
+          # 1. Staff JWT via the Supabase Auth password grant (one request).
+          jq -n --arg email "$TEST_STUDIO_EMAIL" --arg password "$TEST_STUDIO_PASSWORD" \
+            '{email: $email, password: $password}' > "$work/auth_request.json"
+          auth_code="$(curl --silent --show-error --max-time 30 \
+            --request POST "${SUPABASE_URL}/auth/v1/token?grant_type=password" \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header 'Content-Type: application/json' \
+            --data @"$work/auth_request.json" \
+            --output "$work/auth_response.json" --write-out '%{http_code}')" \
+            || fail "Staff sign-in request failed at the transport level."
+          rm -f "$work/auth_request.json"
+          if [ "$auth_code" != "200" ]; then
+            detail="$(jq -r '[.error_code, .msg, .error_description] | map(select(. != null)) | join(": ")' \
+              "$work/auth_response.json" 2>/dev/null | sanitize || true)"
+            fail "Staff sign-in returned HTTP ${auth_code}: ${detail:-no error detail}"
+          fi
+          staff_jwt="$(jq -r '.access_token // empty' "$work/auth_response.json")"
+          rm -f "$work/auth_response.json"
+          [ -n "$staff_jwt" ] || fail "Staff sign-in returned HTTP 200 without an access token."
+          echo "::add-mask::${staff_jwt}"
+
+          # 2. Exactly one canary POST. No retries.
+          canary_body='{"productName":"UAT Canary Product","category":"Baklawa","packSize":"500 g","tone":"premium"}'
+          code="$(curl --silent --show-error --max-time 60 \
+            --request POST "${SUPABASE_URL}/functions/v1/catalogue-ai-copy" \
+            --header "Authorization: Bearer ${staff_jwt}" \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Origin: ${CANARY_ORIGIN}" \
+            --header 'Content-Type: application/json' \
+            --data "$canary_body" \
+            --output "$work/canary_response.json" --write-out '%{http_code}')" \
+            || fail "Canary request failed at the transport level."
+          unset staff_jwt
+
+          # 3. Assertions.
+          if [ "$code" != "200" ]; then
+            detail="$(sanitize < "$work/canary_response.json" || true)"
+            fail "catalogue-ai-copy returned HTTP ${code}. Sanitized body: ${detail:-<empty>}"
+          fi
+          if ! jq -e '.ok == true' "$work/canary_response.json" > /dev/null; then
+            fail "HTTP 200 but .ok is not true."
+          fi
+          if ! jq -e '.human_review_required == true' "$work/canary_response.json" > /dev/null; then
+            fail "HTTP 200 but .human_review_required is not true."
+          fi
+
+          request_id="$(jq -r '.provider_request_id // "null"' "$work/canary_response.json" | sanitize)"
+          {
+            echo "### AI Studio canary: PASSED"
+            echo
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| HTTP status | ${code} |"
+            echo "| ok | true |"
+            echo "| human_review_required | true |"
+            echo "| provider_request_id | \`${request_id}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Canary passed (HTTP ${code}, ok=true, human_review_required=true)."
