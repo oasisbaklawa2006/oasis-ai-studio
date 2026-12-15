@@ -11,6 +11,7 @@ import {
   publicMediaUploadBlockReason,
   resolveCatalogueMediaWriteMode,
   sanitizeMediaFileName,
+  shouldStageMediaUpload,
   uploadMediaFileToStorage,
   useCatalogueMediaWriteMode,
   VIDEO_MIME_TYPES,
@@ -43,6 +44,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 // (Core migration 20260809210000_enforce_product_media_bucket_limits.sql) so a
 // bad file is rejected client-side before any storage call is made.
 describe("Core #484 public Storage upload protection", () => {
+  it("stages uploads for both writable modes and rejects readonly", () => {
+    expect(shouldStageMediaUpload("direct")).toBe(true);
+    expect(shouldStageMediaUpload("draft")).toBe(true);
+    expect(shouldStageMediaUpload("readonly")).toBe(false);
+  });
+
   const reset = () => {
     publicStorage.from.mockClear();
     publicStorage.upload.mockReset();

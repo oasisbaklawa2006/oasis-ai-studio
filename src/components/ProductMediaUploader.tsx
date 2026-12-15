@@ -22,6 +22,7 @@ import {
   getMediaPublicUrl,
   IMAGE_MIME_TYPES,
   type MediaOperationIntent,
+  shouldStageMediaUpload,
   submitMediaCatalogueDraft,
   uploadMediaFileToStorage,
   useCatalogueMediaWriteMode,
@@ -363,6 +364,7 @@ export function ProductMediaUploader({
     opts: {
       isVideo?: boolean;
       asHeroType?: boolean;
+      mediaType?: MediaType;
       targetRecordId?: string | null;
     } = {},
   ) => {
@@ -376,7 +378,9 @@ export function ProductMediaUploader({
     const operationId = beginProductMediaOperation(requestProductId);
     // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
     // Review references the staged storage path only.
-    const mediaType = opts.isVideo ? "video" : opts.asHeroType ? "hero_image" : type;
+    const mediaType = opts.isVideo
+      ? "video"
+      : (opts.mediaType ?? (opts.asHeroType ? "hero_image" : type));
     // Draft submission must not create a product_media row. Core approval
     // creates governed approved media, never the contributor's draft upload.
     const res = await submitDraft(
@@ -385,14 +389,14 @@ export function ProductMediaUploader({
         fileUrl: null,
         storagePath: path,
         type: mediaType,
-        angle: type.includes("angle") || type === "closeup" ? type : null,
+        angle: mediaType.includes("angle") || mediaType === "closeup" ? mediaType : null,
         altText: file.name,
         status: "raw",
         source: "upload",
         requestedHero:
           intent === "replace_hero" ||
           intent === "set_hero" ||
-          (intent === "create" && opts.asHeroType),
+          (intent === "create" && mediaType === "hero_image"),
       },
       opts.targetRecordId,
     );
@@ -429,10 +433,11 @@ export function ProductMediaUploader({
     setType(slot);
     try {
       const asHero = slot === "hero_image";
-      if (writeMode === "draft") {
+      if (shouldStageMediaUpload(writeMode)) {
         const intent = asHero ? "replace_hero" : "create";
         const ok = await uploadFileDraft(files[0], intent, uploadRequest, {
           asHeroType: asHero,
+          mediaType: slot,
         });
         if (
           ok &&
@@ -527,7 +532,7 @@ export function ProductMediaUploader({
     setUploading(true);
     let lastUrl = "";
     try {
-      if (writeMode === "draft") {
+      if (shouldStageMediaUpload(writeMode)) {
         let submitted = 0;
         for (const file of Array.from(files)) {
           if (
@@ -949,16 +954,18 @@ export function ProductMediaUploader({
                 ? "Upload or replace the approved hero image for catalogue readiness."
                 : "Upload from gallery or take a photo."}
           </div>
-          {writeMode === "draft" && (
+          {shouldStageMediaUpload(writeMode) && (
             <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-              Media changes are submitted for approval. Approved media will appear here after
+              New file uploads are submitted for approval. Approved uploads appear here after
               review.
+              {writeMode === "direct" &&
+                " Deleting media and changing the hero take effect directly."}
             </p>
           )}
         </div>
       </div>
 
-      {writeMode === "draft" && pendingNotices.length > 0 && (
+      {shouldStageMediaUpload(writeMode) && pendingNotices.length > 0 && (
         <div className="rounded-md border border-dashed bg-muted/20 p-3 space-y-1">
           <div className="text-xs font-medium">Pending approval (not live)</div>
           {pendingNotices.map((notice) => (

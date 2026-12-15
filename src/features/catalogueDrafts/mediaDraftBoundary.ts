@@ -12,6 +12,11 @@ import { draftTableMap } from "./draftTableMap";
 
 export type MediaWriteMode = "direct" | "draft" | "readonly";
 
+/** New file uploads always require private staging and review. */
+export function shouldStageMediaUpload(mode: MediaWriteMode): boolean {
+  return mode === "direct" || mode === "draft";
+}
+
 export type MediaOperationIntent =
   | "create"
   | "delete_request"

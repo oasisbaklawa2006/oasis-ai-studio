@@ -27,7 +27,11 @@ describe("staged media drafts never reference a public URL", () => {
   });
 
   it("Media page draft branch submits storagePath with a null fileUrl", () => {
-    const body = draftBranch(mediaPageSource, 'if (writeMode === "draft") {', "let uploaded = 0;");
+    const body = draftBranch(
+      mediaPageSource,
+      "if (shouldStageMediaUpload(writeMode)) {",
+      "let uploaded = 0;",
+    );
     expect(body).toContain("buildStagingMediaPath(");
     expect(body).not.toContain("getMediaPublicUrl(");
     expect(body).toMatch(/fileUrl:\s*null/);

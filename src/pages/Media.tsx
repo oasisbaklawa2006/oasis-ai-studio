@@ -19,6 +19,7 @@ import {
   buildStagingMediaPath,
   getMediaPublicUrl,
   IMAGE_MIME_TYPES,
+  shouldStageMediaUpload,
   submitMediaCatalogueDraft,
   uploadMediaFileToStorage,
   useCatalogueMediaWriteMode,
@@ -159,7 +160,7 @@ const Media = () => {
       }
       if (validFiles.length === 0) return;
 
-      if (writeMode === "draft") {
+      if (shouldStageMediaUpload(writeMode)) {
         if (!form.product_id) {
           toast.error("Select a product before submitting media for approval.");
           return;
@@ -185,8 +186,9 @@ const Media = () => {
               type: form.type,
               angle: form.angle,
               altText: form.alt_text || file.name,
-              status: form.status,
+              status: "raw",
               source: "upload",
+              requestedHero: form.type === "hero_image",
             },
             null,
           );
@@ -459,13 +461,11 @@ const Media = () => {
                       </div>
                     </div>
                     <div>
-                      <Label htmlFor="media-product">
-                        Product {writeMode === "draft" ? "(required for approval)" : "(optional)"}
-                      </Label>
+                      <Label htmlFor="media-product">Product (required for file uploads)</Label>
                       <select
                         className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
                         id="media-product"
-                        aria-required={writeMode === "draft"}
+                        aria-required={shouldStageMediaUpload(writeMode)}
                         value={form.product_id}
                         disabled={uploading}
                         onChange={(e) => setForm({ ...form, product_id: e.target.value })}
@@ -585,7 +585,7 @@ const Media = () => {
         }
       />
 
-      {writeMode === "draft" && pendingNotices.length > 0 && (
+      {shouldStageMediaUpload(writeMode) && pendingNotices.length > 0 && (
         <div className="rounded-md border border-dashed bg-muted/20 p-3 mb-4 space-y-1">
           <div className="text-xs font-medium">Pending approval (not live in library)</div>
           {pendingNotices.map((notice) => (
