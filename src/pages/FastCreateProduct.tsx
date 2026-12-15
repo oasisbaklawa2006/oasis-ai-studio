@@ -107,14 +107,20 @@ const FastCreateProduct = () => {
     });
   }, []);
 
+  const packagingRequestRef = useRef(0);
   const loadPackagingOptions = useCallback(async () => {
+    const requestId = ++packagingRequestRef.current;
     const { rules, error } = await fetchActiveSkuCodeRules();
+    if (requestId !== packagingRequestRef.current) return;
     setPackagingRules(rules.filter((r) => r.code_type === "packaging"));
     setPackagingRulesError(error);
   }, []);
 
   useEffect(() => {
     void loadPackagingOptions();
+    return () => {
+      packagingRequestRef.current += 1;
+    };
   }, [loadPackagingOptions]);
 
   // Unmounting abandons any in-flight save's claim on the draft.
@@ -807,8 +813,8 @@ const FastCreateProduct = () => {
           {!suggestions ? (
             <p className="text-sm text-muted-foreground">
               Pick a category to preview defaults, then click <strong>Generate suggestions</strong>{" "}
-              for local descriptions, aliases, WhatsApp keywords, and category defaults — all editable
-              before create.
+              for local descriptions, aliases, WhatsApp keywords, and category defaults — all
+              editable before create.
             </p>
           ) : (
             <div className="space-y-4 text-sm">
