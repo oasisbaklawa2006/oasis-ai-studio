@@ -880,6 +880,7 @@ const ProductEdit = () => {
 
   useEffect(() => {
     if (!isNew || !duplicateFrom) return;
+    let cancelled = false;
 
     void (async () => {
       const { data, error } = await supabase
@@ -888,6 +889,7 @@ const ProductEdit = () => {
         .eq("id", duplicateFrom)
         .single();
 
+      if (cancelled) return;
       if (error || !data) {
         toast.error("Could not load product to duplicate");
         return;
@@ -911,6 +913,9 @@ const ProductEdit = () => {
       setDirty(true);
       toast.success("Duplicated — assign a new SKU before saving");
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [isNew, duplicateFrom]);
 
   // Fast Create → Full Editor handoff: a saved Fast Create session draft pre-fills the
