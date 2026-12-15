@@ -154,16 +154,23 @@ const PROMOTED_EXTENSIONS: ReadonlySet<string> = new Set([
 function isPromotedPathFor(value: unknown, expectedDraftId?: string): boolean {
   if (!isSafePromotedPath(value)) return false;
   if (expectedDraftId === undefined) return true;
-  const match = /^products\/([^/]+)\/promoted\/([^/]+?)(?:\/([a-z0-9_-]+))?\.([a-z0-9]+)$/i.exec(
-    value as string,
-  );
-  if (!match) return false;
-  const [, productId, draftId, , extension] = match;
+  // Parse exact segments instead of matching overlapping variable-width regex groups.
+  const parts = (value as string).split("/");
+  if (parts.length !== 4 && parts.length !== 5) return false;
+  const [root, productId, kind, draftSegment, attemptFile] = parts;
+  if (root.toLowerCase() !== "products" || kind.toLowerCase() !== "promoted") return false;
+  const filename = attemptFile ?? draftSegment;
+  const dot = filename.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const stem = filename.slice(0, dot);
+  const extension = filename.slice(dot + 1).toLowerCase();
+  const draftId = attemptFile === undefined ? stem : draftSegment;
+  if (attemptFile !== undefined && !/^[a-z0-9_-]{1,128}$/i.test(stem)) return false;
   return (
     UUID.test(productId) &&
     UUID.test(draftId) &&
     draftId.toLowerCase() === expectedDraftId.toLowerCase() &&
-    PROMOTED_EXTENSIONS.has(extension.toLowerCase())
+    PROMOTED_EXTENSIONS.has(extension)
   );
 }
 
