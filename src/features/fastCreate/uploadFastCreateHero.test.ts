@@ -140,6 +140,17 @@ describe("Fast Create governed hero submission", () => {
     expect(h.insert).not.toHaveBeenCalled();
   });
 
+  it("fails closed when the authentication SDK throws synchronously", async () => {
+    h.getUser.mockImplementation(() => {
+      throw new Error("SDK unavailable");
+    });
+    await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(
+      /session expired/,
+    );
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
   it("fails closed on an expired session response", async () => {
     h.getUser.mockResolvedValue({ data: { user: null }, error: { message: "expired" } });
     await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(

@@ -45,14 +45,12 @@ function toReceipt(row: DraftReceipt): FastCreatePhotoReceipt {
   };
 }
 
-/** Verification never rejects: transport errors and invalid sessions both deny authority. */
-async function matchesCurrentActor(actor: string): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    return !error && data.user?.id === actor;
-  } catch {
-    return false;
-  }
+/** Rejecting requests, synchronous SDK errors and invalid sessions all deny authority. */
+function matchesCurrentActor(actor: string): Promise<boolean> {
+  return Promise.resolve()
+    .then(() => supabase.auth.getUser())
+    .then(({ data, error }) => !error && data.user?.id === actor)
+    .catch(() => false);
 }
 
 function requireActorMatch(matches: boolean): void {
