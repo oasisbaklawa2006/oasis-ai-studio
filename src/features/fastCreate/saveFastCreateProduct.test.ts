@@ -218,6 +218,7 @@ describe("Fast Create Core pricing contract", () => {
       {
         product_name: "Test",
         category: "Baklawa",
+        product_class: "bulk_loose_product",
         hsn_code: "19059090",
         gst_rate: "5",
         mrp: "250",
@@ -235,6 +236,7 @@ describe("Fast Create Core pricing contract", () => {
         },
       },
     );
+    expect(payload.identity).toMatchObject({ product_class: "bulk_loose_product" });
     expect(payload.pricing).toEqual({
       hsn: "19059090",
       gst_rate: "5",
