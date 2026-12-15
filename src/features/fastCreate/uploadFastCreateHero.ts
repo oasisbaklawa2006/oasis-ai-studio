@@ -45,17 +45,24 @@ function toReceipt(row: DraftReceipt): FastCreatePhotoReceipt {
   };
 }
 
-async function assertActor(actor: string): Promise<void> {
-  const message = "Your account changed or your session expired. Sign in again.";
+/** Verification never rejects: transport errors and invalid sessions both deny authority. */
+async function matchesCurrentActor(actor: string): Promise<boolean> {
   try {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user || data.user.id !== actor) {
-      throw new Error(message);
-    }
+    return !error && data.user?.id === actor;
   } catch {
-    // Treat transport failures and invalid sessions alike; neither authorizes a write.
-    throw new Error(message);
+    return false;
   }
+}
+
+function requireActorMatch(matches: boolean): void {
+  if (!matches) {
+    throw new Error("Your account changed or your session expired. Sign in again.");
+  }
+}
+
+function assertActor(actor: string): Promise<void> {
+  return matchesCurrentActor(actor).then(requireActorMatch);
 }
 
 /** Only Core's persisted creation receipt establishes the target identity, never a client SKU. */

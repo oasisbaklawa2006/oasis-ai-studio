@@ -78,7 +78,7 @@ describe("Fast Create governed hero submission", () => {
     expect(segments).toHaveLength(4);
     expect(segments.slice(0, 3)).toEqual(["products", PRODUCT, "submissions"]);
     expect(segments[3]).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/i,
+      /^[0-9]{1,16}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/i,
     );
     expect(h.upload).toHaveBeenCalledWith(path, file, {
       upsert: false,
