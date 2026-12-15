@@ -36,9 +36,10 @@ function toReceipt(row: DraftReceipt): FastCreatePhotoReceipt {
   return {
     id: row.id,
     status: row.status,
-    productId: row.status === "approved" && UUID.test(row.target_record_id ?? "")
-      ? row.target_record_id
-      : null,
+    productId:
+      row.status === "approved" && UUID.test(row.target_record_id ?? "")
+        ? row.target_record_id
+        : null,
     productName: typeof identity?.product_name === "string" ? identity.product_name : "Product draft",
   };
 }
@@ -68,7 +69,9 @@ export async function fetchFastCreatePhotoReceipts(
   const { data, error } = await query.order("submitted_at", { ascending: false }).limit(100);
   if (error) throw new Error("Could not read product approval status. Refresh and try again.");
   await assertActor(actor);
-  return (data ?? []).filter((row) => isFastCreateReceipt(row, actor)).map(toReceipt);
+  return (data ?? [])
+    .filter((row) => isFastCreateReceipt(row, actor) && (!draftId || row.id === draftId))
+    .map(toReceipt);
 }
 
 async function requireApprovedTarget(
