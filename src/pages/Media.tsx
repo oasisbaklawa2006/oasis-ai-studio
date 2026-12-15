@@ -459,12 +459,13 @@ const Media = () => {
                       </div>
                     </div>
                     <div>
-                      <Label>
+                      <Label htmlFor="media-product">
                         Product {writeMode === "draft" ? "(required for approval)" : "(optional)"}
                       </Label>
                       <select
                         className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
-                        aria-label="Product"
+                        id="media-product"
+                        aria-required={writeMode === "draft"}
                         value={form.product_id}
                         disabled={uploading}
                         onChange={(e) => setForm({ ...form, product_id: e.target.value })}
