@@ -23,6 +23,7 @@ const CatalogueSourceIntake = lazy(() => import("./pages/CatalogueSourceIntake")
 const Category1ImportStaging = lazy(() => import("./pages/Category1ImportStaging"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const DataCorrection = lazy(() => import("./pages/DataCorrection"));
+const FastCreateHeroSubmission = lazy(() => import("./pages/FastCreateHeroSubmission"));
 const FastCreateProduct = lazy(() => import("./pages/FastCreateProduct"));
 const Media = lazy(() => import("./pages/Media"));
 const MediaReview = lazy(() => import("./pages/MediaReview"));
@@ -127,6 +128,14 @@ const App = () => (
                     element={
                       <RoleGate page="products">
                         <Products />
+                      </RoleGate>
+                    }
+                  />
+                  <Route
+                    path="/products/new/fast/media"
+                    element={
+                      <RoleGate page="products">
+                        <FastCreateHeroSubmission />
                       </RoleGate>
                     }
                   />
