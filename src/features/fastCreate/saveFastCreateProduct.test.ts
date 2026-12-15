@@ -258,7 +258,7 @@ describe("Fast Create Core pricing contract", () => {
         },
       },
     );
-    expect(JSON.parse(JSON.stringify(payload.pricing))).toEqual({});
+    expect(payload).not.toHaveProperty("pricing");
   });
 });
 
