@@ -956,8 +956,10 @@ export function ProductMediaUploader({
           </div>
           {shouldStageMediaUpload(writeMode) && (
             <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-              New file uploads are submitted for approval. Approved uploads appear here after review.
-              {writeMode === "direct" && " Deleting media and changing the hero take effect directly."}
+              New file uploads are submitted for approval. Approved uploads appear here after
+              review.
+              {writeMode === "direct" &&
+                " Deleting media and changing the hero take effect directly."}
             </p>
           )}
         </div>
