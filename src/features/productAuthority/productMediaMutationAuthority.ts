@@ -42,6 +42,8 @@
 
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
+  deriveHeroUrlFromMediaRows,
+  deriveMediaStatusFromRows,
   type DerivedMediaStatus,
   repairDirectMasterMediaRows,
   syncProductMediaAuthority,
@@ -173,4 +175,26 @@ export function publishProductMediaAuthority(
   authorityByProduct.set(productId, full);
   for (const fn of subscribers) fn(full);
   return full;
+}
+
+/** A no-write recovery read for a completed operation, independent of component lifetime.
+ * A newer operation or an intervening authority publication must win over a pending read. */
+export async function refreshProductMediaAuthorityReadOnly(
+  productId: string,
+  operationId: number,
+): Promise<ProductMediaAuthorityResult | null> {
+  if (!isLatestOperation(productId, operationId)) return null;
+  const previous = getCachedProductMediaAuthority(productId);
+  const rows = await fetchProductMediaRows(productId);
+  if (
+    !isLatestOperation(productId, operationId) ||
+    getCachedProductMediaAuthority(productId) !== previous
+  ) {
+    return null;
+  }
+  return publishProductMediaAuthority(productId, operationId, {
+    heroUrl: deriveHeroUrlFromMediaRows(rows),
+    mediaStatus: deriveMediaStatusFromRows(rows, { fallbackHeroUrl: null }),
+    rows,
+  });
 }
