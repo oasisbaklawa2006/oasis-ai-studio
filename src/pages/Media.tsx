@@ -461,9 +461,7 @@ const Media = () => {
                       </div>
                     </div>
                     <div>
-                      <Label htmlFor="media-product">
-                        Product (required for file uploads)
-                      </Label>
+                      <Label htmlFor="media-product">Product (required for file uploads)</Label>
                       <select
                         className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
                         id="media-product"
