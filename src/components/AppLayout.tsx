@@ -116,6 +116,7 @@ export const AppLayout = () => {
         // an entry they're then blocked from opening. See #228.
         if (REVIEWER_GATED_ROUTES.has(n.to)) return !reviewerLoading && isReviewer;
         if (n.to === "/settings/users") return studioAccessAllowed;
+        if (n.to === "/testing" && !import.meta.env.DEV) return false;
         if (!canAccessPage(roles, n.page)) return false;
         if (!n.featureKey) return true; // core pages always visible
         if (flagsLoading) return isAdmin; // don't hide gated items for admin while loading
