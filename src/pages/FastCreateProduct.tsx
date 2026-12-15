@@ -1,4 +1,4 @@
-import { ArrowRight, ImagePlus, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -31,9 +31,9 @@ import {
   FAST_CREATE_PRODUCT_LINES,
   type FastCreateDraftSnapshot,
   fastCreateFormPatchFromDraft,
+  fastCreateMissingDraftFields,
   fastCreateReadinessCategories,
   fastCreateReadinessScore,
-  heroPreviewFromDraft,
   loadFastCreateDraft,
   saveFastCreateDraft,
 } from "@/features/fastCreate/fastCreateDraft";
@@ -49,12 +49,7 @@ import {
   saveFastCreateProduct,
 } from "@/features/fastCreate/saveFastCreateProduct";
 import { deriveShortSku } from "@/features/fastCreate/shortSku";
-import { uploadFastCreateHero } from "@/features/fastCreate/uploadFastCreateHero";
 import { getBuildMeterStatus } from "@/features/productAuthority/buildMeter";
-import {
-  MEDIA_BUCKET_OWNER_ACTION,
-  probeProductMediaBucket,
-} from "@/features/productAuthority/mediaReadiness";
 import {
   getSaleTypeRequirements,
   SALE_TYPES,
@@ -76,15 +71,12 @@ const FastCreateProduct = () => {
   // changed while it was waiting (a render closure would still show the old values).
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const [heroPreview, setHeroPreview] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   // Which in-flight save (if any) still owns the active draft. Invalidated on discard,
   // draft replacement and unmount so a stale save can never clear or leave a new draft.
   const [saveOwnership] = useState(createDraftSaveOwnership);
   const [skuError, setSkuError] = useState<string | null>(null);
-  const [bucketStatus, setBucketStatus] = useState<string | null>(null);
   const [pendingNavPath, setPendingNavPath] = useState<string | null>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
@@ -100,12 +92,6 @@ const FastCreateProduct = () => {
 
   const patchDraft = (patch: Partial<FastCreateDraftSnapshot>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
-
-  useEffect(() => {
-    probeProductMediaBucket().then((r) => {
-      if (r.status !== "available") setBucketStatus(r.message);
-    });
-  }, []);
 
   const packagingRequestRef = useRef(0);
   const packagingMounted = useRef(false);
@@ -136,11 +122,10 @@ const FastCreateProduct = () => {
     if (!stored) return;
     saveOwnership.invalidate();
     setDraft(stored);
-    setHeroPreview(heroPreviewFromDraft(stored));
     setRestoredFromDraft(true);
   }, [saveOwnership]);
 
-  const hasUnsavedWork = !!draft.productName.trim() || !!draft.suggestions || !!draft.heroUrl;
+  const hasUnsavedWork = !!draft.productName.trim() || !!draft.suggestions;
 
   // Keep the session draft in sync while the user works, so accidental navigation never loses it.
   useEffect(() => {
@@ -198,45 +183,15 @@ const FastCreateProduct = () => {
     saveOwnership.invalidate();
     setSaving(false);
     setGenerating(false);
-    setUploading(false);
   };
 
   const discardDraft = () => {
     abandonInFlightWork();
     clearFastCreateDraft();
     setDraft(emptyFastCreateDraft());
-    setHeroPreview(null);
     setSkuError(null);
     setDiscardConfirmOpen(false);
     toast.success("Draft cleared.");
-  };
-
-  useEffect(() => {
-    return () => {
-      if (heroPreview?.startsWith("blob:")) URL.revokeObjectURL(heroPreview);
-    };
-  }, [heroPreview]);
-
-  const onPickImage = async (file: File | null) => {
-    if (!file) return;
-    const session = saveOwnership.session();
-    setUploading(true);
-    try {
-      if (heroPreview?.startsWith("blob:")) URL.revokeObjectURL(heroPreview);
-      setHeroPreview(URL.createObjectURL(file));
-      const url = await uploadFastCreateHero(file);
-      if (!saveOwnership.isCurrentSession(session)) {
-        toast.info("An image upload finished after the draft changed and was not attached.");
-        return;
-      }
-      patchDraft({ heroUrl: url });
-      toast.success("Image uploaded");
-    } catch (e) {
-      if (!saveOwnership.isCurrentSession(session)) return;
-      toast.error(e instanceof Error ? e.message : "Image upload failed");
-    } finally {
-      if (saveOwnership.isCurrentSession(session)) setUploading(false);
-    }
   };
 
   const resolveSkuPreview = async (session = saveOwnership.session()) => {
@@ -347,9 +302,7 @@ const FastCreateProduct = () => {
     return next;
   };
 
-  const missingRequired = readinessCategories
-    .filter((c) => c.state === "missing")
-    .map((c) => c.label);
+  const missingRequired = fastCreateMissingDraftFields(readinessCategories);
   const readyToCreate = missingRequired.length === 0 && !skuError && !packagingBlocked;
 
   const create = async () => {
@@ -378,7 +331,7 @@ const FastCreateProduct = () => {
         buildHeuristicSuggestions(draft.productName.trim(), draft.categoryKey);
       const result = await saveFastCreateProduct({
         suggestions: payload,
-        heroUrl: draft.heroUrl,
+        heroUrl: null,
         roles,
         categoryKey: draft.categoryKey,
         resolvedSku: skuResult.sku,
@@ -386,7 +339,7 @@ const FastCreateProduct = () => {
         saleType: draft.saleType,
       });
 
-      const receipt = resolveFastCreateSubmitReceipt(result);
+      const receipt = resolveFastCreateSubmitReceipt(result, requirements.requiresHeroImage);
       completeOwnedSave(
         saveOwnership,
         token,
@@ -477,12 +430,6 @@ const FastCreateProduct = () => {
   return (
     <>
       <CatalogueWriteModeBanner />
-      {bucketStatus && (
-        <div className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning dark:text-warning">
-          <strong>Media bucket:</strong> {bucketStatus}
-          <div className="text-xs mt-1 text-muted-foreground">{MEDIA_BUCKET_OWNER_ACTION}</div>
-        </div>
-      )}
       {restoredFromDraft && (
         <div className="mb-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-foreground">
           Restored your unsaved draft from this session.
@@ -498,6 +445,9 @@ const FastCreateProduct = () => {
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
               </Button>
             )}
+            <Button variant="outline" onClick={() => requestNavigation("/products/new/fast/media")}>
+              Resume photo submission
+            </Button>
             <Button variant="outline" onClick={() => requestNavigation("/products/new")}>
               Full editor
             </Button>
@@ -703,28 +653,13 @@ const FastCreateProduct = () => {
           )}
 
           {requirements.requiresHeroImage && (
-            <div className="space-y-2">
-              <Label>Product image</Label>
+            <div className="space-y-2 rounded-md border border-dashed p-3">
+              <h3 className="text-sm font-medium">Product photo — step 2</h3>
               <p className="text-xs text-muted-foreground">
-                Photo submission requires an approved product record and separate media review.
+                First submit the product draft for approval. Once approved, resume photo submission
+                using its assigned product record. The photo stays private until separately reviewed
+                and promoted.
               </p>
-              <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-md border cursor-pointer hover:bg-muted/50 text-sm focus-within:ring-2 focus-within:ring-ring">
-                  <ImagePlus className="h-4 w-4" />
-                  {uploading ? "Checking…" : "Select hero photo"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    aria-label="Select hero photo"
-                    className="sr-only"
-                    disabled={uploading}
-                    onChange={(e) => onPickImage(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {heroPreview && (
-                  <img src={heroPreview} alt="" className="h-16 w-16 rounded object-cover border" />
-                )}
-              </div>
             </div>
           )}
 
