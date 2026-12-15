@@ -88,10 +88,10 @@ async function requireApprovedTarget(
   }
   const { data, error } = await supabase
     .from("products")
-    .select("id,archived_at")
+    .select("id,is_active")
     .eq("id", receipt.productId)
     .maybeSingle();
-  if (error || !data || data.id !== receipt.productId || data.archived_at != null) {
+  if (error || !data || data.id !== receipt.productId || data.is_active !== true) {
     throw new Error("The approved product is unavailable. Refresh before submitting.");
   }
   await assertActor(actor);
