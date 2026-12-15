@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({ insert: vi.fn(), load: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ roles: [] }) }));
 vi.mock("@/features/catalogueDrafts/mediaDraftBoundary", () => ({
   IMAGE_MIME_TYPES: ["image/jpeg"],
+  shouldStageMediaUpload: (mode: string) => mode === "direct" || mode === "draft",
   useCatalogueMediaWriteMode: () => ({ canMutate: true, writeMode: "direct" }),
 }));
 vi.mock("@/features/productAuthority/productMediaPersistence", () => ({
