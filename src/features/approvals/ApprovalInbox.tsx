@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { PrivateMediaPreview } from "@/components/PrivateMediaPreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -616,6 +617,11 @@ export default function ApprovalInbox() {
                     {JSON.stringify(r.payload, null, 2)}
                   </pre>
                 </details>
+
+                {isPending && r.draftType === "media" && r.payload &&
+                  isStagedPromotionCandidate(r.payload) && (
+                    <PrivateMediaPreview draftId={r.id} payload={r.payload} />
+                  )}
 
                 {isPending && mediaApprovalBlocked && (
                   <div className="rounded-md border border-dashed bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
