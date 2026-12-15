@@ -141,13 +141,18 @@ describe("Core #484 — stale draft URL completion stays scoped to its product",
   it("guards product-specific form and pending notice after draft submission awaits", () => {
     const flow = source().split("const addFromUrl = async")[1] ?? "";
     const submitted = flow.indexOf('const res = await submitDraft("url_import"');
-    const guard = flow.indexOf("if (isSupersededByProductSwitch(requestProductId)) return;");
+    const guard = flow.indexOf("!mounted.current", submitted);
+    const guardedExit = flow.indexOf("return;", guard);
+    const condition = flow.slice(guard, guardedExit);
+    expect(condition).toContain("uploadGeneration.current !== uploadRequest");
+    expect(condition).toContain("isSupersededByProductSwitch(requestProductId)");
     const reset = flow.indexOf('setUrlInput("");', submitted);
     const notice = flow.indexOf("setPendingNotices((prev) => [", submitted);
     expect(submitted).toBeGreaterThan(-1);
     expect(guard).toBeGreaterThan(submitted);
-    expect(reset).toBeGreaterThan(guard);
-    expect(notice).toBeGreaterThan(guard);
+    expect(guardedExit).toBeGreaterThan(guard);
+    expect(reset).toBeGreaterThan(guardedExit);
+    expect(notice).toBeGreaterThan(guardedExit);
     expect(flow).toContain(
       "uploadGeneration.current === uploadRequest && productIdRef.current === productId",
     );
