@@ -380,7 +380,7 @@ export function ProductMediaUploader({
     // Review references the staged storage path only.
     const mediaType = opts.isVideo
       ? "video"
-      : opts.mediaType ?? (opts.asHeroType ? "hero_image" : type);
+      : (opts.mediaType ?? (opts.asHeroType ? "hero_image" : type));
     // Draft submission must not create a product_media row. Core approval
     // creates governed approved media, never the contributor's draft upload.
     const res = await submitDraft(
