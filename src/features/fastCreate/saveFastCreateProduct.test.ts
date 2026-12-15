@@ -90,6 +90,16 @@ describe("Fast Create Core submission receipts", () => {
     });
   });
 
+  it("opens the exact submitted draft receipt for deferred hero submission", () => {
+    const receipt = resolveFastCreateSubmitReceipt(
+      { draft: true, draftId: "new-draft", alreadyPending: false },
+      true,
+    );
+    expect(receipt.navigateTo).toBe("/products/new/fast/media?draft=new-draft");
+    expect(receipt.message).toContain("after product approval");
+    expect(receipt.clearDraft).toBe(true);
+  });
+
   it("never promises navigation or retained inputs in the detached notice", () => {
     const results = [
       { draft: true, draftId: "d1", alreadyPending: true },
@@ -198,7 +208,7 @@ describe("buildFastCreateGroupedDraftPayload", () => {
       is_catalogue_ready: false,
       is_active: true,
     });
-    expect(payload.media).toEqual({ hero_image_url: "https://example.com/hero.jpg" });
+    expect(payload.media).toEqual({ hero_image_url: null });
   });
 });
 
