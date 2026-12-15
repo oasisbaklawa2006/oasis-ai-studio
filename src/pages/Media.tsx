@@ -379,7 +379,7 @@ const Media = () => {
         title="Media Library"
         subtitle="Raw, edited, hero, lifestyle, video, label imagery."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link to="/media/review">Media Review</Link>
             </Button>
@@ -391,7 +391,7 @@ const Media = () => {
                     Add Media
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-lg">
                   <DialogHeader>
                     <DialogTitle>Add media asset</DialogTitle>
                   </DialogHeader>
@@ -402,11 +402,12 @@ const Media = () => {
                         media library until authorised review.
                       </p>
                     )}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <Label>Type</Label>
                         <select
                           className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
+                          aria-label="Media type"
                           value={form.type}
                           disabled={uploading}
                           onChange={(e) => {
@@ -438,6 +439,7 @@ const Media = () => {
                         <Label>Angle</Label>
                         <select
                           className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
+                          aria-label="Media angle"
                           value={form.angle}
                           disabled={uploading}
                           onChange={(e) => setForm({ ...form, angle: e.target.value })}
@@ -462,6 +464,7 @@ const Media = () => {
                       </Label>
                       <select
                         className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
+                        aria-label="Product"
                         value={form.product_id}
                         disabled={uploading}
                         onChange={(e) => setForm({ ...form, product_id: e.target.value })}
@@ -477,6 +480,7 @@ const Media = () => {
                     <div>
                       <Label>Alt text</Label>
                       <Input
+                        aria-label="Alt text"
                         value={form.alt_text}
                         disabled={uploading}
                         onChange={(e) => setForm({ ...form, alt_text: e.target.value })}
@@ -484,7 +488,7 @@ const Media = () => {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -535,7 +539,7 @@ const Media = () => {
                           alt="Camera capture preview"
                           className="max-h-48 w-full rounded-md object-contain"
                         />
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <Button
                             type="button"
                             variant="outline"
@@ -561,6 +565,7 @@ const Media = () => {
                       </summary>
                       <div className="mt-2 space-y-2">
                         <Input
+                          aria-label="Media URL"
                           value={form.file_url}
                           disabled={uploading}
                           onChange={(e) => setForm({ ...form, file_url: e.target.value })}
