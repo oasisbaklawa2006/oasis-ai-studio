@@ -42,9 +42,9 @@
 
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
+  type DerivedMediaStatus,
   deriveHeroUrlFromMediaRows,
   deriveMediaStatusFromRows,
-  type DerivedMediaStatus,
   repairDirectMasterMediaRows,
   syncProductMediaAuthority,
 } from "@/features/mediaReadiness/mediaAuthorityContract";
