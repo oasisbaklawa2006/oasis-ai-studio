@@ -108,17 +108,21 @@ const FastCreateProduct = () => {
   }, []);
 
   const packagingRequestRef = useRef(0);
+  const packagingMounted = useRef(false);
   const loadPackagingOptions = useCallback(async () => {
+    if (!packagingMounted.current) return;
     const requestId = ++packagingRequestRef.current;
     const { rules, error } = await fetchActiveSkuCodeRules();
-    if (requestId !== packagingRequestRef.current) return;
+    if (!packagingMounted.current || requestId !== packagingRequestRef.current) return;
     setPackagingRules(rules.filter((r) => r.code_type === "packaging"));
     setPackagingRulesError(error);
   }, []);
 
   useEffect(() => {
+    packagingMounted.current = true;
     void loadPackagingOptions();
     return () => {
+      packagingMounted.current = false;
       packagingRequestRef.current += 1;
     };
   }, [loadPackagingOptions]);
