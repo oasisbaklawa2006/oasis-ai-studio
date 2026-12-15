@@ -245,6 +245,11 @@ describe("success body must be self-consistent", () => {
       `products/${PRODUCT}/promoted/${DRAFT}/../${claim}.jpg`,
       `products/${PRODUCT}/promoted/${DRAFT}/${claim}.exe`,
       `products/${PRODUCT}/promoted/${DRAFT}/bad%2Ftoken.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/${"a".repeat(129)}.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/${"a.".repeat(20000)}invalid`,
+      `products/${PRODUCT}/promoted/${DRAFT}/.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/${claim}.extra.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/${claim}/extra.jpg`,
     ]) {
       expect(interpretPromotionBody({ ok: true, promoted_path: invalid }, DRAFT).ok).toBe(false);
     }
