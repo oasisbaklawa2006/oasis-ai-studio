@@ -430,7 +430,8 @@ export function ProductMediaUploader({
     try {
       const asHero = slot === "hero_image";
       if (writeMode === "draft") {
-        const ok = await uploadFileDraft(files[0], asHero ? "replace_hero" : "create", uploadRequest, {
+        const intent = asHero ? "replace_hero" : "create";
+        const ok = await uploadFileDraft(files[0], intent, uploadRequest, {
           asHeroType: asHero,
         });
         if (
