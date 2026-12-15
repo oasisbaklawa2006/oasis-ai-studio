@@ -1105,6 +1105,7 @@ export function ProductMediaUploader({
 
           <div className="flex flex-col sm:flex-row gap-2">
             <Input
+              aria-label="Media URL"
               value={urlInput}
               disabled={uploading}
               onChange={(e) => setUrlInput(e.target.value)}
@@ -1248,7 +1249,7 @@ export function ProductMediaUploader({
                   )}
                 </div>
                 {canMutate && (
-                  <div className="absolute bottom-1 right-1 flex gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
+                  <div className="absolute bottom-1 right-1 flex gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition">
                     {m.type !== "video" && !isHero && (
                       <button
                         type="button"
@@ -1256,6 +1257,7 @@ export function ProductMediaUploader({
                         onClick={() => setAsHero(m)}
                         className="bg-background/90 hover:bg-background rounded p-1.5 disabled:opacity-50"
                         title="Set as hero"
+                        aria-label="Set as hero"
                       >
                         <Star className="h-3.5 w-3.5" />
                       </button>
@@ -1267,6 +1269,7 @@ export function ProductMediaUploader({
                         onClick={removeAsHero}
                         className="bg-background/90 hover:bg-background rounded p-1.5 disabled:opacity-50"
                         title="Remove as hero"
+                        aria-label="Remove hero designation"
                       >
                         <StarOff className="h-3.5 w-3.5" />
                       </button>
@@ -1277,6 +1280,7 @@ export function ProductMediaUploader({
                       onClick={() => remove(m)}
                       className="bg-background/90 hover:bg-destructive hover:text-destructive-foreground rounded p-1.5 disabled:opacity-50"
                       title="Delete"
+                      aria-label="Delete media"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
