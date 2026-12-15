@@ -186,7 +186,7 @@ const Media = () => {
               type: form.type,
               angle: form.angle,
               altText: form.alt_text || file.name,
-              status: form.status,
+              status: "raw",
               source: "upload",
             },
             null,
@@ -586,7 +586,7 @@ const Media = () => {
         }
       />
 
-      {writeMode === "draft" && pendingNotices.length > 0 && (
+      {shouldStageMediaUpload(writeMode) && pendingNotices.length > 0 && (
         <div className="rounded-md border border-dashed bg-muted/20 p-3 mb-4 space-y-1">
           <div className="text-xs font-medium">Pending approval (not live in library)</div>
           {pendingNotices.map((notice) => (
