@@ -104,7 +104,10 @@ function PhotoSubmission({ actor, draftId }: { actor: string; draftId?: string }
           </p>
           {receipts.length === 0 && <p>No Fast Create product drafts found.</p>}
           {receipts.map((row) => (
-            <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-b p-2">
+            <div
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-2 border-b p-2"
+            >
               <div className="min-w-0 break-words">
                 <p className="font-medium">{row.productName}</p>
                 <p className="text-xs text-muted-foreground">{row.status.replaceAll("_", " ")}</p>

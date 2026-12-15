@@ -15,7 +15,12 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getUser: h.getUser }, rpc: h.rpc, from: h.from, storage: { from: h.storageFrom } },
+  supabase: {
+    auth: { getUser: h.getUser },
+    rpc: h.rpc,
+    from: h.from,
+    storage: { from: h.storageFrom },
+  },
 }));
 
 const ACTOR = "b0b00000-1111-4111-8111-abcdefabcdef";

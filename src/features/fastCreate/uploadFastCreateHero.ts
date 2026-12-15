@@ -40,7 +40,8 @@ function toReceipt(row: DraftReceipt): FastCreatePhotoReceipt {
       row.status === "approved" && UUID.test(row.target_record_id ?? "")
         ? row.target_record_id
         : null,
-    productName: typeof identity?.product_name === "string" ? identity.product_name : "Product draft",
+    productName:
+      typeof identity?.product_name === "string" ? identity.product_name : "Product draft",
   };
 }
 
@@ -107,7 +108,8 @@ async function assertNoPendingHero(actor: string, productId: string): Promise<vo
     .eq("payload->>product_id", productId)
     .eq("payload->>requested_hero", "true")
     .limit(1);
-  if (error) throw new Error("Could not confirm existing photo submissions. Refresh before retrying.");
+  if (error)
+    throw new Error("Could not confirm existing photo submissions. Refresh before retrying.");
   if (data?.length) throw new Error("A hero photo is already awaiting review for this product.");
 }
 

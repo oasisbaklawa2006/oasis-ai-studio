@@ -618,7 +618,9 @@ export default function ApprovalInbox() {
                   </pre>
                 </details>
 
-                {isPending && r.draftType === "media" && r.payload &&
+                {isPending &&
+                  r.draftType === "media" &&
+                  r.payload &&
                   isStagedPromotionCandidate(r.payload) && (
                     <PrivateMediaPreview draftId={r.id} payload={r.payload} />
                   )}

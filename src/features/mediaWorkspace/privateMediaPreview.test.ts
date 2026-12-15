@@ -50,7 +50,7 @@ describe("private reviewer preview", () => {
   it.each([
     { data: null, error: { message: "Reviewer required" } },
     { data: { ...plan, product_id: DRAFT }, error: null },
-    { data: { ...plan, staging_path: PATH + ".other" }, error: null },
+    { data: { ...plan, staging_path: `${PATH}.other` }, error: null },
   ])("rejects unverified Core provenance without signing", async (result) => {
     h.rpc.mockResolvedValue(result);
     await expect(createPrivateMediaPreview(DRAFT, payload)).rejects.toThrow(/could not verify/);

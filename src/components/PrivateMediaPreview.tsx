@@ -70,7 +70,7 @@ function Preview({ draftId, payload }: Props) {
         (isImage ? (
           <img
             src={url}
-            alt="Private submitted product photo"
+            alt="Private product submission"
             referrerPolicy="no-referrer"
             className="max-h-64 max-w-full rounded object-contain"
           />
