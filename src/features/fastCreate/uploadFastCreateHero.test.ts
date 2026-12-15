@@ -41,7 +41,7 @@ beforeEach(() => {
   h.getUser.mockResolvedValue({ data: { user: { id: ACTOR } }, error: null });
   h.rpc.mockResolvedValue({ data: true, error: null });
   h.drafts.mockResolvedValue({ data: [approved], error: null });
-  h.products.mockResolvedValue({ data: { id: PRODUCT, archived_at: null }, error: null });
+  h.products.mockResolvedValue({ data: { id: PRODUCT, is_active: true }, error: null });
   h.pending.mockResolvedValue({ data: [], error: null });
   h.insert.mockResolvedValue({ data: { id: MEDIA }, error: null });
   h.upload.mockImplementation(async (path: string) => ({ data: { path }, error: null }));
