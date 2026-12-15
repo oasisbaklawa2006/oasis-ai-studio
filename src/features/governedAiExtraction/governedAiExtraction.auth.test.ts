@@ -54,25 +54,28 @@ beforeEach(() => {
 });
 
 describe("Fast Create alias provider is disabled", () => {
-  it.each(["true", "false", undefined])("never calls the chat provider with AI flag %s", async (flag) => {
-    vi.stubEnv("VITE_CATALOGUE_AI_ENABLED", flag);
-    try {
-      getSessionMock.mockResolvedValue({
-        data: { session: { access_token: "staff-token" } },
-        error: null,
-      });
-      const base = buildBaseSuggestions();
-      const result = await enrichFastCreateWithGovernedAi(base, "Baklawa", "baklawa");
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(invokeMock).not.toHaveBeenCalled();
-      expect(getSessionMock).not.toHaveBeenCalled();
-      expect(result.suggestions.aliases).toEqual(base.aliases);
-      expect(result.suggestions.sources.aiAliases).toBe(false);
-      expect(result.provenance).toContainEqual(
-        expect.objectContaining({ service: "oasis-ai-chat", fail_closed: true }),
-      );
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+  it.each(["true", "false", undefined])(
+    "never calls the chat provider with AI flag %s",
+    async (flag) => {
+      vi.stubEnv("VITE_CATALOGUE_AI_ENABLED", flag);
+      try {
+        getSessionMock.mockResolvedValue({
+          data: { session: { access_token: "staff-token" } },
+          error: null,
+        });
+        const base = buildBaseSuggestions();
+        const result = await enrichFastCreateWithGovernedAi(base, "Baklawa", "baklawa");
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(invokeMock).not.toHaveBeenCalled();
+        expect(getSessionMock).not.toHaveBeenCalled();
+        expect(result.suggestions.aliases).toEqual(base.aliases);
+        expect(result.suggestions.sources.aiAliases).toBe(false);
+        expect(result.provenance).toContainEqual(
+          expect.objectContaining({ service: "oasis-ai-chat", fail_closed: true }),
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });
