@@ -14,13 +14,13 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-describe("Fast Create pending hero confidentiality (Core #484)", () => {
+describe("Fast Create pending hero confidentiality", () => {
   it("rejects a valid raw hero before any public Storage upload or URL generation", async () => {
     storage.upload.mockReset();
     storage.getPublicUrl.mockReset();
     const rawHero = new File(["real product photo"], "raw-photo.jpg", { type: "image/jpeg" });
     await expect(uploadFastCreateHero(rawHero)).rejects.toThrow(
-      /Unapproved product photography cannot be uploaded into public Storage/,
+      /A product record is required before submitting its photo for review/,
     );
     expect(storage.upload).not.toHaveBeenCalled();
     expect(storage.getPublicUrl).not.toHaveBeenCalled();
