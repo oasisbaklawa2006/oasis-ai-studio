@@ -191,6 +191,14 @@ export function buildFastCreateGroupedDraftPayload(
       },
       form,
     ),
+    // Core's approval RPC consumes tax and prices from the pricing group.
+    // These are the same guarded form values submitted for human review.
+    pricing: {
+      hsn: form.hsn_code,
+      gst_rate: form.gst_rate,
+      mrp: form.mrp,
+      b2b_price: form.b2b_price,
+    },
     media: {
       hero_image_url: null,
     },
