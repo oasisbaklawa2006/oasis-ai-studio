@@ -71,9 +71,9 @@ describe("mediaAuthorityContract", () => {
       );
       expect(snap.derivedMediaStatus).toBe("approved");
       expect(snap.authorityForm.media_status).toBe("approved");
-      expect(
-        snap.readiness.dimensions.find((d) => d.dimension === "media_status")?.complete,
-      ).toBe(true);
+      expect(snap.readiness.dimensions.find((d) => d.dimension === "media_status")?.complete).toBe(
+        true,
+      );
     } finally {
       import.meta.env.VITE_MEDIA_GOVERNANCE_MODE = previous;
     }
