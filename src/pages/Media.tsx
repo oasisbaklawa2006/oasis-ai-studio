@@ -188,6 +188,7 @@ const Media = () => {
               altText: form.alt_text || file.name,
               status: "raw",
               source: "upload",
+              requestedHero: form.type === "hero_image",
             },
             null,
           );
