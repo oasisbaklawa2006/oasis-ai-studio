@@ -157,15 +157,16 @@ function isPromotedPathFor(value: unknown, expectedDraftId?: string): boolean {
   // Parse exact segments instead of matching overlapping variable-width regex groups.
   const parts = (value as string).split("/");
   if (parts.length !== 4 && parts.length !== 5) return false;
-  const [root, productId, kind, draftSegment, attemptFile] = parts;
+  const [root, productId, kind, draftSegment] = parts;
   if (root.toLowerCase() !== "products" || kind.toLowerCase() !== "promoted") return false;
-  const filename = attemptFile ?? draftSegment;
+  const perAttempt = parts.length === 5;
+  const filename = perAttempt ? parts[4] : draftSegment;
   const dot = filename.lastIndexOf(".");
   if (dot <= 0) return false;
   const stem = filename.slice(0, dot);
   const extension = filename.slice(dot + 1).toLowerCase();
-  const draftId = attemptFile === undefined ? stem : draftSegment;
-  if (attemptFile !== undefined && !/^[a-z0-9_-]{1,128}$/i.test(stem)) return false;
+  const draftId = perAttempt ? draftSegment : stem;
+  if (perAttempt && !/^[a-z0-9_-]{1,128}$/i.test(stem)) return false;
   return (
     UUID.test(productId) &&
     UUID.test(draftId) &&

@@ -74,7 +74,12 @@ describe("Fast Create governed hero submission", () => {
     });
     expect(h.storageFrom).toHaveBeenCalledExactlyOnceWith("product-media-staging");
     const path = h.upload.mock.calls[0][0];
-    expect(path).toMatch(new RegExp(`^products/${PRODUCT}/submissions/[^/]+\\.jpg$`));
+    const segments = path.split("/");
+    expect(segments).toHaveLength(4);
+    expect(segments.slice(0, 3)).toEqual(["products", PRODUCT, "submissions"]);
+    expect(segments[3]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/i,
+    );
     expect(h.upload).toHaveBeenCalledWith(path, file, {
       upsert: false,
       contentType: "image/jpeg",
@@ -112,6 +117,33 @@ describe("Fast Create governed hero submission", () => {
     h.drafts.mockResolvedValue({ data: [row], error: null });
     await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(
       /matching approved product/,
+    );
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it("rejects an absent receipt without starting any write", async () => {
+    h.drafts.mockResolvedValue({ data: [], error: null });
+    await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(
+      /matching approved product/,
+    );
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on a rejected authentication request", async () => {
+    h.getUser.mockRejectedValue(new Error("network unavailable"));
+    await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(
+      /session expired/,
+    );
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on an expired session response", async () => {
+    h.getUser.mockResolvedValue({ data: { user: null }, error: { message: "expired" } });
+    await expect(uploadFastCreateHero(image(), ACTOR, DRAFT, PRODUCT)).rejects.toThrow(
+      /session expired/,
     );
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.insert).not.toHaveBeenCalled();

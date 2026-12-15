@@ -228,8 +228,8 @@ export function ProductMediaUploader({
     const readGeneration = ++mediaReadGeneration.current;
     try {
       const rows = await fetchProductMediaRows(requestProductId);
+      // Cleanup invalidates this generation even on unmount and StrictMode remount.
       if (
-        !mounted.current ||
         readGeneration !== mediaReadGeneration.current ||
         isSupersededByProductSwitch(requestProductId)
       ) {

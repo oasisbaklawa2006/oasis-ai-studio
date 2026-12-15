@@ -46,9 +46,15 @@ function toReceipt(row: DraftReceipt): FastCreatePhotoReceipt {
 }
 
 async function assertActor(actor: string): Promise<void> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user || data.user.id !== actor) {
-    throw new Error("Your account changed or your session expired. Sign in again.");
+  const message = "Your account changed or your session expired. Sign in again.";
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user || data.user.id !== actor) {
+      throw new Error(message);
+    }
+  } catch {
+    // Treat transport failures and invalid sessions alike; neither authorizes a write.
+    throw new Error(message);
   }
 }
 
@@ -80,7 +86,8 @@ async function requireApprovedTarget(
   draftId: string,
   expectedProductId: string,
 ): Promise<string> {
-  const [receipt] = await fetchFastCreatePhotoReceipts(actor, draftId);
+  const receipts = await fetchFastCreatePhotoReceipts(actor, draftId);
+  const receipt = receipts.find((row) => row.id === draftId);
   if (!receipt?.productId || receipt.productId !== expectedProductId) {
     throw new Error("A matching approved product record is required before submitting a photo.");
   }

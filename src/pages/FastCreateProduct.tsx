@@ -99,7 +99,8 @@ const FastCreateProduct = () => {
     if (!packagingMounted.current) return;
     const requestId = ++packagingRequestRef.current;
     const { rules, error } = await fetchActiveSkuCodeRules();
-    if (!packagingMounted.current || requestId !== packagingRequestRef.current) return;
+    // Cleanup advances the request generation, so an unmounted or remounted instance is stale.
+    if (requestId !== packagingRequestRef.current) return;
     setPackagingRules(rules.filter((r) => r.code_type === "packaging"));
     setPackagingRulesError(error);
   }, []);
@@ -445,7 +446,12 @@ const FastCreateProduct = () => {
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
               </Button>
             )}
-            <Button variant="outline" onClick={() => requestNavigation("/products/new/fast/media")}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                requestNavigation("/products/new/fast/media");
+              }}
+            >
               Resume photo submission
             </Button>
             <Button variant="outline" onClick={() => requestNavigation("/products/new")}>
