@@ -23,6 +23,8 @@ const syncMock = vi.fn(
 );
 
 vi.mock("@/features/mediaReadiness/mediaAuthorityContract", () => ({
+  deriveHeroUrlFromMediaRows: (rows: { file_url?: string | null }[]) => rows[0]?.file_url ?? null,
+  deriveMediaStatusFromRows: () => "approved",
   repairDirectMasterMediaRows: (productId: string, rows: unknown[]) => repairMock(productId, rows),
   syncProductMediaAuthority: (
     productId: string,
@@ -35,7 +37,9 @@ const {
   beginProductMediaOperation,
   fetchProductMediaRows,
   getCachedProductMediaAuthority,
+  publishProductMediaAuthority,
   reconcileProductMediaAuthority,
+  refreshProductMediaAuthorityReadOnly,
   subscribeToProductMediaAuthority,
 } = await import("./productMediaMutationAuthority");
 
@@ -183,5 +187,55 @@ describe("fetchProductMediaRows (passive read)", () => {
   it("throws on a query error rather than silently returning an empty/optimistic result", async () => {
     selectMock.mockResolvedValueOnce({ data: null, error: { message: "network down" } });
     await expect(fetchProductMediaRows("prod-fetch-error")).rejects.toThrow("network down");
+  });
+});
+
+describe("read-only recovery authority", () => {
+  it("publishes a completed operation without repairing or writing products", async () => {
+    const id = "readonly-recovery";
+    const operation = beginProductMediaOperation(id);
+    selectMock.mockResolvedValueOnce(rowsResult([{ file_url: "https://cdn/recovered.jpg" }]));
+    const result = await refreshProductMediaAuthorityReadOnly(id, operation);
+    expect(result?.heroUrl).toBe("https://cdn/recovered.jpg");
+    expect(getCachedProductMediaAuthority(id)).toBe(result);
+    expect(repairMock).not.toHaveBeenCalled();
+    expect(syncMock).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite a publication that arrived during the read", async () => {
+    const id = "readonly-race";
+    const operation = beginProductMediaOperation(id);
+    let finish!: (result: ReturnType<typeof rowsResult>) => void;
+    selectMock.mockReturnValueOnce(
+      new Promise<ReturnType<typeof rowsResult>>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = refreshProductMediaAuthorityReadOnly(id, operation);
+    const newer = publishProductMediaAuthority(id, operation, {
+      heroUrl: "https://cdn/new.jpg",
+      mediaStatus: "approved",
+      rows: [],
+    });
+    finish(rowsResult([{ file_url: "https://cdn/old.jpg" }]));
+    await expect(pending).resolves.toBeNull();
+    expect(getCachedProductMediaAuthority(id)).toBe(newer);
+    expect(syncMock).not.toHaveBeenCalled();
+  });
+
+  it("discards a read when a newer operation starts before it resolves", async () => {
+    const id = "readonly-new-operation";
+    const operation = beginProductMediaOperation(id);
+    let finish!: (result: ReturnType<typeof rowsResult>) => void;
+    selectMock.mockReturnValueOnce(
+      new Promise<ReturnType<typeof rowsResult>>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = refreshProductMediaAuthorityReadOnly(id, operation);
+    beginProductMediaOperation(id);
+    finish(rowsResult([]));
+    await expect(pending).resolves.toBeNull();
+    expect(getCachedProductMediaAuthority(id)).toBeNull();
   });
 });
