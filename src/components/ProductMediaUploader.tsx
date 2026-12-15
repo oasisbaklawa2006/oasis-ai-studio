@@ -396,7 +396,7 @@ export function ProductMediaUploader({
         requestedHero:
           intent === "replace_hero" ||
           intent === "set_hero" ||
-          (intent === "create" && opts.asHeroType),
+          (intent === "create" && mediaType === "hero_image"),
       },
       opts.targetRecordId,
     );
@@ -956,8 +956,8 @@ export function ProductMediaUploader({
           </div>
           {shouldStageMediaUpload(writeMode) && (
             <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-              Media changes are submitted for approval. Approved media will appear here after
-              review.
+              New file uploads are submitted for approval. Approved uploads appear here after review.
+              {writeMode === "direct" && " Deleting media and changing the hero take effect directly."}
             </p>
           )}
         </div>
