@@ -31,7 +31,6 @@ import {
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
   applyHeroDesignation,
-  deriveHeroUrlFromMediaRows,
   deriveMediaStatusFromRows,
 } from "@/features/mediaReadiness/mediaAuthorityContract";
 import { isTestingMediaGovernance } from "@/features/mediaReadiness/mediaGovernanceDisplay";
@@ -46,6 +45,7 @@ import {
   getCachedProductMediaAuthority,
   publishProductMediaAuthority,
   reconcileProductMediaAuthority,
+  refreshProductMediaAuthorityReadOnly,
   subscribeToProductMediaAuthority,
 } from "@/features/productAuthority/productMediaMutationAuthority";
 import {
@@ -220,9 +220,8 @@ export function ProductMediaUploader({
   }, []);
 
   /** Refreshes this component's own display only — used by draft-mode paths, which must never
-   * write direct authority (that would bypass the approval workflow); no sequencing/publish.
-   * Returns the fetched rows (or null on failure/supersede) so a caller can separately publish
-   * them without a write — see publishBestEffortMediaAuthority below. */
+   * write direct authority (that would bypass the approval workflow). Returns null when stale;
+   * committed operations publish through the independent read-only recovery pipeline below. */
   const refreshLocalMediaView = async (): Promise<ProductMediaRow[] | null> => {
     const requestProductId = productId;
     if (!mounted.current || isSupersededByProductSwitch(requestProductId)) return null;
@@ -244,35 +243,14 @@ export function ProductMediaUploader({
     }
   };
 
-  // Bugbot-caught (multiple rounds): any path that only calls refreshLocalMediaView (this
-  // component's own local state) after a write leaves Catalogue Studio's readiness/sticky media and
-  // Full Editor's productMediaRows/form stale — both now sync exclusively via
-  // subscribeToProductMediaAuthority, per the architecture this PR introduced. This applies equally
-  // to draft-mode submissions (which must never call reconcileProductMediaAuthority — even without
-  // `repair: true` it still writes products.hero_image_url/media_status, which draft mode must never
-  // do) and to a direct-write reconciliation call that itself failed (a second write attempt in a
-  // failure fallback would be its own new failure mode). Either way, derive heroUrl/mediaStatus the
-  // exact same *pure* way syncProductMediaAuthority does (deriveHeroUrlFromMediaRows only ever
-  // considers approved rows, so a pending/raw row can never be surfaced as an approved hero) and
-  // publish that — no write, safe as a fallback anywhere reconciliation can't be trusted to have run.
-  const publishBestEffortMediaAuthority = (
-    requestProductId: string,
-    operationId: number,
-    rows: ProductMediaRow[],
-  ) => {
-    publishProductMediaAuthority(requestProductId, operationId, {
-      heroUrl: deriveHeroUrlFromMediaRows(rows),
-      mediaStatus: deriveMediaStatusFromRows(rows, { fallbackHeroUrl: null }),
-      rows,
-    });
-  };
-
-  /** Best-effort recovery shared by every direct (non-hero-designation) reconcileProductMediaAuthority
-   * call site below: a passive read + no-write publish, so a reconciliation failure after a commit
-   * never leaves cross-page subscribers silently stale. */
+  // A committed write must be visible to other subscribers even after this uploader unmounts.
+  // Keep the read-only recovery independent of component-owned state or request generations.
   const fallbackAfterReconcileFailure = async (requestProductId: string, operationId: number) => {
-    const rows = await refreshLocalMediaView();
-    if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
+    try {
+      await refreshProductMediaAuthorityReadOnly(requestProductId, operationId);
+    } catch {
+      // Recovery is best effort; never repeat a committed write.
+    }
   };
 
   const applyDirectHeroAuthority = async (url: string) => {
@@ -290,8 +268,7 @@ export function ProductMediaUploader({
       // fallback if reconciliation fails after applyHeroDesignation's row write already committed —
       // fixed once here at the root instead of duplicating it at each call site, which is exactly how
       // setAsHeroDirect was missed in an earlier round. Callers still decide their own toast wording.
-      const rows = await refreshLocalMediaView();
-      if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
+      await fallbackAfterReconcileFailure(requestProductId, operationId);
       throw err;
     }
   };
@@ -382,6 +359,7 @@ export function ProductMediaUploader({
   const uploadFileDraft = async (
     file: File,
     intent: MediaOperationIntent,
+    uploadRequest: number,
     opts: {
       isVideo?: boolean;
       asHeroType?: boolean;
@@ -389,7 +367,6 @@ export function ProductMediaUploader({
     } = {},
   ) => {
     const requestProductId = productId;
-    const uploadRequest = uploadGeneration.current;
     const path = buildStagingMediaPath(storageFolder, file.name);
     const { error: upErr } = await uploadMediaFileToStorage(path, file);
     if (upErr) {
@@ -421,8 +398,7 @@ export function ProductMediaUploader({
     );
     if (!res.ok) {
       toast.error(res.message);
-      const rows = await refreshLocalMediaView();
-      if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
+      await fallbackAfterReconcileFailure(requestProductId, operationId);
       return false;
     }
     if (
@@ -436,8 +412,7 @@ export function ProductMediaUploader({
       };
       setPendingNotices((prev) => [...prev, notice]);
     }
-    const rows = await refreshLocalMediaView();
-    if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
+    await fallbackAfterReconcileFailure(requestProductId, operationId);
     return true;
   };
 
@@ -455,10 +430,17 @@ export function ProductMediaUploader({
     try {
       const asHero = slot === "hero_image";
       if (writeMode === "draft") {
-        const ok = await uploadFileDraft(files[0], asHero ? "replace_hero" : "create", {
+        const ok = await uploadFileDraft(files[0], asHero ? "replace_hero" : "create", uploadRequest, {
           asHeroType: asHero,
         });
-        if (ok) toast.success(MEDIA_DRAFT_SUCCESS);
+        if (
+          ok &&
+          mounted.current &&
+          uploadGeneration.current === uploadRequest &&
+          !isSupersededByProductSwitch(productId)
+        ) {
+          toast.success(MEDIA_DRAFT_SUCCESS);
+        }
         return;
       }
       const requestProductId = productId;
@@ -547,10 +529,22 @@ export function ProductMediaUploader({
       if (writeMode === "draft") {
         let submitted = 0;
         for (const file of Array.from(files)) {
-          const ok = await uploadFileDraft(file, "create", { isVideo });
+          if (
+            !mounted.current ||
+            uploadGeneration.current !== uploadRequest ||
+            isSupersededByProductSwitch(productId)
+          ) {
+            break;
+          }
+          const ok = await uploadFileDraft(file, "create", uploadRequest, { isVideo });
           if (ok) submitted += 1;
         }
-        if (submitted > 0) {
+        if (
+          submitted > 0 &&
+          mounted.current &&
+          uploadGeneration.current === uploadRequest &&
+          !isSupersededByProductSwitch(productId)
+        ) {
           toast.success(
             `${submitted} media submission${submitted === 1 ? "" : "s"} uploaded and submitted for approval.`,
           );
@@ -865,7 +859,13 @@ export function ProductMediaUploader({
         }
         // A's submission can finish while the UI displays B. Never clear
         // B's URL or append A's pending notice to B's form.
-        if (isSupersededByProductSwitch(requestProductId)) return;
+        if (
+          !mounted.current ||
+          uploadGeneration.current !== uploadRequest ||
+          isSupersededByProductSwitch(requestProductId)
+        ) {
+          return;
+        }
         setUrlInput("");
         setPendingNotices((prev) => [
           ...prev,
