@@ -482,7 +482,7 @@ const FastCreateProduct = () => {
         title="Fast Create"
         subtitle="Fast draft inputs — the system fills compliance, search, and packaging defaults; you review and create a draft."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {hasUnsavedWork && (
               <Button variant="ghost" onClick={() => setDiscardConfirmOpen(true)}>
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
@@ -507,8 +507,8 @@ const FastCreateProduct = () => {
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="card-elevated p-6 space-y-5">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-5">
           <div className="flex items-center gap-2 text-accent">
             <Zap className="h-5 w-5" />
             <h2 className="font-display text-xl">Fast draft inputs</h2>
@@ -554,6 +554,7 @@ const FastCreateProduct = () => {
           <div className="space-y-2">
             <Label>Product name</Label>
             <Input
+              aria-label="Product name"
               value={draft.productName}
               onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
               placeholder="Misr 15 / Cashew Pyramid Gift Box"
@@ -646,6 +647,7 @@ const FastCreateProduct = () => {
               <Input
                 type="number"
                 min="1"
+                aria-label="Quantity per pack in pieces"
                 value={draft.qtyPerPack}
                 onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
                 placeholder="6"
@@ -654,13 +656,14 @@ const FastCreateProduct = () => {
           )}
 
           {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {requirements.requiresMrp && (
                 <div className="space-y-2">
                   <Label>MRP (₹)</Label>
                   <Input
                     type="number"
                     min="0"
+                    aria-label="MRP in rupees"
                     value={draft.mrp}
                     onChange={(e) => patchDraft({ mrp: e.target.value })}
                     placeholder="450"
@@ -673,6 +676,7 @@ const FastCreateProduct = () => {
                   <Input
                     type="number"
                     min="0"
+                    aria-label="B2B price in rupees"
                     value={draft.b2bPrice}
                     onChange={(e) => patchDraft({ b2bPrice: e.target.value })}
                     placeholder="380"
@@ -691,14 +695,18 @@ const FastCreateProduct = () => {
           {requirements.requiresHeroImage && (
             <div className="space-y-2">
               <Label>Product image</Label>
+              <p className="text-xs text-muted-foreground">
+                Photo submission requires an approved product record and separate media review.
+              </p>
               <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-md border cursor-pointer hover:bg-muted/50 text-sm">
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-md border cursor-pointer hover:bg-muted/50 text-sm focus-within:ring-2 focus-within:ring-ring">
                   <ImagePlus className="h-4 w-4" />
-                  {uploading ? "Uploading…" : "Upload hero"}
+                  {uploading ? "Checking…" : "Select hero photo"}
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    aria-label="Select hero photo"
+                    className="sr-only"
                     disabled={uploading}
                     onChange={(e) => onPickImage(e.target.files?.[0] ?? null)}
                   />
@@ -794,12 +802,12 @@ const FastCreateProduct = () => {
           )}
         </div>
 
-        <div className="card-elevated p-6 space-y-4">
+        <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-4">
           <h2 className="font-display text-xl">System suggestions (editable)</h2>
           {!suggestions ? (
             <p className="text-sm text-muted-foreground">
               Pick a category to preview defaults, then click <strong>Generate suggestions</strong>{" "}
-              for descriptions, aliases, WhatsApp keywords, and compliance fields — all editable
+              for local descriptions, aliases, WhatsApp keywords, and category defaults — all editable
               before create.
             </p>
           ) : (
@@ -811,6 +819,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={3}
                   className="text-xs"
+                  aria-label="Description"
                   value={descriptionText}
                   onChange={(e) => patchDraft({ editedDescription: e.target.value })}
                 />
@@ -845,6 +854,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={2}
                   className="text-xs"
+                  aria-label="Search aliases"
                   value={aliasesText}
                   onChange={(e) => patchDraft({ editedAliases: e.target.value })}
                 />
@@ -857,6 +867,7 @@ const FastCreateProduct = () => {
                 <Textarea
                   rows={2}
                   className="text-xs"
+                  aria-label="WhatsApp keywords"
                   value={keywordsText}
                   onChange={(e) => patchDraft({ editedWhatsappKeywords: e.target.value })}
                 />
@@ -878,7 +889,7 @@ const FastCreateProduct = () => {
           {!suggestions && (
             <div className="rounded-md border p-3 text-sm bg-muted/30 space-y-2">
               <div className="font-medium">Category preview: {categoryLabel}</div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                 {(
                   [
                     "hsn_code",
@@ -979,6 +990,7 @@ const FastCreateProduct = () => {
             <div className="space-y-1">
               <Label>Code (A–Z, 0–9)</Label>
               <Input
+                aria-label="Packaging code"
                 value={newOptionCode}
                 onChange={(e) => setNewOptionCode(e.target.value)}
                 placeholder="PREMBOX"
@@ -987,6 +999,7 @@ const FastCreateProduct = () => {
             <div className="space-y-1">
               <Label>Label</Label>
               <Input
+                aria-label="Packaging label"
                 value={newOptionLabel}
                 onChange={(e) => setNewOptionLabel(e.target.value)}
                 placeholder="Branded Premium Box"
