@@ -212,6 +212,34 @@ describe("buildFastCreateGroupedDraftPayload", () => {
   });
 });
 
+describe("Fast Create Core pricing contract", () => {
+  it("submits reviewed tax and operator prices in the fields consumed by Core approval", () => {
+    const payload = buildFastCreateGroupedDraftPayload(
+      { product_name: "Test", category: "Baklawa", hsn_code: "19059090",
+        gst_rate: "5", mrp: "250", b2b_price: "200" },
+      null, minimalSuggestions,
+      { sku: "OAS-AS-BKL-ASS-LOOSE-0001", codes: {
+        division_code: "AS", category_code: "BKL", subcategory_code: "ASS",
+        packaging_code: "LOOSE",
+      } },
+    );
+    expect(payload.pricing).toEqual({
+      hsn: "19059090", gst_rate: "5", mrp: "250", b2b_price: "200",
+    });
+  });
+
+  it("does not invent tax or pricing when guarded fields are absent", () => {
+    const payload = buildFastCreateGroupedDraftPayload(
+      { product_name: "Test", category: "Baklawa" }, null, minimalSuggestions,
+      { sku: "OAS-AS-BKL-ASS-LOOSE-0001", codes: {
+        division_code: "AS", category_code: "BKL", subcategory_code: "ASS",
+        packaging_code: "LOOSE",
+      } },
+    );
+    expect(JSON.parse(JSON.stringify(payload.pricing))).toEqual({});
+  });
+});
+
 describe("saveFastCreateProduct — governed draft only", () => {
   beforeEach(() => {
     rpcMock.mockClear();
