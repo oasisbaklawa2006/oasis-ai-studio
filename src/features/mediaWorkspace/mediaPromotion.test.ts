@@ -236,6 +236,34 @@ describe("success body must be self-consistent", () => {
     }
   });
 
+  it("validates per-attempt paths and rejects crossed or malformed paths", () => {
+    const claim = "12345678-1234-4234-8234-123456789012";
+    const path = `products/${PRODUCT}/promoted/${DRAFT}/${claim}.jpg`;
+    expect(interpretPromotionBody({ ok: true, promoted_path: path }, DRAFT).ok).toBe(true);
+    for (const invalid of [
+      `products/${PRODUCT}/promoted/${claim}/${claim}.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/../${claim}.jpg`,
+      `products/${PRODUCT}/promoted/${DRAFT}/${claim}.exe`,
+      `products/${PRODUCT}/promoted/${DRAFT}/bad%2Ftoken.jpg`,
+    ]) {
+      expect(interpretPromotionBody({ ok: true, promoted_path: invalid }, DRAFT).ok).toBe(false);
+    }
+  });
+
+  it("explains each new Core v1 refusal without claiming success", () => {
+    const cases = {
+      claim_outcome_unknown: /Do not retry/,
+      copy_start_unconfirmed: /Do not retry/,
+      promotion_origin_not_configured: /administrator/,
+      draft_id_required: /identifier is missing/,
+    };
+    for (const [error, message] of Object.entries(cases)) {
+      const result = interpretPromotionBody({ error }, DRAFT);
+      expect(result.ok).toBe(false);
+      expect(result.message).toMatch(message);
+    }
+  });
+
   it("accepts the success bodies Core actually returns", () => {
     expect(interpretPromotionBody({ ok: true, already_approved: true }, DRAFT).ok).toBe(true);
     expect(
