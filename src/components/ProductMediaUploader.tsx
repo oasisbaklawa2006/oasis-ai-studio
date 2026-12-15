@@ -22,8 +22,8 @@ import {
   getMediaPublicUrl,
   IMAGE_MIME_TYPES,
   type MediaOperationIntent,
-  submitMediaCatalogueDraft,
   shouldStageMediaUpload,
+  submitMediaCatalogueDraft,
   uploadMediaFileToStorage,
   useCatalogueMediaWriteMode,
   VIDEO_MIME_TYPES,
@@ -378,7 +378,9 @@ export function ProductMediaUploader({
     const operationId = beginProductMediaOperation(requestProductId);
     // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
     // Review references the staged storage path only.
-    const mediaType = opts.isVideo ? "video" : opts.mediaType ?? (opts.asHeroType ? "hero_image" : type);
+    const mediaType = opts.isVideo
+      ? "video"
+      : opts.mediaType ?? (opts.asHeroType ? "hero_image" : type);
     // Draft submission must not create a product_media row. Core approval
     // creates governed approved media, never the contributor's draft upload.
     const res = await submitDraft(
