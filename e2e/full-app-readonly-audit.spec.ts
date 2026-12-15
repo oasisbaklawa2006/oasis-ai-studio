@@ -15,6 +15,7 @@ const routes = [
   ["dashboard", "/"],
   ["products", "/products"],
   ["fast-create", "/products/new/fast"],
+  ["fast-create-media", "/products/new/fast/media"],
   ["full-editor", "/products/new"],
   ["category-1-import", "/admin/import/category-1"],
   ["media", "/media"],
@@ -98,19 +99,20 @@ function classify(
   return "full-built";
 }
 
-async function login(page: Page) {
+async function login(page: Page, waitForDeployment = false) {
+  page.setDefaultTimeout(10_000);
   await installStudioAuditRouting(page.context());
   const deploymentDeadline = Date.now() + 8 * 60_000;
   for (;;) {
-    await page.goto(`${STUDIO_URL}/auth`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${STUDIO_URL}/auth`, { waitUntil: "domcontentloaded", timeout: 30_000 });
     assertStudioPageOrigin(page);
     if (!EXPECTED_DEPLOYMENT_SHA) break;
     const deployedCommit = await page
       .locator('meta[name="oasis-build-commit"]')
-      .getAttribute("content")
+      .getAttribute("content", { timeout: 5_000 })
       .catch(() => null);
     if (deployedCommit === EXPECTED_DEPLOYMENT_SHA) break;
-    if (Date.now() >= deploymentDeadline) {
+    if (!waitForDeployment || Date.now() >= deploymentDeadline) {
       throw new Error(
         `Expected deployment ${EXPECTED_DEPLOYMENT_SHA}, found ${deployedCommit ?? "no build identity"}`,
       );
@@ -139,21 +141,22 @@ async function auditRoute(page: Page, name: string, route: string) {
 
   const notes: string[] = [];
   try {
-    await page.goto(`${STUDIO_URL}${route}`, { waitUntil: "domcontentloaded", timeout: 90_000 });
+    await page.goto(`${STUDIO_URL}${route}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
     await page.waitForTimeout(1_500);
   } catch (error) {
     notes.push(`Navigation error: ${String(error)}`);
   }
 
+  assertStudioPageOrigin(page);
   const finalUrl = page.url();
   const body = await page
     .locator("body")
-    .innerText()
+    .innerText({ timeout: 5_000 })
     .catch(() => "");
   const heading = await page
     .locator("h1, h2")
     .first()
-    .innerText()
+    .innerText({ timeout: 3_000 })
     .catch(() => "");
   const overlay = await page
     .locator("[data-nextjs-dialog], .vite-error-overlay, #webpack-dev-server-client-overlay")
@@ -162,9 +165,10 @@ async function auditRoute(page: Page, name: string, route: string) {
     route === "/settings/users" && heading === "Verify privileged Studio access";
   const inaccessible =
     /\/auth(?:\?|$)/.test(finalUrl) ||
-    /access denied|permission required/i.test(body) ||
+    /access denied|access restricted|permission required/i.test(body) ||
     stepUpRequired;
   const fatal =
+    notes.some((note) => note.startsWith("Navigation error:")) ||
     overlay > 0 ||
     body.trim().length === 0 ||
     /404|page not found|something went wrong/i.test(body);
@@ -188,7 +192,9 @@ async function auditRoute(page: Page, name: string, route: string) {
     .catch(() => [] as string[]);
   const brokenLinkContracts = internalLinks.filter((href) => !isKnownRoute(href));
   const screenshot = path.join(SHOTS, `${safeName(name)}.png`);
-  await page.screenshot({ path: screenshot, fullPage: false }).catch(() => undefined);
+  await page
+    .screenshot({ path: screenshot, fullPage: false, timeout: 5_000 })
+    .catch(() => undefined);
 
   results.push({
     name,
@@ -290,9 +296,18 @@ test.describe("Complete application read-only E2E audit", () => {
   test.afterAll(writeReport);
 
   test("authenticate and crawl every registered static route", async ({ page }) => {
-    await login(page);
+    // The first test includes up to eight minutes of deployment polling plus the route crawl.
+    // Keep its deadline separate from the shorter authoring and Central evidence tests.
+    test.setTimeout(15 * 60_000);
+    await login(page, true);
     expect(page.url()).not.toContain("/auth");
     for (const [name, route] of routes) await auditRoute(page, name, route);
+    expect(results.map((result) => result.route)).toEqual(routes.map(([, route]) => route));
+    expect(
+      results
+        .filter((result) => result.notes.some((note) => note.startsWith("Navigation error:")))
+        .map((result) => result.route),
+    ).toEqual([]);
   });
 
   test("exercise critical authoring processes without persistence", async ({ page }) => {
