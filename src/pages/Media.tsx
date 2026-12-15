@@ -20,6 +20,7 @@ import {
   getMediaPublicUrl,
   IMAGE_MIME_TYPES,
   submitMediaCatalogueDraft,
+  shouldStageMediaUpload,
   uploadMediaFileToStorage,
   useCatalogueMediaWriteMode,
   VIDEO_MIME_TYPES,
@@ -159,7 +160,7 @@ const Media = () => {
       }
       if (validFiles.length === 0) return;
 
-      if (writeMode === "draft") {
+      if (shouldStageMediaUpload(writeMode)) {
         if (!form.product_id) {
           toast.error("Select a product before submitting media for approval.");
           return;
@@ -460,12 +461,12 @@ const Media = () => {
                     </div>
                     <div>
                       <Label htmlFor="media-product">
-                        Product {writeMode === "draft" ? "(required for approval)" : "(optional)"}
+                        Product (required for file uploads)
                       </Label>
                       <select
                         className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
                         id="media-product"
-                        aria-required={writeMode === "draft"}
+                        aria-required={shouldStageMediaUpload(writeMode)}
                         value={form.product_id}
                         disabled={uploading}
                         onChange={(e) => setForm({ ...form, product_id: e.target.value })}
