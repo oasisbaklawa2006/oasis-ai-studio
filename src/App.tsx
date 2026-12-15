@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, lazy, type ReactNode, Suspense } from "react";
-import { AccessRestricted } from "@/components/AccessRestricted";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AccessRestricted } from "@/components/AccessRestricted";
 import { AppLayout } from "@/components/AppLayout";
 import { CapabilityUnavailable } from "@/components/CapabilityUnavailable";
 import { CatalogueReviewerGate } from "@/components/CatalogueReviewerGate";
@@ -45,7 +45,11 @@ const UsersAccess = lazy(() => import("./pages/UsersAccess"));
 const Testing = lazy(() => import("./pages/Testing"));
 
 const RouteFallback = () => (
-  <div role="status" aria-live="polite" className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground"
+  >
     Loading workspace…
   </div>
 );
@@ -62,7 +66,13 @@ class AIStudioRouteBoundary extends Component<{ children: ReactNode }, { failed:
       return (
         <div role="alert" className="space-y-3 p-6">
           <p>AI Studio could not be loaded. Reload to try again.</p>
-          <button type="button" className="underline" onClick={() => window.location.reload()}>
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              window.location.reload();
+            }}
+          >
             Reload AI Studio
           </button>
         </div>
@@ -282,7 +292,11 @@ const App = () => (
                     path="/testing"
                     element={
                       <RoleGate page="testing">
-                        {import.meta.env.DEV ? <Testing /> : <AccessRestricted />}
+                        {import.meta.env.DEV ? (
+                          <Testing />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />
@@ -290,7 +304,11 @@ const App = () => (
                     path="/testing/pilot-readiness"
                     element={
                       <RoleGate page="testing">
-                        {import.meta.env.DEV ? <PilotReadinessDashboard /> : <AccessRestricted />}
+                        {import.meta.env.DEV ? (
+                          <PilotReadinessDashboard />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />
@@ -298,7 +316,11 @@ const App = () => (
                     path="/testing/pilot-aliases"
                     element={
                       <RoleGate page="testing">
-                        {import.meta.env.DEV ? <PilotAliasReview /> : <AccessRestricted />}
+                        {import.meta.env.DEV ? (
+                          <PilotAliasReview />
+                        ) : (
+                          <AccessRestricted note="Testing pages are available only in development mode." />
+                        )}
                       </RoleGate>
                     }
                   />
