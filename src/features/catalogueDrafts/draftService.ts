@@ -10,6 +10,7 @@ type SubmitCatalogueDraftInput = {
   operation: "create" | "update" | "delete_request";
   payload: Record<string, unknown>;
   targetRecordId?: string | null;
+  expectedSubmitterId?: string;
 };
 
 type SubmitCatalogueDraftResult = {
@@ -24,6 +25,7 @@ export async function submitCatalogueDraft({
   operation,
   payload,
   targetRecordId,
+  expectedSubmitterId,
 }: SubmitCatalogueDraftInput): Promise<SubmitCatalogueDraftResult> {
   const map = draftTableMap[draftType];
 
@@ -45,6 +47,10 @@ export async function submitCatalogueDraft({
       message: "Not authenticated. Please sign in again.",
       error: userError,
     };
+  }
+
+  if (expectedSubmitterId !== undefined && user.id !== expectedSubmitterId) {
+    return { ok: false, message: "The signed-in account changed. Reload before submitting." };
   }
 
   const nowIso = new Date().toISOString();
