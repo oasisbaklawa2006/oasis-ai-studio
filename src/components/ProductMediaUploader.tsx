@@ -146,6 +146,16 @@ export function ProductMediaUploader({
   // productMediaMutationAuthority.ts's module doc for why a committed write must never be
   // suppressed merely because this component unmounted or moved on.
   const uploadGeneration = useRef(0);
+  const mediaReadGeneration = useRef(0);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      uploadGeneration.current += 1;
+      mediaReadGeneration.current += 1;
+    };
+  }, []);
   const productIdRef = useRef(productId);
   productIdRef.current = productId;
   const isSupersededByProductSwitch = useCallback(
@@ -162,6 +172,7 @@ export function ProductMediaUploader({
       setUrlInput("");
       setPendingNotices([]);
       uploadGeneration.current += 1;
+      mediaReadGeneration.current += 1;
       setUploading(false);
     }
   }, [productId]);
@@ -172,11 +183,19 @@ export function ProductMediaUploader({
   // mutation's own reconciliation never regresses the display back to pre-mutation data.
   useEffect(() => {
     let cancelled = false;
+    const readGeneration = ++mediaReadGeneration.current;
     const cached = getCachedProductMediaAuthority(productId);
     if (cached) setMedia(cached.rows);
     fetchProductMediaRows(productId)
       .then((rows) => {
-        if (cancelled || isSupersededByProductSwitch(productId)) return;
+        if (
+          cancelled ||
+          !mounted.current ||
+          readGeneration !== mediaReadGeneration.current ||
+          isSupersededByProductSwitch(productId)
+        ) {
+          return;
+        }
         const stillCached = getCachedProductMediaAuthority(productId);
         setMedia(stillCached ? stillCached.rows : rows);
       })
@@ -194,7 +213,8 @@ export function ProductMediaUploader({
   // Editor's) always reaches every subscriber, never suppressed by any component's mount state.
   useEffect(() => {
     return subscribeToProductMediaAuthority((result) => {
-      if (result.productId !== productIdRef.current) return;
+      if (!mounted.current || result.productId !== productIdRef.current) return;
+      mediaReadGeneration.current += 1;
       setMedia(result.rows);
     });
   }, []);
@@ -205,9 +225,17 @@ export function ProductMediaUploader({
    * them without a write — see publishBestEffortMediaAuthority below. */
   const refreshLocalMediaView = async (): Promise<ProductMediaRow[] | null> => {
     const requestProductId = productId;
+    if (!mounted.current || isSupersededByProductSwitch(requestProductId)) return null;
+    const readGeneration = ++mediaReadGeneration.current;
     try {
       const rows = await fetchProductMediaRows(requestProductId);
-      if (isSupersededByProductSwitch(requestProductId)) return null;
+      if (
+        !mounted.current ||
+        readGeneration !== mediaReadGeneration.current ||
+        isSupersededByProductSwitch(requestProductId)
+      ) {
+        return null;
+      }
       setMedia(rows);
       return rows;
     } catch {
@@ -361,6 +389,7 @@ export function ProductMediaUploader({
     } = {},
   ) => {
     const requestProductId = productId;
+    const uploadRequest = uploadGeneration.current;
     const path = buildStagingMediaPath(storageFolder, file.name);
     const { error: upErr } = await uploadMediaFileToStorage(path, file);
     if (upErr) {
@@ -396,13 +425,17 @@ export function ProductMediaUploader({
       if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
       return false;
     }
-    setPendingNotices((prev) => [
-      ...prev,
-      {
+    if (
+      mounted.current &&
+      uploadGeneration.current === uploadRequest &&
+      !isSupersededByProductSwitch(requestProductId)
+    ) {
+      const notice = {
         id: crypto.randomUUID(),
         text: `${file.name} — pending approval (not live until reviewed)`,
-      },
-    ]);
+      };
+      setPendingNotices((prev) => [...prev, notice]);
+    }
     const rows = await refreshLocalMediaView();
     if (rows) publishBestEffortMediaAuthority(requestProductId, operationId, rows);
     return true;
