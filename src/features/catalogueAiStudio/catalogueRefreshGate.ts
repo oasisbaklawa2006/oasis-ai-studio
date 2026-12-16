@@ -11,7 +11,9 @@ async function withDeadline<T>(
   let onAbort: (() => void) | undefined;
   try {
     const deadline = new Promise<never>((_, reject) => {
-      onAbort = () => reject(new Error("Products request cancelled."));
+      onAbort = () => {
+        reject(new Error("Products request cancelled."));
+      };
       if (signal.aborted) {
         onAbort();
         return;
@@ -22,6 +24,8 @@ async function withDeadline<T>(
         controller.abort();
       }, timeoutMs);
     });
+    // A rejection after the race has settled must not surface as an unhandled rejection.
+    deadline.catch(() => undefined);
     return await Promise.race([deadline, Promise.resolve().then(() => load(signal))]);
   } finally {
     clearTimeout(timer);
