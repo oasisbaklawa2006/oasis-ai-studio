@@ -89,6 +89,7 @@ import {
   mediaGovernanceStatusLine,
 } from "@/features/mediaReadiness/mediaGovernanceDisplay";
 import { cartonCbm } from "@/features/productAuthority/cartonDimensions";
+import { applyCategorySelection } from "@/features/productAuthority/categorySelection";
 import {
   fullEditorFormDraftKey,
   fullEditorTabStorageKey,
@@ -124,7 +125,6 @@ import { computeReadinessLanes } from "@/features/productAuthority/readinessStri
 import { isCurrentAsyncRequest, shouldFetchById } from "@/features/productAuthority/requestRace";
 import { deriveCbmFromCm } from "@/features/productAuthority/shippingDimensions";
 import { assertStructuredSkuForSave } from "@/features/productAuthority/skuGuard";
-import { deriveDivisionCode } from "@/features/productAuthority/skuSegments";
 import { syncChannelPricingFromForm } from "@/features/productAuthority/syncChannelPricingFromForm";
 import {
   buildConversionNote,
@@ -1496,7 +1496,10 @@ const ProductEdit = () => {
     }));
   };
 
-  const divisionCodes = useMemo(() => taxonomy.optionsFor("division").map((o) => o.v), [taxonomy]);
+  const latestTaxonomyRules = useRef(taxonomy.rules);
+  useLayoutEffect(() => {
+    latestTaxonomyRules.current = taxonomy.rules;
+  }, [taxonomy.rules]);
 
   const categoryOptions = useMemo(() => taxonomy.optionsFor("category"), [taxonomy]);
   const packagingOptions = useMemo(() => taxonomy.optionsFor("packaging"), [taxonomy]);
@@ -1549,20 +1552,12 @@ const ProductEdit = () => {
         : undefined);
     const nextLabel = known?.label ?? label ?? code;
     updateTaxonomyCategory(known ? code : "");
-    const next: Record<string, unknown> = {
-      category_code: known ? code : "",
-      category: nextLabel,
-    };
-    const division = deriveDivisionCode(known ? code : null, divisionCodes, form.division_code);
-    if (division) next.division_code = division;
-    const allowed = taxonomy
-      .subcategoriesFor(known ? code : null, division ?? form.division_code)
-      .map((o) => o.v.toUpperCase());
-    if (form.subcategory_code && !allowed.includes(String(form.subcategory_code).toUpperCase())) {
-      next.subcategory_code = "";
-      next.subcategory = "";
-    }
-    patch(next);
+    const rules = latestTaxonomyRules.current;
+    setDirty(true);
+    setSubmitError(null);
+    setForm((current: Record<string, unknown>) =>
+      applyCategorySelection(current, known ? code : "", nextLabel, rules),
+    );
   };
 
   const pickSubcategory = (code: string, label?: string) => {

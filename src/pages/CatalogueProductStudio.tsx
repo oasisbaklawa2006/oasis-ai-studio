@@ -501,11 +501,13 @@ export default function CatalogueProductStudio() {
         setError(null);
       }
       try {
-        const { data, error: queryError } = await supabase
-          .from("products")
-          .select(PRODUCT_SELECT)
-          .order("product_name", { ascending: true })
-          .abortSignal(request.signal);
+        const { data, error: queryError } = await request.run((signal) =>
+          supabase
+            .from("products")
+            .select(PRODUCT_SELECT)
+            .order("product_name", { ascending: true })
+            .abortSignal(signal),
+        );
         if (!request.isCurrent()) return;
         if (queryError || !data) {
           if (!hasLoadedRows) setError(queryError?.message ?? "Could not load products.");
@@ -523,7 +525,9 @@ export default function CatalogueProductStudio() {
           });
         });
       } catch {
-        if (request.isCurrent() && !hasLoadedRows) setError("Could not load products.");
+        if (request.isCurrent() && !hasLoadedRows) {
+          setError("Could not load products. Check your connection and retry.");
+        }
       } finally {
         if (request.isCurrent()) {
           lastLoadedAt = Date.now();
@@ -1088,9 +1092,6 @@ export default function CatalogueProductStudio() {
   const aiAvailability = evaluateAiAvailability({
     permission: aiUsePermission,
     identityComplete: !identityBlocked,
-    missingIdentityLabels: readiness?.categories
-      .filter((c) => c.key === "identity" && c.state === "missing")
-      .map((c) => c.label),
   });
   const aiGenerationBlocked = !aiAvailability.enabled;
 

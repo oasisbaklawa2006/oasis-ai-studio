@@ -24,7 +24,7 @@ export function evaluateAiAvailability(input: {
     },
     {
       id: "step1",
-      label: "Step 1 — product name, family, type and category are filled in",
+      label: "Step 1 — product name is filled in",
       done: input.identityComplete,
     },
   ];
@@ -42,7 +42,7 @@ export function evaluateAiAvailability(input: {
       : "";
     return {
       enabled: false,
-      reason: `Complete Step 1 first.${missing}`,
+      reason: `Complete Step 1 first: add a product name.${missing}`,
       checklist,
     };
   }
