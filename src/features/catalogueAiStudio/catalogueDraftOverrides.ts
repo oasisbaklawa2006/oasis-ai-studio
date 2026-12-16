@@ -31,6 +31,28 @@ export function applyDraftOverrides(
   };
 }
 
+/**
+ * Copy only explicitly supported AI-written fields. The caller's field list can
+ * select from this fixed schema but cannot introduce arbitrary object keys.
+ */
+export function selectAiAppliedFields(
+  content: CatalogueDraftContent,
+  appliedFields: readonly CatalogueDraftContentKey[],
+): Partial<CatalogueDraftContent> {
+  const entries: [CatalogueDraftContentKey, string][] = [
+    ["catalogue_title", content.catalogue_title],
+    ["short_description", content.short_description],
+    ["long_description", content.long_description],
+    ["b2b_sales_copy", content.b2b_sales_copy],
+    ["export_catalogue_copy", content.export_catalogue_copy],
+    ["whatsapp_product_message", content.whatsapp_product_message],
+    ["hindi_description", content.hindi_description],
+    ["storage_shelf_life_copy", content.storage_shelf_life_copy],
+  ];
+  const selected = new Set(appliedFields);
+  return Object.fromEntries(entries.filter(([field]) => selected.has(field)));
+}
+
 /** Persisted content and unsaved overrides remain independent of regenerated source truth. */
 export function useCatalogueDraftOverrides(generated: EditorState | null) {
   const [draftBase, setDraftBase] = useState<EditorState | null>(null);

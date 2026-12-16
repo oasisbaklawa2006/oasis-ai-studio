@@ -17,7 +17,15 @@ function UnavailableImage() {
   );
 }
 
-function ImageWithFallback({ src, alt, className }: { src: string; alt: string; className: string }) {
+function ImageWithFallback({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+}) {
   const [failed, setFailed] = useState(false);
   if (failed) return <UnavailableImage />;
   return (

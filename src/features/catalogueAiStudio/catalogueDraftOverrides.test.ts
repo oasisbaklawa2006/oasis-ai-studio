@@ -3,7 +3,12 @@ import {
   generateCatalogueDraftContent,
   generateCatalogueImagePrompts,
 } from "./catalogueContentGenerators";
-import { applyDraftOverrides, type DraftOverrides } from "./catalogueDraftOverrides";
+import {
+  applyDraftOverrides,
+  type DraftOverrides,
+  selectAiAppliedFields,
+} from "./catalogueDraftOverrides";
+import { CATALOGUE_DRAFT_CONTENT_KEYS, type CatalogueDraftContentKey } from "./catalogueDraftTypes";
 import { computeCatalogueProductReadiness } from "./catalogueProductReadiness";
 
 describe("Catalogue Studio same-product refresh", () => {
@@ -60,5 +65,42 @@ describe("Catalogue Studio same-product refresh", () => {
         content: { short_description: "Unsaved copy" },
       }).content.catalogue_title,
     ).toBe("Approved title");
+  });
+});
+
+describe("selectAiAppliedFields", () => {
+  const content = generateCatalogueDraftContent({ product_name: "Coconut Durum" });
+
+  it("copies only applied fields and leaves human-edited fields untouched", () => {
+    const selected = selectAiAppliedFields(content, ["short_description", "hindi_description"]);
+    expect(selected).toEqual({
+      short_description: content.short_description,
+      hindi_description: content.hindi_description,
+    });
+    const previous = { catalogue_title: "Human title" };
+    expect({ ...previous, ...selected }.catalogue_title).toBe("Human title");
+  });
+
+  it("accepts all eight known fields and preserves intentional empty strings", () => {
+    const blank = { ...content, catalogue_title: "" };
+    expect(selectAiAppliedFields(blank, CATALOGUE_DRAFT_CONTENT_KEYS)).toEqual(blank);
+    expect(selectAiAppliedFields(blank, ["catalogue_title"])).toEqual({ catalogue_title: "" });
+    expect(selectAiAppliedFields(blank, [])).toEqual({});
+  });
+
+  it("rejects unexpected runtime keys, including prototype-related names", () => {
+    const keys = [
+      "__proto__",
+      "constructor",
+      "prototype",
+      "unexpected",
+      "catalogue_title",
+      "catalogue_title",
+    ] as CatalogueDraftContentKey[];
+    const selected = selectAiAppliedFields(content, keys);
+    expect(Object.keys(selected)).toEqual(["catalogue_title"]);
+    expect(Object.getPrototypeOf(selected)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(selected, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(selected, "constructor")).toBe(false);
   });
 });

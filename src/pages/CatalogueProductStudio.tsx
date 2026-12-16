@@ -71,6 +71,7 @@ import {
 } from "@/features/catalogueAiStudio/catalogueContentGenerators";
 import {
   type EditorState,
+  selectAiAppliedFields,
   useCatalogueDraftOverrides,
 } from "@/features/catalogueAiStudio/catalogueDraftOverrides";
 import {
@@ -834,7 +835,7 @@ export default function CatalogueProductStudio() {
     return () => {
       cancelled = true;
     };
-  }, [hydratedProductId]);
+  }, [hydratedProductId, setDirtyFields, setDraftBase]);
 
   // Resolves every actor id currently visible (draft creator/reviewer, every audit row's actor) into
   // a display label in one batched lookup. Runs whenever the persisted draft or audit log changes;
@@ -1143,11 +1144,10 @@ export default function CatalogueProductStudio() {
       content: merge.content,
       prompts: current.prompts,
     };
+    const appliedContent = selectAiAppliedFields(merge.content, appliedFields);
     setDirtyFields((prev) => {
-      const base = prev?.productId === productId ? prev : { productId, content: {} };
-      const content = { ...base.content };
-      for (const key of appliedFields) content[key] = merge.content[key];
-      return { ...base, content };
+      const base = prev?.productId === productId ? prev : { productId };
+      return { ...base, content: { ...base.content, ...appliedContent } };
     });
     // Bugbot-caught: the baseline used to store the raw AI result for every key, including ones
     // preserved above because the operator had already edited them — comparing the final editor
