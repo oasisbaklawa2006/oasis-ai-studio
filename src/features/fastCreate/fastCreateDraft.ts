@@ -144,10 +144,10 @@ function allDigits(text: string): boolean {
 
 /** "500", "0.25" and ".5" are plain decimals; "5.", ".", "1e3" and "-2" are not. */
 function isPlainPositiveDecimalText(text: string): boolean {
-  const [whole = "", fraction, ...extra] = text.split(".");
-  if (extra.length > 0 || !allDigits(whole)) return false;
-  if (fraction === undefined) return whole.length > 0;
-  return fraction.length > 0 && allDigits(fraction);
+  const dot = text.indexOf(".");
+  if (dot === -1) return text.length > 0 && allDigits(text);
+  const fraction = text.slice(dot + 1);
+  return allDigits(text.slice(0, dot)) && fraction.length > 0 && allDigits(fraction);
 }
 
 /** Pack-content quantity: whole pieces, or a positive plain decimal for grams / kilograms. */
