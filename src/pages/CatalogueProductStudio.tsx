@@ -476,6 +476,7 @@ export default function CatalogueProductStudio() {
     // One sequence for the initial load AND background refreshes: only the newest request may
     // write state, so a slow older response can never overwrite fresher rows.
     let requestSeq = 0;
+    let hasLoadedRows = false;
 
     async function fetchProducts() {
       const seq = ++requestSeq;
@@ -493,6 +494,7 @@ export default function CatalogueProductStudio() {
         return;
       }
       setProducts(((data as unknown as Record<string, unknown>[]) || []).map(mapRowFromSupabase));
+      hasLoadedRows = true;
       setLoading(false);
     }
     fetchProducts();
@@ -508,7 +510,16 @@ export default function CatalogueProductStudio() {
         .from("products")
         .select(PRODUCT_SELECT)
         .order("product_name", { ascending: true });
-      if (cancelled || seq !== requestSeq || queryError || !data) return;
+      if (cancelled || seq !== requestSeq) return;
+      if (queryError || !data) {
+        // The newest request owns the loading state. A failed refresh keeps rows already shown;
+        // it only reports an error when nothing has loaded yet.
+        setLoading(false);
+        if (!hasLoadedRows) setError(queryError?.message ?? "Could not load products.");
+        return;
+      }
+      hasLoadedRows = true;
+      setLoading(false);
       const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
       // A successful refresh also recovers from an earlier failed load.
       setError(null);
