@@ -25,6 +25,14 @@ export const SALE_TYPES: { key: SaleType; label: string }[] = [
   { key: "packaging_material", label: "Packaging material (not for sale)" },
 ];
 
+/**
+ * Sale types Fast Create actually persists. Export, internal BOM and packaging material need
+ * fields Fast Create does not capture, so they are created in the Full Editor.
+ */
+export const FAST_CREATE_SALE_TYPES: { key: SaleType; label: string }[] = SALE_TYPES.filter((t) =>
+  (["retail_ready_pack", "b2b_horeca", "gift_hamper"] as SaleType[]).includes(t.key),
+);
+
 export interface SaleTypeRequirements {
   /** Product is sold to customers (any channel). */
   customerFacing: boolean;

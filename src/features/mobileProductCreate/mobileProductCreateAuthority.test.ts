@@ -42,6 +42,7 @@ const draft: FastCreateDraftSnapshot = {
   packagingCode: null,
   packagingLabel: null,
   qtyPerPack: "",
+  packContentUnit: "pcs",
   mrp: "",
   b2bPrice: "",
   b2bEnabled: false,

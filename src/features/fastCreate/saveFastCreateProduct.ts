@@ -20,7 +20,7 @@ import { assertNoBlockingProductCollisions } from "@/features/productGovernance/
 import { factualCompositionDraftPayload } from "@/features/productTruth/productFactualCompositionCanonical";
 import { stripUnapprovedComplianceFields } from "@/lib/compliance/aiComplianceSafety";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
-import { validFastCreatePieceCount } from "./fastCreateDraft";
+import { validFastCreatePackQuantity, validFastCreatePieceCount } from "./fastCreateDraft";
 import { type FastCreateSkuCodeSet, resolveFastCreateSkuCodes } from "./fastCreateSkuCodes";
 import { type FastCreateSuggestions, generateFastCreateSku } from "./fastCreateSuggestions";
 
@@ -95,7 +95,7 @@ export type FastCreateSaveResult =
  * tray, carton, MOQ or conversion factor. This is draft-only evidence; Core
  * #486 must separately authorize final Product Master persistence.
  */
-export type FastCreateContentQuantity = Readonly<{ value: number; unit: "pcs" }>;
+export type FastCreateContentQuantity = Readonly<{ value: number; unit: "pcs" | "g" | "kg" }>;
 
 export function verifiedFastCreatePieceQuantity(
   saleType: SaleType | undefined,
@@ -231,16 +231,31 @@ export function buildFastCreateGroupedDraftPayload(
 }
 
 /**
+ * Reviewed pack content in an explicit unit (pcs, g or kg). A weight stays a weight and a piece
+ * count stays a piece count — never converted into each other.
+ */
+export function verifiedFastCreateContentQuantity(
+  saleType: SaleType | undefined,
+  patch: Record<string, unknown> | undefined,
+): FastCreateContentQuantity | null {
+  const unitRaw = patch?.qty_content_uom;
+  const unit = unitRaw === "g" || unitRaw === "kg" ? unitRaw : "pcs";
+  if (unit === "pcs") return verifiedFastCreatePieceQuantity(saleType, patch?.pcs_per_pack);
+  if (!saleType || !getSaleTypeRequirements(saleType).requiresQtyPerPack) return null;
+  if (!validFastCreatePackQuantity(patch?.qty_per_pack, unit)) {
+    throw new Error("Enter a positive pack weight before submitting.");
+  }
+  return { value: Number(patch?.qty_per_pack), unit };
+}
+
+/**
  * Canonical Fast Create save — always submits a governed catalogue_product_drafts candidate.
  * Never writes master `products` directly; approval/publication remain in ApprovalInbox.
  */
 export async function saveFastCreateProduct(
   input: FastCreateSaveInput,
 ): Promise<FastCreateSaveResult> {
-  const contentQuantity = verifiedFastCreatePieceQuantity(
-    input.saleType,
-    input.extraFormPatch?.pcs_per_pack,
-  );
+  const contentQuantity = verifiedFastCreateContentQuantity(input.saleType, input.extraFormPatch);
   const form: Record<string, unknown> = {
     ...input.suggestions.formPatch,
     ...(input.extraFormPatch ?? {}),
