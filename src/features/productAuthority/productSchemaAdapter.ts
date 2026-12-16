@@ -374,16 +374,23 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
       })
     : null;
 
-  // Carton CBM is independent of product volume. Structured carton fields decide it (a partial
-  // carton gives null); with no carton input at all, the stored CBM is left as it was.
+  // Carton CBM is independent of product volume.
+  // - Structured carton fields decide it: complete → computed, partial → null.
+  // - All carton fields blank: if a carton size WAS stored it has just been cleared, so its CBM
+  //   goes too; if none was ever stored, the stored CBM is left as it was.
+  // - No structured fields but stored carton text (unparseable legacy text): keep the stored CBM.
+  // - Otherwise (callers without carton fields) the earlier product-dimension behaviour applies.
   const anyCartonInput = [form.carton_l_cm, form.carton_w_cm, form.carton_h_cm].some(
     (value) => String(value ?? "").trim() !== "",
   );
+  const storedCartonText = hasTextValue(form.carton_dimensions_cm);
   const cbm = hasStructuredCartonFields
-    ? (cartonCbmValue ?? (anyCartonInput ? null : toNum(form.cbm)))
-    : structuredTouched
-      ? derivedCbm
-      : toNum(form.cbm);
+    ? (cartonCbmValue ?? (anyCartonInput ? null : storedCartonText ? null : toNum(form.cbm)))
+    : storedCartonText
+      ? toNum(form.cbm)
+      : structuredTouched
+        ? derivedCbm
+        : toNum(form.cbm);
 
   const centralLegacyName = resolveCentralLegacyProductName({
     product_name: form.product_name,

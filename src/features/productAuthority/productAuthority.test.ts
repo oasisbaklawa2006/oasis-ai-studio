@@ -677,6 +677,29 @@ describe("carton CBM is independent of product volume", () => {
     expect(payload.cbm).toBeNull();
   });
 
+  it("clearing a stored carton size also clears its CBM", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_dimensions_cm: "L 40 cm × W 30 cm × H 20 cm",
+      carton_l_cm: "",
+      carton_w_cm: "",
+      carton_h_cm: "",
+      cbm: 0.024,
+    });
+    expect(payload.carton_dimensions_cm).toBeNull();
+    expect(payload.cbm).toBeNull();
+  });
+
+  it("unparseable legacy carton text keeps its CBM and never takes the product volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_dimensions_cm: "L 40 cm × W 30 cm",
+      cbm: 0.5,
+    });
+    expect(payload.carton_dimensions_cm).toBe("L 40 cm × W 30 cm");
+    expect(payload.cbm).toBe(0.5);
+  });
+
   it("keeps unparseable stored carton text when no carton field is touched", () => {
     const form = dbRowToProductForm(
       { id: "p", product_name: "Box", carton_dimensions_cm: "L 40 cm × W 30 cm" },
