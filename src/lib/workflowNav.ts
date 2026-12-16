@@ -5,9 +5,9 @@
 export type WorkflowStage = "create" | "review" | "studio" | "admin";
 
 const WORKFLOW_STAGE_LABELS: Record<WorkflowStage, string> = {
-  create: "1. Create / Intake",
-  review: "2. Review & Approve",
-  studio: "3. Catalogue & Media Studio",
+  create: "Create / Intake",
+  review: "Review & Approve",
+  studio: "Catalogue & Media Studio",
   admin: "Admin & Setup",
 };
 
@@ -67,10 +67,18 @@ export function groupByStage<T extends { to: string }>(
 ): { home: T[]; groups: StageGroup<T>[] } {
   const home = items.filter((i) => i.to === "/");
   const rest = items.filter((i) => i.to !== "/");
-  const groups = WORKFLOW_STAGE_ORDER.map((stage) => ({
+  const visible = WORKFLOW_STAGE_ORDER.map((stage) => ({
     stage,
-    label: WORKFLOW_STAGE_LABELS[stage],
     items: rest.filter((i) => (stageForRoute(i.to) ?? "admin") === stage),
   })).filter((g) => g.items.length > 0);
+  // Numbers come from what is actually rendered, so a hidden stage never leaves a gap.
+  let n = 0;
+  const groups = visible.map((g) => ({
+    ...g,
+    label:
+      g.stage === "admin"
+        ? WORKFLOW_STAGE_LABELS.admin
+        : `${++n}. ${WORKFLOW_STAGE_LABELS[g.stage]}`,
+  }));
   return { home, groups };
 }

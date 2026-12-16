@@ -60,7 +60,7 @@ const REVIEWER_ACTIONS: ReadonlySet<MobileApprovalAction> = new Set([
 ]);
 
 const POINT_54_BLOCK_REASON =
-  "Publication and live Central write are Point 54 authority — AI Studio cannot launch directly.";
+  "Publication and live Central write happen outside AI Studio — it cannot launch them directly.";
 
 /** Census of governed approval surfaces (durable programme reference). */
 export const MOBILE_APPROVAL_SURFACE_CENSUS: ReadonlyArray<{

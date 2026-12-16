@@ -2166,13 +2166,18 @@ export default function CatalogueProductStudio() {
                         new, so nothing about draft persistence or per-tab logic is touched here. */}
                     <Tabs value={studioTab} onValueChange={selectStudioTab}>
                       <TabsList className="flex-wrap h-auto">
-                        <TabsTrigger value="packaging">1. Complete Truth</TabsTrigger>
-                        <TabsTrigger value="content">2. Content</TabsTrigger>
-                        <TabsTrigger value="language">
-                          <Languages size={12} className="mr-1.5" /> 3. Languages &amp; Channels
-                        </TabsTrigger>
-                        <TabsTrigger value="media">4. Media</TabsTrigger>
-                        <TabsTrigger value="export">5. Preview &amp; Approval</TabsTrigger>
+                        {[
+                          { value: "packaging", title: "Complete Truth", icon: null },
+                          { value: "content", title: "Content", icon: null },
+                          { value: "language", title: "Languages & Channels", icon: Languages },
+                          { value: "media", title: "Media", icon: null },
+                          { value: "export", title: "Preview & Approval", icon: null },
+                        ].map((section, index) => (
+                          <TabsTrigger key={section.value} value={section.value}>
+                            {section.icon && <section.icon size={12} className="mr-1.5" />}
+                            {index + 1}. {section.title}
+                          </TabsTrigger>
+                        ))}
                       </TabsList>
 
                       <TabsContent value="content" className="space-y-4 pt-4">

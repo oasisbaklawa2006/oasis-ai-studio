@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchActiveSkuCodeRules, type SkuCodeRule } from "@/lib/skuCodeRules";
+import { allowedSubcategoryCodes } from "@/lib/skuTaxonomyMap";
 import { normalizeLabel, suggestCode } from "./classificationSimilarity";
 
 export type TaxonomyOption = { v: string; label: string };
@@ -17,6 +18,30 @@ function distinctProductTypes(rows: readonly { product_type: string | null }[]):
     if (!seen.has(key)) seen.set(key, label);
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Subcategories valid for one category: the static map for known categories plus any custom
+ * subcategory created under it (its `description` is `category:<CODE>`). No category → none.
+ */
+export function scopeSubcategories(
+  rules: readonly SkuCodeRule[],
+  categoryCode: string | null | undefined,
+  divisionCode?: string | null,
+): TaxonomyOption[] {
+  const cat = String(categoryCode ?? "")
+    .trim()
+    .toUpperCase();
+  if (!cat) return [];
+  const allowed = allowedSubcategoryCodes(cat, divisionCode);
+  return rules
+    .filter((r) => r.code_type === "subcategory")
+    .filter((r) => {
+      const linked = /^category:(.+)$/i.exec(String(r.description ?? ""))?.[1]?.toUpperCase();
+      if (linked) return linked === cat;
+      return allowed ? allowed.includes(r.code.toUpperCase()) : false;
+    })
+    .map((r) => ({ v: r.code, label: r.label }));
 }
 
 /**
@@ -55,8 +80,22 @@ export function useTaxonomy() {
     [rules],
   );
 
+  /**
+   * Subcategories valid for one category: the static map for known categories plus any custom
+   * subcategory created under it (its `description` is `category:<CODE>`). No category → none.
+   */
+  const subcategoriesFor = useCallback(
+    (categoryCode: string | null | undefined, divisionCode?: string | null) =>
+      scopeSubcategories(rules, categoryCode, divisionCode),
+    [rules],
+  );
+
   const createRule = useCallback(
-    async (codeType: "category" | "subcategory" | "packaging", label: string) => {
+    async (
+      codeType: "category" | "subcategory" | "packaging",
+      label: string,
+      categoryCode?: string | null,
+    ) => {
       const taken = rules.filter((r) => r.code_type === codeType).map((r) => r.code);
       const code = suggestCode(label, taken);
       const { error } = await supabase.from("sku_code_rules").insert({
@@ -65,6 +104,7 @@ export function useTaxonomy() {
         label,
         is_active: true,
         sort_order: 900,
+        description: codeType === "subcategory" && categoryCode ? `category:${categoryCode}` : null,
       });
       if (error) throw new Error(error.message);
       const row: SkuCodeRule = {
@@ -85,5 +125,13 @@ export function useTaxonomy() {
     [productTypes],
   );
 
-  return { rules, rulesLoaded, optionsFor, createRule, productTypeOptions, setProductTypes };
+  return {
+    rules,
+    rulesLoaded,
+    optionsFor,
+    subcategoriesFor,
+    createRule,
+    productTypeOptions,
+    setProductTypes,
+  };
 }

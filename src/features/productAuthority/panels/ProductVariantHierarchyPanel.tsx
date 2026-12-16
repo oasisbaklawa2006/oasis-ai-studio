@@ -15,12 +15,12 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
 
   return (
     <div className="card-elevated p-4 space-y-3">
-      <h4 className="font-medium">Product / variant hierarchy (Point 32)</h4>
+      <h4 className="font-medium">Product / variant hierarchy</h4>
       <p className="text-xs text-muted-foreground">
         Sellable SKU identity lives on the <code>products</code> row. Explicit variant parentage (
         <code>basis_product_id</code> / <code>product_variants.variant_key</code>) is governed Core
         authority — write access is admin-gated server-side (Core RLS), never bypassed here.
-        Pack/carton logistics remain Point 33 authority — never modelled as product variants here.
+        Pack/carton logistics are managed separately — never modelled as product variants here.
       </p>
 
       <dl className="grid sm:grid-cols-2 gap-2 text-sm">

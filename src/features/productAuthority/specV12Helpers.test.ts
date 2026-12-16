@@ -149,3 +149,49 @@ describe("pack defaults / sku / readiness / ai", () => {
       expect(describeAiHttpError(s)).not.toMatch(/status/i);
   });
 });
+
+describe("custom options store", () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+    };
+  };
+  it("persists, de-duplicates and merges custom options", async () => {
+    const { addCustomOption, readCustomOptions, mergeOptions } = await import(
+      "./customOptionsStore"
+    );
+    const st = mem();
+    addCustomOption("product_type", { v: "Halwa", label: "Halwa" }, st);
+    addCustomOption("product_type", { v: "halwa", label: "halwa" }, st);
+    expect(readCustomOptions("product_type", st)).toHaveLength(1);
+    expect(
+      mergeOptions([{ v: "Baklawa" }], readCustomOptions("product_type", st)).map((o) => o.v),
+    ).toEqual(["Baklawa", "Halwa"]);
+    expect(readCustomOptions("other", st)).toEqual([]);
+  });
+});
+
+describe("scoped subcategories", () => {
+  it("lists only the selected category's subcategories plus its own custom ones", async () => {
+    const { scopeSubcategories } = await import("./useTaxonomy");
+    const rule = (code: string, description: string | null = null) => ({
+      code,
+      label: code,
+      code_type: "subcategory",
+      description,
+    });
+    const rules = [
+      rule("PYR"),
+      rule("ROL"),
+      rule("EID"),
+      rule("CUSTBKL", "category:BKL"),
+      rule("CUSTDAT", "category:DAT"),
+    ];
+    expect(scopeSubcategories(rules, "BKL").map((o) => o.v)).toEqual(["PYR", "ROL", "CUSTBKL"]);
+    expect(scopeSubcategories(rules, "HMP").map((o) => o.v)).toEqual(["EID"]);
+    expect(scopeSubcategories(rules, "DAT").map((o) => o.v)).toEqual(["CUSTDAT"]);
+    expect(scopeSubcategories(rules, "")).toEqual([]);
+  });
+});

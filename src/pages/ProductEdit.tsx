@@ -161,7 +161,6 @@ import {
   stripUnapprovedComplianceFields,
 } from "@/lib/compliance/aiComplianceSafety";
 import { resolveProductHeroUrl } from "@/lib/productImage";
-import { allowedSubcategoryCodes } from "@/lib/skuTaxonomyMap";
 import { canApproveComplianceFields, createManualFieldMeta } from "@/shared/ai/complianceApproval";
 import {
   buildComplianceMetaFromSavedProduct,
@@ -518,6 +517,7 @@ const GovSelect = ({
       value={current}
       options={all}
       placeholder={placeholder ?? "— Select —"}
+      persistKey={strict ? undefined : /UOM/i.test(ariaLabel) ? "uom" : ariaLabel}
       addHint={
         strict
           ? "This field only accepts approved values. A new label is sent for admin review and your current choice is kept."
@@ -1489,19 +1489,21 @@ const ProductEdit = () => {
 
   const categoryOptions = useMemo(() => taxonomy.optionsFor("category"), [taxonomy]);
   const packagingOptions = useMemo(() => taxonomy.optionsFor("packaging"), [taxonomy]);
-  const subcategoryOptions = useMemo(() => {
-    const all = taxonomy.optionsFor("subcategory");
-    const allowed = allowedSubcategoryCodes(form.category_code, form.division_code);
-    return allowed ? all.filter((o) => allowed.includes(o.v.toUpperCase())) : all;
-  }, [taxonomy, form.category_code, form.division_code]);
+  const subcategoryOptions = useMemo(
+    () => taxonomy.subcategoriesFor(form.category_code, form.division_code),
+    [taxonomy, form.category_code, form.division_code],
+  );
 
   /** Insert into sku_code_rules when RLS allows; otherwise keep the label as pending review. */
   const createTaxonomyOption = async (
     codeType: "category" | "subcategory" | "packaging",
     label: string,
   ) => {
+    if (codeType === "subcategory" && !form.category_code) {
+      throw new Error("Pick a Category first so this subcategory is filed under it.");
+    }
     try {
-      return await taxonomy.createRule(codeType, label);
+      return await taxonomy.createRule(codeType, label, form.category_code);
     } catch {
       addPending(codeType, label);
       toast.info(
@@ -1520,12 +1522,10 @@ const ProductEdit = () => {
     };
     const division = deriveDivisionCode(known ? code : null, divisionCodes, form.division_code);
     if (division) next.division_code = division;
-    const allowed = allowedSubcategoryCodes(known ? code : null, division ?? form.division_code);
-    if (
-      form.subcategory_code &&
-      allowed &&
-      !allowed.includes(String(form.subcategory_code).toUpperCase())
-    ) {
+    const allowed = taxonomy
+      .subcategoriesFor(known ? code : null, division ?? form.division_code)
+      .map((o) => o.v.toUpperCase());
+    if (form.subcategory_code && !allowed.includes(String(form.subcategory_code).toUpperCase())) {
       next.subcategory_code = "";
       next.subcategory = "";
     }
@@ -1561,6 +1561,16 @@ const ProductEdit = () => {
   /** Editing one of pieces/kg and piece weight updates only the other. */
   const onReciprocalEdit = (field: "pieces_per_kg" | "approximate_piece_weight_g", value: string) =>
     patch({ [field]: value, ...reciprocalPatch(field, value) });
+
+  // Numbering is derived from the sections actually rendered, so hiding one never skips a number.
+  const primarySections = [
+    { value: "identity", title: "Basics & Classification" },
+    { value: "uom", title: "Pack, UOM & Pricing" },
+    ...(isNew
+      ? []
+      : [{ value: "media", title: isTestingMediaGovernance() ? "Hero image" : "Media" }]),
+    { value: "dimensions", title: "Shipping & Carton" },
+  ];
 
   const readinessLanes = useMemo(() => computeReadinessLanes({ ...form }), [form]);
 
@@ -2369,20 +2379,15 @@ const ProductEdit = () => {
             <div className="-mx-3 sm:mx-0 border-b border-border/60 mb-4">
               <div className="overflow-x-auto">
                 <TabsList className="flex h-auto w-max min-w-full justify-start gap-1 bg-transparent px-3 sm:px-0 py-0">
-                  <TabsTrigger value="identity" className={TAB_TRIGGER_CLASS}>
-                    1. Basics &amp; Classification
-                  </TabsTrigger>
-                  <TabsTrigger value="uom" className={TAB_TRIGGER_CLASS}>
-                    2. Pack, UOM &amp; Pricing
-                  </TabsTrigger>
-                  {!isNew && (
-                    <TabsTrigger value="media" className={TAB_TRIGGER_CLASS}>
-                      3. {isTestingMediaGovernance() ? "Hero image" : "Media"}
+                  {primarySections.map((section, index) => (
+                    <TabsTrigger
+                      key={section.value}
+                      value={section.value}
+                      className={TAB_TRIGGER_CLASS}
+                    >
+                      {index + 1}. {section.title}
                     </TabsTrigger>
-                  )}
-                  <TabsTrigger value="dimensions" className={TAB_TRIGGER_CLASS}>
-                    4. Shipping &amp; Carton
-                  </TabsTrigger>
+                  ))}
                   {!isNew && (
                     <TabsTrigger value="product_truth" className={TAB_TRIGGER_CLASS}>
                       Product Truth
@@ -2510,6 +2515,7 @@ const ProductEdit = () => {
                     ariaLabel="Category"
                     value={form.category_code || form.category || ""}
                     options={categoryOptions}
+                    persistKey="category"
                     placeholder="Example: Baklawa, Dates, Dragees"
                     onChange={(v, o) => pickCategory(v, o?.label)}
                     onCreate={(label) => createTaxonomyOption("category", label)}
@@ -2521,7 +2527,12 @@ const ProductEdit = () => {
                     ariaLabel="Subcategory"
                     value={form.subcategory_code || form.subcategory || ""}
                     options={subcategoryOptions}
-                    placeholder="Example: Pyramid, Roll, Assorted"
+                    emptyPrompt={
+                      form.category_code
+                        ? "No subcategories yet for this category — type to create one."
+                        : "Select a Category first, or type to add a custom Subcategory"
+                    }
+                    placeholder="Select a Category first"
                     onChange={(v, o) => pickSubcategory(v, o?.label)}
                     onCreate={(label) => createTaxonomyOption("subcategory", label)}
                   />
@@ -2536,6 +2547,7 @@ const ProductEdit = () => {
                     ariaLabel="Packaging"
                     value={form.packaging_code ?? ""}
                     options={packagingOptions}
+                    persistKey="packaging"
                     placeholder="Example: Loose, Jar 500 g, Rigid box"
                     onChange={(v) => pickPackaging(v)}
                     onCreate={(label) => createTaxonomyOption("packaging", label)}

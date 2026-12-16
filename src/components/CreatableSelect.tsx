@@ -7,6 +7,11 @@ import {
   findSimilarLabels,
   normalizeLabel,
 } from "@/features/productAuthority/classificationSimilarity";
+import {
+  addCustomOption,
+  mergeOptions,
+  readCustomOptions,
+} from "@/features/productAuthority/customOptionsStore";
 import { cn } from "@/lib/utils";
 
 export type CreatableOption = { v: string; label: string };
@@ -16,23 +21,31 @@ export type CreatableSelectProps = {
   onChange: (value: string, option?: CreatableOption) => void;
   options: readonly CreatableOption[];
   /**
-   * Called when staff confirm "+ Add New". Return the stored option (e.g. after inserting into a
+   * Called when staff confirm "+ Create". Return the stored option (e.g. after inserting into a
    * taxonomy table) or nothing to use the typed label as the value. May throw to show the error.
    */
   onCreate?: (label: string) => Promise<CreatableOption | undefined> | CreatableOption | undefined;
   placeholder?: string;
   ariaLabel: string;
-  /** Whether "+ Add New" is offered at all. */
+  /** Whether "+ Create" is offered at all. */
   allowCreate?: boolean;
   /** Text appended to the add prompt, e.g. "Sent for review before it becomes official." */
   addHint?: string;
   className?: string;
   disabled?: boolean;
   id?: string;
+  /**
+   * Field key for the per-browser custom-options fallback store. Created options are appended to
+   * the live list and remembered for future products. Omit for DB-backed taxonomies (the parent
+   * updates `options`) and for strict fields (their labels go to pending review instead).
+   */
+  persistKey?: string;
+  /** Shown instead of the list when there are no options yet and nothing is typed. */
+  emptyPrompt?: string;
 };
 
 /**
- * Searchable governed dropdown with an inline "+ Add New". Adding warns when a similar label
+ * Searchable governed dropdown with an inline "+ Create". Adding warns when a similar label
  * already exists (exact duplicates are blocked and the existing entry is offered instead).
  */
 export function CreatableSelect({
@@ -47,6 +60,8 @@ export function CreatableSelect({
   className,
   disabled,
   id,
+  persistKey,
+  emptyPrompt,
 }: CreatableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -54,21 +69,25 @@ export function CreatableSelect({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selected = options.find((o) => o.v === value);
+  const [stored, setStored] = useState<CreatableOption[]>(() =>
+    persistKey ? readCustomOptions(persistKey) : [],
+  );
+  const allOptions = useMemo(() => mergeOptions(options, stored), [options, stored]);
+  const selected = allOptions.find((o) => o.v === value);
   const q = normalizeLabel(query);
   const filtered = useMemo(
-    () => (q ? options.filter((o) => normalizeLabel(o.label).includes(q)) : options),
-    [options, q],
+    () => (q ? allOptions.filter((o) => normalizeLabel(o.label).includes(q)) : allOptions),
+    [allOptions, q],
   );
   const similar = useMemo(
     () =>
       query.trim()
         ? findSimilarLabels(
             query,
-            options.map((o) => o.label),
+            allOptions.map((o) => o.label),
           )
         : [],
-    [query, options],
+    [query, allOptions],
   );
   const exact = similar.find((s) => s.kind === "exact");
   const canAdd = allowCreate && !!query.trim() && !exact;
@@ -92,6 +111,7 @@ export function CreatableSelect({
     setError(null);
     try {
       const created = (await onCreate?.(label)) ?? { v: label, label };
+      if (persistKey) setStored(addCustomOption(persistKey, created));
       onChange(created.v, created);
       setOpen(false);
       reset();
@@ -138,6 +158,19 @@ export function CreatableSelect({
             setConfirming(false);
             setError(null);
           }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (exact) {
+              const hit = allOptions.find(
+                (o) => normalizeLabel(o.label) === normalizeLabel(exact.label),
+              );
+              if (hit) pick(hit);
+            } else if (canAdd && !busy) {
+              if (similar.length && !confirming) setConfirming(true);
+              else void add();
+            }
+          }}
         />
         <ul className="mt-2 max-h-56 overflow-auto" aria-label={`${ariaLabel} options`}>
           {filtered.map((o) => (
@@ -156,7 +189,9 @@ export function CreatableSelect({
             </li>
           ))}
           {filtered.length === 0 && !canAdd && (
-            <li className="px-2 py-1.5 text-xs text-muted-foreground">No matches.</li>
+            <li className="px-2 py-1.5 text-xs text-muted-foreground">
+              {!query.trim() && emptyPrompt ? emptyPrompt : "No matches."}
+            </li>
           )}
         </ul>
 
@@ -169,23 +204,29 @@ export function CreatableSelect({
         {canAdd && !confirming && (
           <button
             type="button"
-            className="mt-2 flex w-full items-center gap-2 rounded border border-dashed px-2 py-1.5 text-left text-sm hover:bg-muted"
+            className="mt-2 flex w-full items-center gap-2 rounded border border-primary/40 bg-primary/5 px-2 py-2 text-left text-sm font-medium hover:bg-primary/10"
             onClick={() => (similar.length ? setConfirming(true) : void add())}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span className="truncate">+ Add New “{query.trim()}”</span>
+            <span className="truncate">+ Create “{query.trim()}”</span>
           </button>
+        )}
+
+        {!query.trim() && allowCreate && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Type above to search or create a new option...
+          </p>
         )}
 
         {canAdd && confirming && (
           <div className="mt-2 space-y-2 rounded border border-warning/40 bg-warning/10 p-2 text-xs">
             <p>
-              Similar already exists: {similar.map((s) => `“${s.label}”`).join(", ")}. Add “
+              Similar already exists: {similar.map((s) => `“${s.label}”`).join(", ")}. Create “
               {query.trim()}” anyway?
             </p>
             <div className="flex gap-2">
               <Button type="button" size="sm" disabled={busy} onClick={() => void add()}>
-                Add anyway
+                Create anyway
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>
                 Cancel

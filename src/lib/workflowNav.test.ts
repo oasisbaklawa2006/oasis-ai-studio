@@ -18,6 +18,15 @@ describe("workflowNav", () => {
     expect(groups[3].items.map((i) => i.to)).toContain("/some/new/route");
   });
 
+  it("numbers only the stages that are visible, with no gaps", () => {
+    const { groups } = groupByStage([{ to: "/products" }, { to: "/media" }, { to: "/settings" }]);
+    expect(groups.map((g) => g.label)).toEqual([
+      "1. Create / Intake",
+      "2. Catalogue & Media Studio",
+      "Admin & Setup",
+    ]);
+  });
+
   it("maps core routes to the expected stage and gives each a subtitle", () => {
     expect(stageForRoute("/products/new/fast")).toBe("create");
     expect(stageForRoute("/approvals")).toBe("review");
