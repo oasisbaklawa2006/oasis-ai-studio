@@ -440,50 +440,72 @@ test.describe("Product authoring UX audit", () => {
     const timeToFormReadyMs = Date.now() - t0;
     await snap(page, "ai-studio", "04-new-product-form", screenshots);
 
-    const fill = async (label: string | RegExp, value: string) => {
-      const field = page.getByLabel(label);
-      if (await field.count()) {
-        await field.fill(value);
-        manualFieldsEntered += 1;
-      }
+    // Master Spec V1.2 uses named, searchable governed pickers. Select existing options
+    // only: a dry-run must never invoke the taxonomy creation action.
+    const pickExisting = async (
+      label: string,
+      code: "countable_bulk_sweets" | "BKL" | "ready_goods_store",
+    ) => {
+      const trigger = page.getByRole("combobox", { name: label, exact: true });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const list = page.getByRole("list", { name: `${label} options`, exact: true });
+      const option = list.locator(`button[data-option-value="${code}"]`);
+      await expect(option).toBeVisible();
+      const selectedLabel = (await option.innerText()).trim();
+      await option.click();
+      await expect(trigger).toHaveText(selectedLabel);
+      manualFieldsEntered += 1;
     };
 
-    await fill(/product name/i, `UX Audit Baklawa ${stamp}`);
-    await fill(/product type/i, "Baklawa");
+    await page
+      .getByRole("textbox", { name: "Product Name *", exact: true })
+      .fill(`UX Audit Baklawa ${stamp}`);
+    manualFieldsEntered += 1;
+    await pickExisting("Product Family", "countable_bulk_sweets");
+    await pickExisting("Category", "BKL");
+    await pickExisting("Main Department", "ready_goods_store");
 
-    const classTrigger = page
-      .locator('[id*="product_class"], button:has-text("Product class")')
-      .first();
-    if (await classTrigger.isVisible().catch(() => false)) {
-      await classTrigger.click();
-      await page.getByRole("option").first().click();
+    // Product Type is optional and the existing list is data-dependent; do not create
+    // a taxonomy entry if the test account has no existing types.
+    const typeTrigger = page.getByRole("combobox", { name: "Product Type", exact: true });
+    await expect(typeTrigger).toBeVisible();
+    await typeTrigger.click();
+    const typeList = page.getByRole("list", { name: "Product Type options", exact: true });
+    await expect(typeList).toBeVisible();
+    const typeOption = typeList.locator("button[data-option-value]").first();
+    if (await typeOption.count()) {
+      const selectedLabel = (await typeOption.innerText()).trim();
+      await typeOption.click();
+      await expect(typeTrigger).toHaveText(selectedLabel);
       manualFieldsEntered += 1;
-      tabNav += 1;
     } else {
-      const classSelect = page
-        .locator("select")
-        .filter({ hasText: /bulk|ready|gift/i })
-        .first();
-      if (await classSelect.count()) {
-        await classSelect.selectOption({ index: 1 });
-        manualFieldsEntered += 1;
-      }
+      await page.keyboard.press("Escape");
+      notes.push("No existing Product Type option; no taxonomy write attempted.");
     }
 
-    for (const tab of ["UOM", "Compliance", "Ops"]) {
-      const tabBtn = page.getByRole("tab", { name: new RegExp(tab, "i") });
-      if (await tabBtn.isVisible().catch(() => false)) {
-        await tabBtn.click();
-        tabNav += 1;
-      }
+    const packTab = page.getByRole("tab", { name: /Pack, UOM & Pricing/i });
+    await expect(packTab).toBeVisible();
+    await packTab.click();
+    tabNav += 1;
+    const shippingTab = page.getByRole("tab", { name: /Shipping & Carton/i });
+    await expect(shippingTab).toBeVisible();
+    await shippingTab.click();
+    tabNav += 1;
+    const advanced = page.getByRole("button", {
+      name: "Advanced / Specialist Settings",
+      exact: true,
+    });
+    if (await advanced.isVisible()) {
+      await advanced.click();
+    }
+    for (const tab of ["Compliance", "Ops Notes"]) {
+      const tabBtn = page.getByRole("tab", { name: tab, exact: true });
+      await expect(tabBtn).toBeVisible();
+      await tabBtn.click();
+      tabNav += 1;
     }
     await snap(page, "ai-studio", "05-tabs-explored", screenshots);
-
-    const deptSelect = page.getByLabel(/main department/i);
-    if (await deptSelect.count()) {
-      await deptSelect.selectOption({ index: 1 });
-      manualFieldsEntered += 1;
-    }
 
     const tFill0 = Date.now();
     const formStats = await countFormControls(page);
