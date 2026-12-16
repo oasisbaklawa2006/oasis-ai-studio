@@ -70,6 +70,11 @@ import {
   IMAGE_PROMPT_BLOCK_META,
 } from "@/features/catalogueAiStudio/catalogueContentGenerators";
 import {
+  applyDraftOverrides,
+  type DraftOverrides,
+  type EditorState,
+} from "@/features/catalogueAiStudio/catalogueDraftOverrides";
+import {
   approveDraft,
   fetchDraftAuditLog,
   fetchLatestDraft,
@@ -82,7 +87,6 @@ import {
 import type {
   CatalogueDraftAuditRow,
   CatalogueDraftContent,
-  CatalogueDraftContentKey,
   CatalogueDraftPromptKey,
   CatalogueDraftPrompts,
   CatalogueDraftRow,
@@ -186,12 +190,6 @@ function mapRowFromSupabase(row: Record<string, unknown>): CatalogueProductStudi
     ...rest,
     b2b_price: (price_b2b as number | null) ?? null,
   } as CatalogueProductStudioProduct;
-}
-
-interface EditorState {
-  productId: string;
-  content: CatalogueDraftContent;
-  prompts: CatalogueDraftPrompts;
 }
 
 function generateEditorState(product: CatalogueProductStudioProduct): EditorState {
@@ -528,9 +526,8 @@ export default function CatalogueProductStudio() {
         return fresh.map((row) => {
           const before = previousById.get(row.id);
           if (!before) return row;
-          // The open product keeps its object so unsaved editor content is never reset by a
-          // background refresh; unchanged rows keep identity so nothing re-hydrates needlessly.
-          if (row.id === selectedIdRef.current) return before;
+          // Server truth always refreshes, including the selected row. Local draft overrides
+          // are owned separately by product id and never written by this refresh.
           return JSON.stringify(before) === JSON.stringify(row) ? before : row;
         });
       });
@@ -540,8 +537,10 @@ export default function CatalogueProductStudio() {
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    const refreshTimer = window.setInterval(onVisible, 15_000);
     return () => {
       cancelled = true;
+      window.clearInterval(refreshTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
@@ -674,15 +673,17 @@ export default function CatalogueProductStudio() {
   // ever saw the raw hero_image_url column, so a product could show "Hero image Present" in the
   // anchor while readiness/Build Meter still flagged hero as missing).
 
-  // Editor state lives only in local component state until explicitly saved. Keyed by productId so a
-  // product switch can never render or copy the previous product's drafts.
-  const [editorState, setEditorState] = useState<EditorState | null>(null);
+  // Server product rows, saved catalogue copy and unsaved overrides have distinct owners.
+  // Only unmodified template fields follow refreshed product truth; saved copy is never
+  // silently rewritten. Both draft layers are keyed to the product identity.
+  const [draftBase, setDraftBase] = useState<EditorState | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<DraftOverrides | null>(null);
 
   const editor: EditorState | null = useMemo(() => {
     if (!selected) return null;
-    if (editorState && editorState.productId === selected.id) return editorState;
-    return generateEditorState(selected);
-  }, [selected, editorState]);
+    const base = draftBase?.productId === selected.id ? draftBase : generateEditorState(selected);
+    return applyDraftOverrides(base, dirtyFields);
+  }, [selected, draftBase, dirtyFields]);
 
   // Fresh-generated baseline for the "Edited" badge — always the pure output of the content
   // generator for the current product, independent of editorState, so a field is marked edited
@@ -711,7 +712,8 @@ export default function CatalogueProductStudio() {
 
   const resetFromProduct = () => {
     if (!canResetDraft || !selected) return;
-    setEditorState(generateEditorState(selected));
+    setDraftBase(null);
+    setDirtyFields(null);
     // Bugbot-caught: this reload back to the local template used to leave the AI baseline/fields/
     // tone from a prior generation in place, so `activeBaseline` kept comparing against stale AI
     // content — clear it here too, exactly like the product-switch effect does.
@@ -721,16 +723,16 @@ export default function CatalogueProductStudio() {
 
   const updateContentBlock = (key: keyof CatalogueDraftContent, value: string) => {
     if (!selected) return;
-    setEditorState((prev) => {
-      const base = prev && prev.productId === selected.id ? prev : generateEditorState(selected);
+    setDirtyFields((prev) => {
+      const base: DraftOverrides = prev?.productId === selected.id ? prev : { productId: selected.id };
       return { ...base, content: { ...base.content, [key]: value } };
     });
   };
 
   const updatePromptBlock = (key: keyof CatalogueDraftPrompts, value: string) => {
     if (!selected) return;
-    setEditorState((prev) => {
-      const base = prev && prev.productId === selected.id ? prev : generateEditorState(selected);
+    setDirtyFields((prev) => {
+      const base: DraftOverrides = prev?.productId === selected.id ? prev : { productId: selected.id };
       return { ...base, prompts: { ...base.prompts, [key]: value } };
     });
   };
@@ -790,28 +792,29 @@ export default function CatalogueProductStudio() {
   // One product-switch effect owns the entire transition: clears the previous product's persisted
   // draft/audit/reject state and seeds a fresh generated draft immediately, then hydrates the real
   // saved draft (if any). No separate effect is left that could apply stale state out of order.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: patchDraftStatus is stable; selected drives product switch
+  const hydratedProductId = selected?.id ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: patchDraftStatus is stable; hydrate only on identity change
   useEffect(() => {
     let cancelled = false;
-    if (!selected) {
+    setDraftBase(null);
+    setDirtyFields(null);
+    if (!hydratedProductId) {
       setPersistedDraft(null);
       setAuditLog([]);
       setVersionHistory(null);
       setRejectReasonOpen(false);
       setRejectReason("");
-      setEditorState(null);
       setDraftLoading(false);
       setActorLabels({});
       return;
     }
-    const productId = selected.id;
+    const productId = hydratedProductId;
     setPersistedDraft(null);
     setAuditLog([]);
     setVersionHistory(null);
     setRejectReasonOpen(false);
     setRejectReason("");
     setActorLabels({});
-    setEditorState(generateEditorState(selected));
     setDraftLoading(true);
 
     fetchLatestDraft(productId)
@@ -822,7 +825,7 @@ export default function CatalogueProductStudio() {
         const historyPromise = fetchProductVersionHistory(productId);
         if (row) {
           const mapped = mapRowToEditor(row);
-          setEditorState({ productId, ...mapped });
+          setDraftBase({ productId, ...mapped });
           // Bugbot-caught: without this, reopening a previously AI-generated draft showed every
           // AI-filled field as falsely "Edited" (compared against the raw template instead of what
           // was actually loaded) and the next save would silently erase the saved provenance.
@@ -856,7 +859,7 @@ export default function CatalogueProductStudio() {
     return () => {
       cancelled = true;
     };
-  }, [selected]);
+  }, [hydratedProductId]);
 
   // Resolves every actor id currently visible (draft creator/reviewer, every audit row's actor) into
   // a display label in one batched lookup. Runs whenever the persisted draft or audit log changes;
@@ -1092,6 +1095,11 @@ export default function CatalogueProductStudio() {
       ? aiGeneratedBaseline
       : generatedBaseline;
 
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  const activeBaselineRef = useRef(activeBaseline);
+  activeBaselineRef.current = activeBaseline;
+
   const identityBlocked = isAiGenerationBlockedByIdentity(readiness);
   const aiUsePermission = useAiUsePermission();
   const aiAvailability = evaluateAiAvailability({
@@ -1127,12 +1135,9 @@ export default function CatalogueProductStudio() {
       return;
     }
     // Bugbot-caught: this used to merge into `editor.content` captured by closure at click time.
-    // Fields stay editable while the request is in flight, so typing done during the await was
-    // silently discarded by that stale snapshot. A functional update reads the *current* state at
-    // merge time instead — including any edits made while waiting — and the `prev.productId`
-    // check ignores a stale response if the operator has since switched products (belt-and-braces
-    // alongside the `selectedIdRef` check above, which only catches the common case). The actual
-    // field-by-field merge is the pure, unit-tested `mergeAiGeneratedContent`.
+    // Fields stay editable during generation. Read the latest rendered editor and baseline,
+    // including same-product truth refreshes and typing while awaiting the response.
+    // Apply only AI-written fields to the local overrides; human edits remain untouched.
     //
     // Bugbot-caught: fields already known human-edited/preserved from a prior session (restored via
     // restoreAiGenerationState) must never be silently overwritten by a fresh regeneration just
@@ -1142,30 +1147,25 @@ export default function CatalogueProductStudio() {
       ...(aiFieldTracking?.lockedHumanEditedFields ?? []),
       ...(aiFieldTracking?.lockedPreservedFields ?? []),
     ]);
-    let appliedFields: CatalogueDraftContentKey[] = [];
-    let preservedCount = 0;
-    let mergedState: EditorState | null = null;
-    setEditorState((prev) => {
-      if (!prev || prev.productId !== productId) return prev;
-      const merge = mergeAiGeneratedContent(
-        prev.content,
-        result.content,
-        activeBaseline?.content ?? null,
-        lockedFields,
-      );
-      appliedFields = merge.appliedFields;
-      preservedCount = merge.preservedCount;
-      mergedState = { productId, content: merge.content, prompts: prev.prompts };
-      return mergedState;
-    });
-    if (!mergedState) {
-      // Bugbot-caught: this branch is only reachable if the editor state moved out from under this
-      // request between the guard above and this functional update — leaving aiGenerationState
-      // stuck at "generating" forever would disable the button with no way to recover short of a
-      // reset or product switch.
+    const current = editorRef.current;
+    if (!current || current.productId !== productId) {
       setAiGenerationState("idle");
       return;
     }
+    const merge = mergeAiGeneratedContent(
+      current.content,
+      result.content,
+      activeBaselineRef.current?.content ?? null,
+      lockedFields,
+    );
+    const { appliedFields, preservedCount } = merge;
+    const mergedState: EditorState = { productId, content: merge.content, prompts: current.prompts };
+    setDirtyFields((prev) => {
+      const base: DraftOverrides = prev?.productId === productId ? prev : { productId };
+      const content = { ...base.content };
+      for (const key of appliedFields) content[key] = merge.content[key];
+      return { ...base, content };
+    });
     // Bugbot-caught: the baseline used to store the raw AI result for every key, including ones
     // preserved above because the operator had already edited them — comparing the final editor
     // against that raw baseline made preserved fields look "human-edited after generation" (as if
@@ -1281,7 +1281,8 @@ export default function CatalogueProductStudio() {
       if (selectedIdRef.current !== productId) return;
       setPersistedDraft(row);
       patchDraftStatus(productId, row.status as CatalogueDraftStatus);
-      setEditorState({ productId, ...mapRowToEditor(row) });
+      setDraftBase({ productId, ...mapRowToEditor(row) });
+      setDirtyFields(null);
       await refreshVersionHistoryAndAudit(row.id, productId);
       toast.success(
         `Draft saved — v${row.version_number} (${STATUS_LABEL[row.status as CatalogueDraftStatus]}).`,
@@ -1308,7 +1309,8 @@ export default function CatalogueProductStudio() {
       setPersistedDraft(row);
       patchDraftStatus(productId, row.status as CatalogueDraftStatus);
       const mapped = mapRowToEditor(row);
-      setEditorState({ productId, ...mapped });
+      setDraftBase({ productId, ...mapped });
+      setDirtyFields(null);
       const restored = restoreAiGenerationState(
         productId,
         mapped.content,
@@ -1366,7 +1368,8 @@ export default function CatalogueProductStudio() {
       if (selectedIdRef.current !== productId) return;
       setPersistedDraft(row);
       patchDraftStatus(productId, row.status as CatalogueDraftStatus);
-      setEditorState({ productId, ...mapRowToEditor(row) });
+      setDraftBase({ productId, ...mapRowToEditor(row) });
+      setDirtyFields(null);
       await refreshVersionHistoryAndAudit(row.id, productId);
       toast.success("Submitted for review.");
     } catch (err) {
@@ -1398,7 +1401,8 @@ export default function CatalogueProductStudio() {
       if (selectedIdRef.current !== productId) return;
       setPersistedDraft(row);
       patchDraftStatus(productId, row.status as CatalogueDraftStatus);
-      setEditorState({ productId, ...mapRowToEditor(row) });
+      setDraftBase({ productId, ...mapRowToEditor(row) });
+      setDirtyFields(null);
       await refreshVersionHistoryAndAudit(row.id, productId);
       toast.success("Draft approved.");
     } catch (err) {
@@ -1430,7 +1434,8 @@ export default function CatalogueProductStudio() {
       if (selectedIdRef.current !== productId) return;
       setPersistedDraft(row);
       patchDraftStatus(productId, row.status as CatalogueDraftStatus);
-      setEditorState({ productId, ...mapRowToEditor(row) });
+      setDraftBase({ productId, ...mapRowToEditor(row) });
+      setDirtyFields(null);
       await refreshVersionHistoryAndAudit(row.id, productId);
       setRejectReasonOpen(false);
       setRejectReason("");
@@ -2243,7 +2248,7 @@ export default function CatalogueProductStudio() {
                                   aiGenerationBlocked ||
                                   aiGenerationState === "generating" ||
                                   textLocked ||
-                                  draftLoading
+                                  workflowDisabled
                                 }
                                 onClick={handleGenerateAiDraft}
                                 title={aiAvailability.reason ?? undefined}
@@ -2335,7 +2340,7 @@ export default function CatalogueProductStudio() {
                                 onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                 rows={block.key === "long_description" ? 4 : 2}
                                 className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
-                                disabled={textLocked || draftLoading}
+                                disabled={textLocked || workflowDisabled}
                               />
                             </div>
                           );
@@ -2414,7 +2419,7 @@ export default function CatalogueProductStudio() {
                                   onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                   rows={2}
                                   className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
-                                  disabled={textLocked || draftLoading}
+                                  disabled={textLocked || workflowDisabled}
                                 />
                               </div>
                             );
@@ -2528,7 +2533,7 @@ export default function CatalogueProductStudio() {
                                 onChange={(e) => updatePromptBlock(block.key, e.target.value)}
                                 rows={2}
                                 className={`text-xs ${blockIsMissing ? "border-warning/40 bg-warning/10 text-warning dark:text-warning" : ""}`}
-                                disabled={textLocked || draftLoading}
+                                disabled={textLocked || workflowDisabled}
                               />
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Input
@@ -2541,14 +2546,14 @@ export default function CatalogueProductStudio() {
                                   }
                                   placeholder={'Optional instruction, e.g. "darker background"'}
                                   className="h-7 text-[11px] flex-1 min-w-[160px]"
-                                  disabled={textLocked || draftLoading}
+                                  disabled={textLocked || workflowDisabled}
                                 />
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
                                   className="h-7 text-[11px]"
-                                  disabled={textLocked || draftLoading}
+                                  disabled={textLocked || workflowDisabled}
                                   onClick={() => composePromptBlock(block.key)}
                                 >
                                   <Wand2 size={11} className="mr-1" /> Compose from Product Truth
