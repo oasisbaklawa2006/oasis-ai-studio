@@ -138,6 +138,18 @@ export function validFastCreatePieceCount(value: unknown): boolean {
   return Number.isSafeInteger(parsed) && parsed > 0;
 }
 
+function allDigits(text: string): boolean {
+  return [...text].every((char) => char >= "0" && char <= "9");
+}
+
+/** "500", "0.25" and ".5" are plain decimals; "5.", ".", "1e3" and "-2" are not. */
+function isPlainPositiveDecimalText(text: string): boolean {
+  const [whole = "", fraction, ...extra] = text.split(".");
+  if (extra.length > 0 || !allDigits(whole)) return false;
+  if (fraction === undefined) return whole.length > 0;
+  return fraction.length > 0 && allDigits(fraction);
+}
+
 /** Pack-content quantity: whole pieces, or a positive plain decimal for grams / kilograms. */
 export function validFastCreatePackQuantity(
   value: unknown,
@@ -147,8 +159,8 @@ export function validFastCreatePackQuantity(
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if (trimmed.length === 0 || trimmed.length > 32) return false;
-  // Plain decimal only (no exponent, sign, hex); at most one dot with digits around it.
-  if (!/^(?:\d{1,30}(?:\.\d{1,30})?|\.\d{1,30})$/.test(trimmed)) return false;
+  // Plain decimal only (no exponent, sign, hex): digits, optionally one dot with digits after it.
+  if (!isPlainPositiveDecimalText(trimmed)) return false;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed > 0 && Number.isFinite(parsed * 1000);
 }

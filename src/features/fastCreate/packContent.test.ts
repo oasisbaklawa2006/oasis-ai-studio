@@ -29,6 +29,10 @@ describe("pack content quantity", () => {
     expect(validFastCreatePackQuantity("-5", "g")).toBe(false);
     expect(validFastCreatePackQuantity("0", "kg")).toBe(false);
     expect(validFastCreatePackQuantity("", "g")).toBe(false);
+    expect(validFastCreatePackQuantity(".5", "kg")).toBe(true);
+    expect(validFastCreatePackQuantity("5.", "g")).toBe(false);
+    expect(validFastCreatePackQuantity("1.2.3", "g")).toBe(false);
+    expect(validFastCreatePackQuantity(".", "g")).toBe(false);
   });
 
   it("a 500 g retail pack validates and never becomes a piece count", () => {
