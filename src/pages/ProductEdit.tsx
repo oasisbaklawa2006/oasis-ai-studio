@@ -17,9 +17,12 @@ import { BomBuilder } from "@/components/BomBuilder";
 import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner";
 import { ChannelMoqRules } from "@/components/ChannelMoqRules";
 import { ChannelPricingRules } from "@/components/ChannelPricingRules";
+import { CreatableSelect } from "@/components/CreatableSelect";
+import { HelpTip } from "@/components/HelpTip";
 import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
+import { ProductReadinessStrip } from "@/components/ProductReadinessStrip";
 import { ReadinessBar } from "@/components/ReadinessBar";
 import { SkuBuilder } from "@/components/SkuBuilder";
 import { Button } from "@/components/ui/button";
@@ -85,6 +88,8 @@ import {
   labelStatusInfoLine,
   mediaGovernanceStatusLine,
 } from "@/features/mediaReadiness/mediaGovernanceDisplay";
+import { cartonCbm } from "@/features/productAuthority/cartonDimensions";
+import { applyCategorySelection } from "@/features/productAuthority/categorySelection";
 import {
   fullEditorFormDraftKey,
   fullEditorTabStorageKey,
@@ -92,10 +97,21 @@ import {
   resolveFullEditorSavePath,
   resolveFullEditorTabState,
 } from "@/features/productAuthority/fullEditorArchitecture";
+import { derivePackDefaults, fillBlankOnly } from "@/features/productAuthority/packDefaults";
 import { ProductVariantHierarchyPanel } from "@/features/productAuthority/panels/ProductVariantHierarchyPanel";
 import { ProductVariantRelationshipEditor } from "@/features/productAuthority/panels/ProductVariantRelationshipEditor";
+import { addPendingClassification } from "@/features/productAuthority/pendingClassification";
 import { isProductSaveShortcut } from "@/features/productAuthority/productEditorKeyboard";
-import { isAdvancedProductEditTab } from "@/features/productAuthority/productEditTabs";
+import {
+  isAdvancedProductEditTab,
+  resolveProductEditTab,
+} from "@/features/productAuthority/productEditTabs";
+import {
+  applyFamilyChoice,
+  familyByKey,
+  familyOptions,
+  resolveDisplayFamilyKey,
+} from "@/features/productAuthority/productFamilies";
 import { subscribeToProductMediaAuthority } from "@/features/productAuthority/productMediaMutationAuthority";
 import {
   buildDimensionsText,
@@ -105,14 +121,23 @@ import {
   validateProductSavePayload,
 } from "@/features/productAuthority/productSchemaAdapter";
 import { assertVariantHierarchySaveAllowed } from "@/features/productAuthority/productVariantHierarchyCanonical";
+import { computeReadinessLanes } from "@/features/productAuthority/readinessStrip";
 import { isCurrentAsyncRequest, shouldFetchById } from "@/features/productAuthority/requestRace";
 import { deriveCbmFromCm } from "@/features/productAuthority/shippingDimensions";
 import { assertStructuredSkuForSave } from "@/features/productAuthority/skuGuard";
 import { syncChannelPricingFromForm } from "@/features/productAuthority/syncChannelPricingFromForm";
+import {
+  buildConversionNote,
+  composeConversionNote,
+  reciprocalConflict,
+  reciprocalPatch,
+} from "@/features/productAuthority/unitConversion";
 import { useProductAuthorityHydration } from "@/features/productAuthority/useProductAuthorityHydration";
 import { useProductEditorIdentityReset } from "@/features/productAuthority/useProductEditorIdentityReset";
 import { useProductEditorLocalDraft } from "@/features/productAuthority/useProductEditorLocalDraft";
 import { useSaveRequestOwner } from "@/features/productAuthority/useSaveRequestOwner";
+import { useTaxonomy } from "@/features/productAuthority/useTaxonomy";
+import { useTaxonomyRequestOwner } from "@/features/productAuthority/useTaxonomyRequestOwner";
 import { applyCreationBaselineDefaults } from "@/features/productDefaults/applyDefaults";
 import { ProductActionsMenu } from "@/features/productGovernance/ProductActionsMenu";
 import { assertNoBlockingProductCollisions } from "@/features/productGovernance/productDuplicateContract";
@@ -143,15 +168,6 @@ import {
   isPersistedComplianceApproved,
 } from "@/shared/ai/compliancePersistence";
 
-const PRODUCT_CLASSES = [
-  { v: "bulk_loose_product", label: "Bulk / Loose product" },
-  { v: "ready_pack", label: "Ready pack" },
-  { v: "gift_hamper", label: "Gift / Hamper" },
-  { v: "packaging_decoration_material", label: "Packaging / Decoration material" },
-  { v: "semi_prepared_frozen", label: "Semi-prepared / Frozen" },
-  { v: "service_or_customization", label: "Service / Customisation" },
-];
-
 const MAIN_DEPARTMENTS = [
   { v: "ready_goods_store", label: "Ready Goods Store" },
   { v: "packing_assembly", label: "Packing & Assembly Store" },
@@ -165,6 +181,8 @@ const PRODUCTION_DEPARTMENTS = [
   { v: "chocolates_confectionery", label: "Chocolate Department" },
   { v: "seasoned_nuts_mixes", label: "Seasoned Nuts & Mixes Department" },
   { v: "bakery", label: "Bakery Department" },
+  { v: "dates", label: "Dates Department" },
+  { v: "semi_prepared", label: "Semi-Prepared Department" },
 ];
 
 const UOM_OPTIONS = [
@@ -403,15 +421,20 @@ const Field = ({
   label,
   hint,
   target,
+  help,
   children,
 }: {
   label: string;
   hint?: string;
   target?: string;
+  help?: string;
   children: ReactNode;
 }) => (
   <div className="space-y-1" id={target} tabIndex={target ? -1 : undefined}>
-    <Label className="text-xs">{label}</Label>
+    <div className="flex items-center gap-1">
+      <Label className="text-xs">{label}</Label>
+      {help && <HelpTip text={help} label={label} />}
+    </div>
     {children}
     {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
   </div>
@@ -449,6 +472,71 @@ const Select = ({
     )}
   </select>
 );
+
+const TAB_TRIGGER_CLASS =
+  "rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground";
+
+const normaliseOptions = (options: SelectOption[]) =>
+  options.map((o) => (typeof o === "string" ? { v: o, label: o } : o));
+
+/**
+ * Single reusable governed dropdown (`CreatableSelect`) for the editor.
+ * `strict` fields map to a Postgres CHECK/enum: "+ Add New" never writes the label to the column;
+ * it records a pending-review entry and keeps the current approved value.
+ */
+const GovSelect = ({
+  ariaLabel,
+  value,
+  options,
+  onPick,
+  onPending,
+  strict = false,
+  placeholder,
+  normalize,
+  id,
+}: {
+  ariaLabel: string;
+  value: string | null | undefined;
+  options: SelectOption[];
+  onPick: (value: string) => void;
+  onPending?: (label: string) => void;
+  strict?: boolean;
+  placeholder?: string;
+  normalize?: (label: string) => string;
+  id?: string;
+}) => {
+  const base = normaliseOptions(options);
+  const current = String(value ?? "");
+  const all =
+    current && !base.some((o) => o.v === current)
+      ? [...base, { v: current, label: current }]
+      : base;
+  return (
+    <CreatableSelect
+      id={id}
+      ariaLabel={ariaLabel}
+      value={current}
+      options={all}
+      placeholder={placeholder ?? "— Select —"}
+      persistKey={strict ? undefined : /UOM/i.test(ariaLabel) ? "uom" : ariaLabel}
+      addHint={
+        strict
+          ? "This field only accepts approved values. A new label is sent for admin review and your current choice is kept."
+          : undefined
+      }
+      onChange={(v) => onPick(v)}
+      onCreate={(label) => {
+        if (strict) {
+          onPending?.(label);
+          toast.info(`“${label}” sent for review. Pick the closest approved option for now.`);
+          return null;
+        }
+        const v = normalize ? normalize(label) : label;
+        return { v, label: v };
+      }}
+    />
+  );
+};
 
 const cleanText = (value: unknown) =>
   String(value ?? "")
@@ -659,6 +747,15 @@ const inferProductClass = (data: Record<string, unknown>) => {
   return "bulk_loose_product";
 };
 
+/** The part of a stored conversion note that is NOT the auto-generated text. */
+const specialConversionInstructions = (stored: string, auto: string): string => {
+  const note = stored.trim();
+  if (!note) return "";
+  if (auto && note === auto) return "";
+  if (auto && note.startsWith(`${auto} — `)) return note.slice(auto.length + 3);
+  return note;
+};
+
 // Explicit return type — without it, TS infers the return type from only the spread's
 // explicit overrides and silently drops dbRowToProductForm's Record<string, unknown>
 // shape, so later reads of e.g. loaded.product_name fail to typecheck.
@@ -674,6 +771,10 @@ const dbProductToForm = (data: Record<string, unknown>): Record<string, unknown>
         : "",
     product_class: loaded.product_class || inferProductClass(data),
     bom_required: mainDepartment === "packing_assembly" ? true : !!loaded.bom_required,
+    unit_conversion_special: specialConversionInstructions(
+      String(loaded.unit_conversion_note ?? ""),
+      buildConversionNote(loaded),
+    ),
   };
 };
 
@@ -744,9 +845,11 @@ const ProductEdit = () => {
     if (!focusRequest || tab !== focusRequest.tab) return;
     const target = document.getElementById(focusRequest.field);
     if (target) {
-      const input = target.querySelector<HTMLElement>(
-        'input:not([disabled]):not([type="hidden"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
-      );
+      // Prefer the edit control; help buttons come first in the DOM but are never the target.
+      const input =
+        target.querySelector<HTMLElement>(
+          'input:not([disabled]):not([type="hidden"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), [role="combobox"]:not([disabled])',
+        ) ?? target.querySelector<HTMLElement>("button:not([disabled])");
       (input ?? target).focus();
     }
     setFocusRequest(null);
@@ -781,6 +884,15 @@ const ProductEdit = () => {
   }, [tab, location.hash]);
 
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  const deepLinkFocus = searchParams.get("focus");
+  // `?focus=<field id>` (from a Catalogue Studio next-action) jumps to that exact input once the
+  // product has loaded and the owning tab is active.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.key re-triggers per navigation
+  useEffect(() => {
+    if (!deepLinkFocus || !/^[a-z0-9-]+$/.test(deepLinkFocus)) return;
+    if (!isNew && loadedId !== savedProductId) return;
+    setFocusRequest({ tab: resolveProductEditTab(rawDeepLinkTab), field: deepLinkFocus });
+  }, [deepLinkFocus, location.key, loadedId, isNew, savedProductId, rawDeepLinkTab]);
   const [productMediaRows, setProductMediaRows] = useState<ProductMediaRow[]>([]);
   const [pricingRuleRows, setPricingRuleRows] = useState<PricingRuleRow[]>([]);
   const [moqRuleRows, setMoqRuleRows] = useState<MoqRuleRow[]>([]);
@@ -1369,6 +1481,171 @@ const ProductEdit = () => {
     setForm((f: Record<string, unknown>) => ({ ...f, ...p }));
   };
 
+  // ── Master Spec V1.2: governed taxonomy, pending-review labels, reciprocal units ──────────
+  const taxonomy = useTaxonomy();
+  const editorKey = isNew ? "new" : (savedProductId ?? "new");
+  const { begin: beginTaxonomyRequest, updateCategory: updateTaxonomyCategory } =
+    useTaxonomyRequestOwner(authoritySessionKey, String(form.category_code ?? ""));
+
+  /** Merge a pending-review label into the LATEST form state (not a render-time snapshot). */
+  const addPending = (field: string, label: string) => {
+    setDirty(true);
+    setForm((f: Record<string, unknown>) => ({
+      ...f,
+      classification_review: addPendingClassification(f.classification_review, field, label),
+    }));
+  };
+
+  const latestTaxonomyRules = useRef(taxonomy.rules);
+  useLayoutEffect(() => {
+    latestTaxonomyRules.current = taxonomy.rules;
+  }, [taxonomy.rules]);
+
+  const categoryOptions = useMemo(() => taxonomy.optionsFor("category"), [taxonomy]);
+  const packagingOptions = useMemo(() => taxonomy.optionsFor("packaging"), [taxonomy]);
+  const subcategoryOptions = useMemo(
+    () => taxonomy.subcategoriesFor(form.category_code, form.division_code),
+    [taxonomy, form.category_code, form.division_code],
+  );
+
+  // Codes returned by a successful insert. The picker callbacks run from a render that predates
+  // the insert, so they cannot find the new code in their own option lists.
+  const createdCodesRef = useRef(new Map<string, string>());
+
+  /** Insert into sku_code_rules when RLS allows; otherwise keep the label as pending review. */
+  const createTaxonomyOption = async (
+    codeType: "category" | "subcategory" | "packaging",
+    label: string,
+  ) => {
+    if (codeType === "subcategory" && !form.category_code) {
+      throw new Error("Pick a Category first so this subcategory is filed under it.");
+    }
+    const parentCategory = String(form.category_code ?? "");
+    const request = beginTaxonomyRequest(codeType, parentCategory);
+    if (!request) return null;
+    try {
+      const created = await taxonomy.createRule(codeType, label, parentCategory);
+      // The persisted shared rule remains in the taxonomy even if this form moved on.
+      if (!request.isCurrent()) return null;
+      const key =
+        codeType === "subcategory"
+          ? `subcategory:${parentCategory}:${created.v}`
+          : `${codeType}:${created.v}`;
+      createdCodesRef.current.set(key, created.label);
+      return created;
+    } catch {
+      if (!request.isCurrent()) return null;
+      addPending(codeType, label);
+      toast.info(
+        `“${label}” saved as pending review — an admin will approve it before it becomes official.`,
+      );
+      // Pending review is not a selection: keep the product's current approved value.
+      return null;
+    }
+  };
+
+  const pickCategory = (code: string, label?: string) => {
+    const known =
+      categoryOptions.find((o) => o.v === code) ??
+      (createdCodesRef.current.has(`category:${code}`)
+        ? { v: code, label: createdCodesRef.current.get(`category:${code}`) ?? code }
+        : undefined);
+    const nextLabel = known?.label ?? label ?? code;
+    updateTaxonomyCategory(known ? code : "");
+    const rules = latestTaxonomyRules.current;
+    setDirty(true);
+    setSubmitError(null);
+    setForm((current: Record<string, unknown>) =>
+      applyCategorySelection(current, known ? code : "", nextLabel, rules),
+    );
+  };
+
+  const pickSubcategory = (code: string, label?: string) => {
+    const createdLabel = createdCodesRef.current.get(`subcategory:${form.category_code}:${code}`);
+    const known =
+      subcategoryOptions.find((o) => o.v === code) ??
+      (createdLabel ? { v: code, label: createdLabel } : undefined);
+    patch({ subcategory_code: known ? code : "", subcategory: known?.label ?? label ?? code });
+  };
+
+  const pickPackaging = (code: string) => {
+    const known =
+      packagingOptions.some((o) => o.v === code) ||
+      createdCodesRef.current.has(`packaging:${code}`);
+    patch({ packaging_code: known ? code : "" });
+  };
+
+  const onPickFamily = (key: string) => {
+    patch(applyFamilyChoice(key));
+  };
+
+  const [exportEnabled, setExportEnabled] = useState(false);
+  // The disclosure belongs to one product: start closed for each, then open for export data.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: editorKey is the trigger
+  useEffect(() => {
+    setExportEnabled(false);
+  }, [editorKey]);
+  // Reveal export logistics for products that already carry export data.
+  useEffect(() => {
+    if (
+      form.export_price ||
+      form.cartons_per_pallet ||
+      form.master_cartons_per_pallet ||
+      form.pallet_uom
+    )
+      setExportEnabled(true);
+  }, [form.export_price, form.cartons_per_pallet, form.master_cartons_per_pallet, form.pallet_uom]);
+
+  /** Editing one of pieces/kg and piece weight updates only the other. */
+  const onReciprocalEdit = (field: "pieces_per_kg" | "approximate_piece_weight_g", value: string) =>
+    patch({ [field]: value, ...reciprocalPatch(field, value) });
+
+  // Numbering is derived from the sections actually rendered, so hiding one never skips a number.
+  const primarySections = [
+    { value: "identity", title: "Basics & Classification" },
+    { value: "uom", title: "Pack, UOM & Pricing" },
+    ...(isNew
+      ? []
+      : [{ value: "media", title: isTestingMediaGovernance() ? "Hero image" : "Media" }]),
+    { value: "dimensions", title: "Shipping & Carton" },
+  ];
+
+  const readinessLanes = useMemo(() => computeReadinessLanes({ ...form }), [form]);
+
+  // Open the specialist drawer (never close it) when the selected family or a toggle makes
+  // specialist sections relevant.
+  useEffect(() => {
+    if (
+      form.product_class === "semi_prepared_frozen" ||
+      form.private_label_allowed ||
+      form.customization_allowed ||
+      form.bom_required
+    ) {
+      setShowAdvancedTabs(true);
+    }
+  }, [
+    form.product_class,
+    form.private_label_allowed,
+    form.customization_allowed,
+    form.bom_required,
+  ]);
+
+  const normaliseUomLabel = (label: string) => label.trim().toLowerCase();
+
+  /** Choosing a unit also fills that channel's price basis when it is blank or still automatic. */
+  const onUomChange = (field: string, basisField: string, value: string) => {
+    const next: Record<string, unknown> = { [field]: value };
+    const basis = String(form[basisField] ?? "").trim();
+    const previousUom = String(form[field] ?? "").trim();
+    // Only a blank basis, or one this editor generated for the previous UOM, is replaced.
+    const isAutomatic = !basis || (previousUom !== "" && basis === `per ${previousUom}`);
+    if (value && isAutomatic) next[basisField] = `per ${value}`;
+    patch(next);
+  };
+
+  const recipConflict = reciprocalConflict(form.pieces_per_kg, form.approximate_piece_weight_g);
+  const autoConversionNote = buildConversionNote(form);
+
   /**
    * Point 32 follow-up (#229): the variant relationship editor writes directly to
    * `products`/`product_variants` and is already persisted by the time it calls this — unlike
@@ -1501,7 +1778,13 @@ const ProductEdit = () => {
   const showPrivateLabel = !!profile.showPrivateLabel || cls === "ready_pack";
   const showCustomization =
     !!profile.showCustomization || cls === "gift_hamper" || cls === "service_or_customization";
-  const showDimensions = cls === "packaging_decoration_material" || form.fixed_carton_required;
+  const cartonConfigActive =
+    !!form.fixed_carton_required || !!form.carton_qty || !!form.master_carton_qty;
+  const cartonCbmPreview = cartonCbm({
+    l: String(form.carton_l_cm ?? ""),
+    w: String(form.carton_w_cm ?? ""),
+    h: String(form.carton_h_cm ?? ""),
+  });
   const derivedCbmPreview = useMemo(
     () => deriveCbmFromCm(form.dimension_l_cm, form.dimension_w_cm, form.dimension_h_cm),
     [form.dimension_l_cm, form.dimension_w_cm, form.dimension_h_cm],
@@ -1614,6 +1897,14 @@ const ProductEdit = () => {
       return;
     }
 
+    // Contradictory pieces/kg vs grams/piece must never be saved.
+    const reciprocalIssue = reciprocalConflict(form.pieces_per_kg, form.approximate_piece_weight_g);
+    if (reciprocalIssue) {
+      setSubmitError(reciprocalIssue);
+      toast.error(reciprocalIssue);
+      return;
+    }
+
     if (missing.length > 0) {
       const message =
         missing.length === 1 && missing[0] === "Product name"
@@ -1674,6 +1965,11 @@ const ProductEdit = () => {
       production_department:
         form.main_department === "ready_goods_store" ? form.production_department : null,
     };
+
+    payload.unit_conversion_note = composeConversionNote(
+      buildConversionNote(form),
+      String(form.unit_conversion_special ?? ""),
+    );
 
     NUMERIC_FIELDS.forEach((k) => {
       payload[k] = payload[k] === "" || payload[k] == null ? null : Number(payload[k]);
@@ -1856,6 +2152,7 @@ const ProductEdit = () => {
         aliases: {
           suggested_aliases: [payload.product_name, payload.short_name].filter(Boolean),
         },
+        classification_review: form.classification_review ?? { pending: [] },
         sku_draft: {
           sku: payload.sku,
           division_code: payload.division_code,
@@ -2082,6 +2379,16 @@ const ProductEdit = () => {
         </div>
       )}
 
+      <ProductReadinessStrip
+        lanes={readinessLanes}
+        onAction={(a) => {
+          const target = a.tab ?? "identity";
+          if (isAdvancedProductEditTab(target)) setShowAdvancedTabs(true);
+          setTab(target);
+          setFocusRequest({ tab: target, field: a.target });
+        }}
+      />
+
       <ReadinessBar
         blockers={missing}
         renderBlocker={blockerAction}
@@ -2113,94 +2420,61 @@ const ProductEdit = () => {
             <div className="-mx-3 sm:mx-0 border-b border-border/60 mb-4">
               <div className="overflow-x-auto">
                 <TabsList className="flex h-auto w-max min-w-full justify-start gap-1 bg-transparent px-3 sm:px-0 py-0">
-                  <TabsTrigger
-                    value="identity"
-                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                  >
-                    Identity
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="uom"
-                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                  >
-                    UOM / MOQ
-                  </TabsTrigger>
-                  {!isNew && (
+                  {primarySections.map((section, index) => (
                     <TabsTrigger
-                      value="media"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
+                      key={section.value}
+                      value={section.value}
+                      className={TAB_TRIGGER_CLASS}
                     >
-                      {isTestingMediaGovernance() ? "Hero image" : "Media"}
+                      {index + 1}. {section.title}
+                    </TabsTrigger>
+                  ))}
+                  {!isNew && (
+                    <TabsTrigger value="product_truth" className={TAB_TRIGGER_CLASS}>
+                      Product Truth
                     </TabsTrigger>
                   )}
-                  {showAdvancedTabs && showPrivateLabel && (
-                    <TabsTrigger
-                      value="private_label"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
+                  {showAdvancedTabs && (
+                    <span
+                      aria-hidden="true"
+                      className="self-center px-2 text-[10px] uppercase tracking-wider text-muted-foreground"
                     >
+                      Specialist
+                    </span>
+                  )}
+                  {showAdvancedTabs && showPrivateLabel && (
+                    <TabsTrigger value="private_label" className={TAB_TRIGGER_CLASS}>
                       Private Label
                     </TabsTrigger>
                   )}
                   {showAdvancedTabs && showCustomization && (
-                    <TabsTrigger
-                      value="customisation"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
+                    <TabsTrigger value="customisation" className={TAB_TRIGGER_CLASS}>
                       Customisation
                     </TabsTrigger>
                   )}
-                  {showAdvancedTabs && showDimensions && (
-                    <TabsTrigger
-                      value="dimensions"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
-                      Dimensions
-                    </TabsTrigger>
-                  )}
                   {showAdvancedTabs && showFrozen && (
-                    <TabsTrigger
-                      value="frozen"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
+                    <TabsTrigger value="frozen" className={TAB_TRIGGER_CLASS}>
                       Frozen
                     </TabsTrigger>
                   )}
                   {showAdvancedTabs && showBom && (
-                    <TabsTrigger
-                      value="bom"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
+                    <TabsTrigger value="bom" className={TAB_TRIGGER_CLASS}>
                       BOM
                     </TabsTrigger>
                   )}
-                  {!isNew && (
-                    <TabsTrigger
-                      value="channels"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
+                  {showAdvancedTabs && !isNew && (
+                    <TabsTrigger value="channels" className={TAB_TRIGGER_CLASS}>
                       Business Rules
                     </TabsTrigger>
                   )}
-                  <TabsTrigger
-                    value="compliance"
-                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                  >
-                    Compliance
-                  </TabsTrigger>
                   {showAdvancedTabs && (
-                    <TabsTrigger
-                      value="ops"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
-                      Ops Notes
+                    <TabsTrigger value="compliance" className={TAB_TRIGGER_CLASS}>
+                      Compliance
                     </TabsTrigger>
                   )}
-                  {!isNew && (
-                    <TabsTrigger
-                      value="product_truth"
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2 luxe-sub data-[state=active]:text-foreground"
-                    >
-                      Product Truth
+                  {showAdvancedTabs && (
+                    <TabsTrigger value="ops" className={TAB_TRIGGER_CLASS}>
+                      Ops Notes
                     </TabsTrigger>
                   )}
                 </TabsList>
@@ -2215,7 +2489,9 @@ const ProductEdit = () => {
                     setShowAdvancedTabs((visible) => !visible);
                   }}
                 >
-                  {showAdvancedTabs ? "Hide specialist details" : "Show specialist details"}
+                  {showAdvancedTabs
+                    ? "Hide Advanced / Specialist Settings"
+                    : "Advanced / Specialist Settings"}
                 </Button>
               </div>
             </div>
@@ -2240,38 +2516,82 @@ const ProductEdit = () => {
                   />
                 </Field>
 
-                <Field target="product-class" label="Product Class *">
-                  <Select
-                    value={form.product_class}
-                    onChange={(v: string) => set("product_class", v)}
-                    options={PRODUCT_CLASSES}
+                <Field
+                  target="product-class"
+                  label="Product Family *"
+                  help="The seven agreed families decide which fields, packing rules and departments apply. Pick the closest match; a brand-new family is sent for admin review."
+                >
+                  <GovSelect
+                    ariaLabel="Product Family"
+                    value={
+                      resolveDisplayFamilyKey(form) ||
+                      (form.product_class === "service_or_customization"
+                        ? "service_or_customization"
+                        : "")
+                    }
+                    options={familyOptions(form.product_class)}
+                    onPick={onPickFamily}
+                    strict
+                    onPending={(label) => addPending("product_family", label)}
                   />
+                  {familyByKey(resolveDisplayFamilyKey(form))?.help && (
+                    <div className="text-[11px] text-muted-foreground">
+                      {familyByKey(resolveDisplayFamilyKey(form))?.help}
+                    </div>
+                  )}
                 </Field>
 
                 <Field target="product-type" label="Product Type">
-                  <Input
-                    aria-label="Product Type"
-                    value={form.product_type ?? ""}
-                    onChange={(e) => set("product_type", e.target.value)}
+                  <GovSelect
+                    ariaLabel="Product Type"
+                    value={form.product_type}
+                    options={taxonomy.productTypeOptions}
+                    onPick={(v) => set("product_type", v)}
                     placeholder="Example: Baklawa, Hamper, Jar pack"
                   />
                 </Field>
 
-                <Field label="Display Category">
-                  <Input
-                    aria-label="Display Category"
-                    value={form.category ?? ""}
-                    onChange={(e) => set("category", e.target.value)}
-                    placeholder="Example: Baklawa, Dates, Dragees, Hampers, Packaging Material"
+                <Field target="product-category" label="Category">
+                  <CreatableSelect
+                    ariaLabel="Category"
+                    value={form.category_code || form.category || ""}
+                    options={categoryOptions}
+                    persistKey="category"
+                    placeholder="Example: Baklawa, Dates, Dragees"
+                    onChange={(v, o) => pickCategory(v, o?.label)}
+                    onCreate={(label) => createTaxonomyOption("category", label)}
                   />
                 </Field>
 
-                <Field label="Display Subcategory">
-                  <Input
-                    aria-label="Display Subcategory"
-                    value={form.subcategory ?? ""}
-                    onChange={(e) => set("subcategory", e.target.value)}
-                    placeholder="Example: Pyramid, Roll, Acrylic Box"
+                <Field label="Subcategory">
+                  <CreatableSelect
+                    ariaLabel="Subcategory"
+                    value={form.subcategory_code || form.subcategory || ""}
+                    options={subcategoryOptions}
+                    emptyPrompt={
+                      form.category_code
+                        ? "No subcategories yet for this category — type to create one."
+                        : "Select a Category first, or type to add a custom Subcategory"
+                    }
+                    placeholder="Select a Category first"
+                    onChange={(v, o) => pickSubcategory(v, o?.label)}
+                    onCreate={(label) => createTaxonomyOption("subcategory", label)}
+                  />
+                </Field>
+
+                <Field
+                  target="sku-packaging"
+                  label="Packaging"
+                  help="Packaging type used in the SKU and for packing rules. All active packaging codes are available."
+                >
+                  <CreatableSelect
+                    ariaLabel="Packaging"
+                    value={form.packaging_code ?? ""}
+                    options={packagingOptions}
+                    persistKey="packaging"
+                    placeholder="Example: Loose, Jar 500 g, Rigid box"
+                    onChange={(v) => pickPackaging(v)}
+                    onCreate={(label) => createTaxonomyOption("packaging", label)}
                   />
                 </Field>
 
@@ -2284,10 +2604,13 @@ const ProductEdit = () => {
                       : "Order first routes to RGS, Packing & Assembly, or Third Party Goods Store."
                   }
                 >
-                  <Select
+                  <GovSelect
+                    ariaLabel="Main Department"
                     value={form.main_department}
-                    onChange={(v: string) => set("main_department", v)}
                     options={MAIN_DEPARTMENTS}
+                    onPick={(v) => set("main_department", v)}
+                    strict
+                    onPending={(label) => addPending("main_department", label)}
                   />
                 </Field>
 
@@ -2296,10 +2619,13 @@ const ProductEdit = () => {
                     target="production-department"
                     label={isContributorMode ? "Production Department" : "Production Department *"}
                   >
-                    <Select
+                    <GovSelect
+                      ariaLabel="Production Department"
                       value={form.production_department}
-                      onChange={(v: string) => set("production_department", v)}
                       options={PRODUCTION_DEPARTMENTS}
+                      onPick={(v) => set("production_department", v)}
+                      strict
+                      onPending={(label) => addPending("production_department", label)}
                     />
                   </Field>
                 )}
@@ -2329,9 +2655,13 @@ const ProductEdit = () => {
 
               <div id="sku" tabIndex={-1}>
                 <SkuBuilder
+                  key={authoritySessionKey}
                   value={form}
+                  rules={taxonomy.rules}
+                  rulesLoaded={taxonomy.rulesLoaded}
                   canOverride={canOverride}
                   productClass={form.product_class}
+                  productId={isNew ? null : (savedProductId ?? null)}
                   onChange={patch}
                 />
               </div>
@@ -2370,82 +2700,138 @@ const ProductEdit = () => {
                 </div>
 
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <Field label="Primary UOM">
-                    <Select
+                  <Field
+                    target="primary-uom"
+                    label="Primary UOM"
+                    help="The unit this product is sold and priced in. It fills automatically when you choose a pack below, and you can still change it."
+                  >
+                    <GovSelect
+                      ariaLabel="Primary UOM"
                       value={form.primary_uom}
-                      onChange={(v: string) => set("primary_uom", v)}
                       options={UOM_OPTIONS}
+                      onPick={(v) => onUomChange("primary_uom", "price_basis", v)}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
                   <Field label="B2B UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="B2B UOM"
                       value={form.b2b_uom}
-                      onChange={(v: string) => set("b2b_uom", v)}
                       options={UOM_OPTIONS}
+                      onPick={(v) => onUomChange("b2b_uom", "b2b_price_basis", v)}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
                   <Field label="Retail UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="Retail UOM"
                       value={form.retail_uom}
-                      onChange={(v: string) => set("retail_uom", v)}
                       options={UOM_OPTIONS}
-                    />
-                  </Field>
-                  <Field label="Price basis">
-                    <Input
-                      aria-label="Price basis"
-                      value={form.price_basis ?? ""}
-                      onChange={(e) => set("price_basis", e.target.value)}
-                      placeholder="per kg / per pc / per 100g"
-                    />
-                  </Field>
-                  <Field label="B2B price basis">
-                    <Input
-                      aria-label="B2B price basis"
-                      value={form.b2b_price_basis ?? ""}
-                      onChange={(e) => set("b2b_price_basis", e.target.value)}
-                      placeholder="per kg"
-                    />
-                  </Field>
-                  <Field label="Retail price basis">
-                    <Input
-                      aria-label="Retail price basis"
-                      value={form.retail_price_basis ?? ""}
-                      onChange={(e) => set("retail_price_basis", e.target.value)}
-                      placeholder="per pc / per 100g"
+                      onPick={(v) => onUomChange("retail_uom", "retail_price_basis", v)}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
 
-                  <div className="sm:col-span-3">
-                    <Field label="Unit conversion note">
-                      <Textarea
+                  <div className="sm:col-span-3 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+                    <div>
+                      Prices are quoted{" "}
+                      <span className="font-medium text-foreground">{form.price_basis || "—"}</span>{" "}
+                      (general) ·{" "}
+                      <span className="font-medium text-foreground">
+                        {form.b2b_price_basis || "—"}
+                      </span>{" "}
+                      (B2B) ·{" "}
+                      <span className="font-medium text-foreground">
+                        {form.retail_price_basis || "—"}
+                      </span>{" "}
+                      (retail). These follow the units above automatically.
+                    </div>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer">Edit price basis manually</summary>
+                      <div className="mt-2 grid sm:grid-cols-3 gap-3">
+                        <Field label="Price basis">
+                          <Input
+                            aria-label="Price basis"
+                            value={form.price_basis ?? ""}
+                            onChange={(e) => set("price_basis", e.target.value)}
+                            placeholder="per kg / per pc / per 100g"
+                          />
+                        </Field>
+                        <Field label="B2B price basis">
+                          <Input
+                            aria-label="B2B price basis"
+                            value={form.b2b_price_basis ?? ""}
+                            onChange={(e) => set("b2b_price_basis", e.target.value)}
+                            placeholder="per kg"
+                          />
+                        </Field>
+                        <Field label="Retail price basis">
+                          <Input
+                            aria-label="Retail price basis"
+                            value={form.retail_price_basis ?? ""}
+                            onChange={(e) => set("retail_price_basis", e.target.value)}
+                            placeholder="per pc / per 100g"
+                          />
+                        </Field>
+                      </div>
+                    </details>
+                  </div>
+
+                  <div className="sm:col-span-3 space-y-2">
+                    <Field
+                      label="Unit conversion note"
+                      hint="Built automatically from the verified values below."
+                    >
+                      <Input
                         aria-label="Unit conversion note"
-                        rows={2}
-                        value={form.unit_conversion_note ?? ""}
-                        onChange={(e) => set("unit_conversion_note", e.target.value)}
-                        placeholder="Example: Approx. 55–60 pcs per kg; retail sold by piece."
+                        readOnly
+                        value={
+                          composeConversionNote(autoConversionNote, "") || "Nothing to convert yet"
+                        }
+                        className="bg-muted/40"
+                      />
+                    </Field>
+                    <Field label="Special conversion instructions (optional)">
+                      <Input
+                        aria-label="Special conversion instructions"
+                        value={form.unit_conversion_special ?? ""}
+                        onChange={(e) => set("unit_conversion_special", e.target.value)}
+                        placeholder="Only if something unusual applies, e.g. sold by weight after boxing"
                       />
                     </Field>
                   </div>
 
-                  <Field label="Pieces per kg">
+                  <Field
+                    label="Pieces per kg"
+                    help="How many pieces make 1 kg. Enter this OR grams per piece — the other fills itself (1000 ÷ value). Only sweets sold loose by weight need it."
+                  >
                     <Input
                       aria-label="Pieces per kg"
                       type="number"
                       value={form.pieces_per_kg ?? ""}
-                      onChange={(e) => set("pieces_per_kg", e.target.value)}
+                      onChange={(e) => onReciprocalEdit("pieces_per_kg", e.target.value)}
                       placeholder="55"
                     />
                   </Field>
-                  <Field label="Approx. piece weight (g)">
+                  <Field
+                    label="Approx. piece weight (g)"
+                    help="Weight of one piece in grams. Enter this OR pieces per kg — the other fills itself."
+                  >
                     <Input
                       aria-label="Approx. piece weight (g)"
                       type="number"
                       value={form.approximate_piece_weight_g ?? ""}
-                      onChange={(e) => set("approximate_piece_weight_g", e.target.value)}
+                      onChange={(e) =>
+                        onReciprocalEdit("approximate_piece_weight_g", e.target.value)
+                      }
                       placeholder="18"
                     />
                   </Field>
+                  {recipConflict && (
+                    <p role="alert" className="sm:col-span-3 text-xs text-destructive">
+                      {recipConflict}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -2458,10 +2844,15 @@ const ProductEdit = () => {
                 </div>
 
                 <div className="grid sm:grid-cols-4 gap-4">
-                  <Field label="Primary Pack Type">
-                    <Select
+                  <Field
+                    target="primary-pack"
+                    label="Primary Pack Type"
+                    help="The sellable pack, e.g. Jar or Box. Choosing it fills Pack UOM, Primary/B2B/Retail UOM, pricing unit and suggested MOQ/increment — all still editable."
+                  >
+                    <GovSelect
+                      ariaLabel="Primary Pack Type"
                       value={form.primary_pack_type}
-                      onChange={(v: string) => {
+                      onPick={(v: string) => {
                         const mappedUom = primaryPackTypeToUom(v);
 
                         if (v === "NA") {
@@ -2475,9 +2866,26 @@ const ProductEdit = () => {
                           return;
                         }
 
-                        patch({
+                        const derived = derivePackDefaults({
                           primary_pack_type: v,
-                          primary_pack_uom: mappedUom,
+                          qty_per_pack: form.qty_per_pack,
+                        });
+                        const filled = derived ? fillBlankOnly(form, derived) : {};
+                        // Price bases follow the UOM each channel will actually end up with.
+                        for (const [basisKey, uomKey] of [
+                          ["price_basis", "primary_uom"],
+                          ["b2b_price_basis", "b2b_uom"],
+                          ["retail_price_basis", "retail_uom"],
+                        ] as const) {
+                          delete filled[basisKey];
+                          const basisBlank = String(form[basisKey] ?? "").trim() === "";
+                          const effectiveUom = String(filled[uomKey] ?? form[uomKey] ?? "").trim();
+                          if (basisBlank && effectiveUom) filled[basisKey] = `per ${effectiveUom}`;
+                        }
+                        patch({
+                          ...filled,
+                          primary_pack_type: v,
+                          primary_pack_uom: mappedUom || form.primary_pack_uom || "",
                           moq_uom: form.moq_uom || mappedUom,
                           increment_uom: form.increment_uom || mappedUom,
                         });
@@ -2487,10 +2895,12 @@ const ProductEdit = () => {
                   </Field>
 
                   <Field label="Pack UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="Pack UOM"
                       value={form.primary_pack_uom}
-                      onChange={(v: string) => set("primary_pack_uom", v)}
+                      onPick={(v: string) => set("primary_pack_uom", v)}
                       options={PACK_UOM_OPTIONS}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
 
@@ -2505,9 +2915,12 @@ const ProductEdit = () => {
                   </Field>
 
                   <Field label="Qty Content UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="Qty Content UOM"
+                      strict
+                      onPending={(label) => addPending("qty_content_uom", label)}
                       value={form.qty_content_uom}
-                      onChange={(v: string) =>
+                      onPick={(v: string) =>
                         patch({
                           qty_content_uom: v,
                           ...(String(form.qty_per_pack ?? "").trim()
@@ -2592,7 +3005,11 @@ const ProductEdit = () => {
                 )}
 
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <Field target="moq-rule" label="MOQ rule type">
+                  <Field
+                    target="moq-rule"
+                    label="MOQ rule type"
+                    help="MOQ = minimum order quantity. Pick how the minimum is counted (e.g. packs or kg)."
+                  >
                     <Select
                       value={form.moq_rule_type}
                       onChange={(v: string) => set("moq_rule_type", v)}
@@ -2609,10 +3026,12 @@ const ProductEdit = () => {
                     />
                   </Field>
                   <Field target="moq-uom" label="MOQ UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="MOQ UOM"
                       value={form.moq_uom}
-                      onChange={(v: string) => set("moq_uom", v)}
+                      onPick={(v: string) => set("moq_uom", v)}
                       options={PACK_UOM_OPTIONS}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
                   <Field label="Increment value">
@@ -2625,20 +3044,19 @@ const ProductEdit = () => {
                     />
                   </Field>
                   <Field target="increment-uom" label="Increment UOM">
-                    <Select
+                    <GovSelect
+                      ariaLabel="Increment UOM"
                       value={form.increment_uom}
-                      onChange={(v: string) => set("increment_uom", v)}
+                      onPick={(v: string) => set("increment_uom", v)}
                       options={PACK_UOM_OPTIONS}
+                      normalize={normaliseUomLabel}
                     />
                   </Field>
-                  <Field label="Legacy MOQ note">
-                    <Input
-                      aria-label="Legacy MOQ note"
-                      value={form.moq_text ?? ""}
-                      onChange={(e) => set("moq_text", e.target.value)}
-                      placeholder="Free text fallback"
-                    />
-                  </Field>
+                  {String(form.moq_text ?? "").trim() !== "" && (
+                    <p className="sm:col-span-3 text-[11px] text-muted-foreground">
+                      Earlier MOQ note kept on record: “{form.moq_text}”
+                    </p>
+                  )}
                   <Field
                     target="lead-time"
                     label="Lead time (days)"
@@ -2653,113 +3071,6 @@ const ProductEdit = () => {
                     />
                   </Field>
                 </div>
-              </div>
-
-              <div className="card-elevated p-6 space-y-5">
-                <div>
-                  <h3 className="font-display text-xl mb-1">Carton / Master Carton logic</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Carton logic belongs to master packing / Central App. Keep it as a simple
-                    reference here.
-                  </p>
-                </div>
-
-                {!isContributorMode && (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <Label>Fixed carton required</Label>
-                      <Switch
-                        checked={!!form.fixed_carton_required}
-                        onCheckedChange={(v) => set("fixed_carton_required", v)}
-                      />
-                    </div>
-
-                    <div className="grid sm:grid-cols-3 gap-4">
-                      <Field label="Carton qty">
-                        <Input
-                          aria-label="Carton qty"
-                          type="number"
-                          value={form.carton_qty ?? ""}
-                          onChange={(e) => set("carton_qty", e.target.value)}
-                          placeholder="50"
-                        />
-                      </Field>
-                      <Field label="Carton UOM">
-                        <Select
-                          value={form.carton_uom}
-                          onChange={(v: string) => set("carton_uom", v)}
-                          options={PACK_UOM_OPTIONS}
-                        />
-                      </Field>
-                      <Field label="Master carton qty">
-                        <Input
-                          aria-label="Master carton qty"
-                          type="number"
-                          value={form.master_carton_qty ?? ""}
-                          onChange={(e) => set("master_carton_qty", e.target.value)}
-                          placeholder="6"
-                        />
-                      </Field>
-                      <Field label="Master carton UOM">
-                        <Select
-                          value={form.master_carton_uom}
-                          onChange={(v: string) => set("master_carton_uom", v)}
-                          options={PACK_UOM_OPTIONS}
-                        />
-                      </Field>
-                      <div className="sm:col-span-3 border-t border-border/50 pt-3">
-                        <p className="text-sm font-medium">Pallet metadata (optional)</p>
-                        <p className="text-xs text-muted-foreground">
-                          Record only confirmed physical pallet quantities. Case and master carton
-                          quantities are independent; no value is inferred from carton size.
-                        </p>
-                      </div>
-                      <Field label="Case cartons per pallet">
-                        <Input
-                          aria-label="Case cartons per pallet"
-                          type="number"
-                          min={1}
-                          max={10000}
-                          step={1}
-                          value={form.cartons_per_pallet ?? ""}
-                          onChange={(e) => set("cartons_per_pallet", e.target.value)}
-                          placeholder="Actual quantity"
-                        />
-                      </Field>
-                      <Field label="Master cartons per pallet">
-                        <Input
-                          aria-label="Master cartons per pallet"
-                          type="number"
-                          min={1}
-                          max={10000}
-                          step={1}
-                          value={form.master_cartons_per_pallet ?? ""}
-                          onChange={(e) => set("master_cartons_per_pallet", e.target.value)}
-                          placeholder="Actual quantity"
-                        />
-                      </Field>
-                      <Field label="Pallet UOM / type">
-                        <Input
-                          aria-label="Pallet UOM / type"
-                          value={form.pallet_uom ?? ""}
-                          onChange={(e) => set("pallet_uom", e.target.value)}
-                          maxLength={64}
-                          placeholder="Specify actual pallet type"
-                        />
-                      </Field>
-                      <div className="sm:col-span-3">
-                        <Field label="Carton logic note">
-                          <Input
-                            aria-label="Carton logic note"
-                            value={form.carton_logic ?? ""}
-                            onChange={(e) => set("carton_logic", e.target.value)}
-                            placeholder="Example: Sold only in closed carton of 50 pcs."
-                          />
-                        </Field>
-                      </div>
-                    </div>
-                  </>
-                )}
               </div>
             </TabsContent>
 
@@ -2919,76 +3230,257 @@ const ProductEdit = () => {
               </TabsContent>
             )}
 
-            {showDimensions && (
-              <TabsContent value="dimensions" className="space-y-6">
-                <div className="card-elevated p-6 space-y-4">
-                  <div>
-                    <h3 className="font-display text-xl mb-1">Dimensions & material</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Example: L 22 cm × W 18 cm × H 6 cm.
-                    </p>
-                  </div>
+            <TabsContent value="dimensions" className="space-y-6">
+              <div className="card-elevated p-6 space-y-5">
+                <div>
+                  <h3 className="font-display text-xl mb-1">Carton / Master Carton logic</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Carton logic belongs to master packing / Central App. Keep it as a simple
+                    reference here.
+                  </p>
+                </div>
 
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    <Field label="Length (cm)">
-                      <Input
-                        aria-label="Length (cm)"
-                        type="number"
-                        value={form.dimension_l_cm ?? ""}
-                        onChange={(e) => set("dimension_l_cm", e.target.value)}
-                        placeholder="22"
+                {!isContributorMode && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <Label>Fixed carton required</Label>
+                      <Switch
+                        checked={!!form.fixed_carton_required}
+                        onCheckedChange={(v) => set("fixed_carton_required", v)}
                       />
-                    </Field>
-                    <Field label="Width (cm)">
-                      <Input
-                        aria-label="Width (cm)"
-                        type="number"
-                        value={form.dimension_w_cm ?? ""}
-                        onChange={(e) => set("dimension_w_cm", e.target.value)}
-                        placeholder="18"
-                      />
-                    </Field>
-                    <Field label="Height (cm)">
-                      <Input
-                        aria-label="Height (cm)"
-                        type="number"
-                        value={form.dimension_h_cm ?? ""}
-                        onChange={(e) => set("dimension_h_cm", e.target.value)}
-                        placeholder="6"
-                      />
-                    </Field>
-                    <Field label="Material type">
-                      <Input
-                        aria-label="Material type"
-                        value={form.material_type ?? ""}
-                        onChange={(e) => set("material_type", e.target.value)}
-                        placeholder="Acrylic / Kraft / Velvet"
-                      />
-                    </Field>
-                    <div className="sm:col-span-2">
-                      <Field label="Colour / finish notes">
+                    </div>
+
+                    <div className="grid sm:grid-cols-3 gap-4">
+                      <Field label="Carton qty">
                         <Input
-                          aria-label="Colour / finish notes"
-                          value={form.color_finish_notes ?? ""}
-                          onChange={(e) => set("color_finish_notes", e.target.value)}
-                          placeholder="Matte gold, transparent lid"
+                          id="carton-qty"
+                          aria-label="Carton qty"
+                          type="number"
+                          value={form.carton_qty ?? ""}
+                          onChange={(e) => set("carton_qty", e.target.value)}
+                          placeholder="50"
+                        />
+                      </Field>
+                      <Field label="Carton UOM">
+                        <GovSelect
+                          ariaLabel="Carton UOM"
+                          value={form.carton_uom}
+                          onPick={(v: string) => set("carton_uom", v)}
+                          options={PACK_UOM_OPTIONS}
+                          normalize={normaliseUomLabel}
+                        />
+                      </Field>
+                      <Field label="Master carton qty">
+                        <Input
+                          aria-label="Master carton qty"
+                          type="number"
+                          value={form.master_carton_qty ?? ""}
+                          onChange={(e) => set("master_carton_qty", e.target.value)}
+                          placeholder="6"
+                        />
+                      </Field>
+                      <Field label="Master carton UOM">
+                        <GovSelect
+                          ariaLabel="Master carton UOM"
+                          value={form.master_carton_uom}
+                          onPick={(v: string) => set("master_carton_uom", v)}
+                          options={PACK_UOM_OPTIONS}
+                          normalize={normaliseUomLabel}
+                        />
+                      </Field>
+                      {cartonConfigActive && (
+                        <div
+                          id="carton-dimensions"
+                          tabIndex={-1}
+                          className="sm:col-span-3 border-t border-border/50 pt-3 space-y-2"
+                        >
+                          <div className="flex items-center gap-1">
+                            <p className="text-sm font-medium">Shipping Carton Dimensions (cm)</p>
+                            <HelpTip
+                              label="Shipping carton dimensions"
+                              text="Outer size of the shipping carton, not the product itself. Product size lives in Dimensions & Material. CBM is calculated for you."
+                            />
+                          </div>
+                          <div className="grid grid-cols-3 gap-3">
+                            {(
+                              [
+                                ["carton_l_cm", "Length"],
+                                ["carton_w_cm", "Width"],
+                                ["carton_h_cm", "Height"],
+                              ] as const
+                            ).map(([key, label]) => (
+                              <Field key={key} label={`Carton ${label} (cm)`}>
+                                <Input
+                                  aria-label={`Carton ${label} (cm)`}
+                                  type="number"
+                                  min={0}
+                                  step="0.1"
+                                  value={form[key] ?? ""}
+                                  onChange={(e) => set(key, e.target.value)}
+                                />
+                              </Field>
+                            ))}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            CBM:{" "}
+                            <span className="font-medium text-foreground">
+                              {cartonCbmPreview != null
+                                ? `${cartonCbmPreview} m³`
+                                : "enter all three sizes"}
+                            </span>{" "}
+                            = (L × W × H) ÷ 1,000,000
+                          </p>
+                        </div>
+                      )}
+                      <div className="sm:col-span-3">
+                        <Field label="Carton logic note">
+                          <Input
+                            aria-label="Carton logic note"
+                            value={form.carton_logic ?? ""}
+                            onChange={(e) => set("carton_logic", e.target.value)}
+                            placeholder="Example: Sold only in closed carton of 50 pcs."
+                          />
+                        </Field>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {!isContributorMode && (
+                <div id="export-logistics" tabIndex={-1} className="card-elevated p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-display text-xl">Export Logistics</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Only needed when this product is sold for export.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="export-enabled" className="text-xs">
+                        Sold for export
+                      </Label>
+                      <Switch
+                        id="export-enabled"
+                        checked={exportEnabled}
+                        onCheckedChange={setExportEnabled}
+                      />
+                    </div>
+                  </div>
+                  {exportEnabled && (
+                    <div className="grid sm:grid-cols-3 gap-4">
+                      <div className="sm:col-span-3 flex items-center gap-1">
+                        <p className="text-sm font-medium">Pallet metadata</p>
+                        <HelpTip
+                          label="Export pallet fields"
+                          text="Record only confirmed physical pallet quantities. Case and master-carton counts are independent, and a pallet type is required when either count is entered."
+                        />
+                      </div>
+                      <Field label="Case cartons per pallet">
+                        <Input
+                          aria-label="Case cartons per pallet"
+                          type="number"
+                          min={1}
+                          max={10000}
+                          step={1}
+                          value={form.cartons_per_pallet ?? ""}
+                          onChange={(e) => set("cartons_per_pallet", e.target.value)}
+                          placeholder="Actual quantity"
+                        />
+                      </Field>
+                      <Field label="Master cartons per pallet">
+                        <Input
+                          aria-label="Master cartons per pallet"
+                          type="number"
+                          min={1}
+                          max={10000}
+                          step={1}
+                          value={form.master_cartons_per_pallet ?? ""}
+                          onChange={(e) => set("master_cartons_per_pallet", e.target.value)}
+                          placeholder="Actual quantity"
+                        />
+                      </Field>
+                      <Field label="Pallet UOM / type">
+                        <Input
+                          aria-label="Pallet UOM / type"
+                          value={form.pallet_uom ?? ""}
+                          onChange={(e) => set("pallet_uom", e.target.value)}
+                          maxLength={64}
+                          placeholder="Specify actual pallet type"
                         />
                       </Field>
                     </div>
-                    {derivedCbmPreview != null && (
-                      <div className="sm:col-span-3 rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs">
-                        <span className="text-muted-foreground">Derived volume (CBM): </span>
-                        <span className="font-mono font-medium">{derivedCbmPreview} m³</span>
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Calculated from L × W × H (cm). Saved on product save when all three
-                          dimensions are set.
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
-              </TabsContent>
-            )}
+              )}
+
+              <div className="card-elevated p-6 space-y-4">
+                <div>
+                  <h3 className="font-display text-xl mb-1">Dimensions & material</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Example: L 22 cm × W 18 cm × H 6 cm.
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <Field label="Length (cm)">
+                    <Input
+                      aria-label="Length (cm)"
+                      type="number"
+                      value={form.dimension_l_cm ?? ""}
+                      onChange={(e) => set("dimension_l_cm", e.target.value)}
+                      placeholder="22"
+                    />
+                  </Field>
+                  <Field label="Width (cm)">
+                    <Input
+                      aria-label="Width (cm)"
+                      type="number"
+                      value={form.dimension_w_cm ?? ""}
+                      onChange={(e) => set("dimension_w_cm", e.target.value)}
+                      placeholder="18"
+                    />
+                  </Field>
+                  <Field label="Height (cm)">
+                    <Input
+                      aria-label="Height (cm)"
+                      type="number"
+                      value={form.dimension_h_cm ?? ""}
+                      onChange={(e) => set("dimension_h_cm", e.target.value)}
+                      placeholder="6"
+                    />
+                  </Field>
+                  <Field label="Material type">
+                    <Input
+                      aria-label="Material type"
+                      value={form.material_type ?? ""}
+                      onChange={(e) => set("material_type", e.target.value)}
+                      placeholder="Acrylic / Kraft / Velvet"
+                    />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Colour / finish notes">
+                      <Input
+                        aria-label="Colour / finish notes"
+                        value={form.color_finish_notes ?? ""}
+                        onChange={(e) => set("color_finish_notes", e.target.value)}
+                        placeholder="Matte gold, transparent lid"
+                      />
+                    </Field>
+                  </div>
+                  {derivedCbmPreview != null && (
+                    <div className="sm:col-span-3 rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs">
+                      <span className="text-muted-foreground">Derived volume (CBM): </span>
+                      <span className="font-mono font-medium">{derivedCbmPreview} m³</span>
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        Calculated from L × W × H (cm). Saved on product save when all three
+                        dimensions are set.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </TabsContent>
 
             {showFrozen && (
               <TabsContent value="frozen" className="space-y-6">

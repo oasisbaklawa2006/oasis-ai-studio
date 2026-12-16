@@ -413,7 +413,25 @@ describe("productSchemaAdapter", () => {
     expect(payload.gross_weight_g).toBe(550);
   });
 
-  it("persists derived CBM and carton dimensions on live save after Core #199", () => {
+  it("derives CBM from the shipping carton fields, never from product dimensions", () => {
+    const payload = formToDbProductPayload({
+      product_name: "Gift Box",
+      sku: "OAS-AS-BKL-0001-0001",
+      dimension_l_cm: "22",
+      dimension_w_cm: "18",
+      dimension_h_cm: "6",
+      carton_l_cm: "100",
+      carton_w_cm: "100",
+      carton_h_cm: "100",
+      fixed_carton_required: true,
+    });
+    expect(payload.cbm).toBe(1);
+    expect(payload.carton_dimensions_cm).toBe("L 100 cm × W 100 cm × H 100 cm");
+    expect(payload.product_dimensions_cm).toBe("L 22 cm × W 18 cm × H 6 cm");
+    expect(payload.dimension_l_cm).toBe(22);
+  });
+
+  it("product dimensions alone never satisfy carton_dimensions_cm", () => {
     const payload = formToDbProductPayload({
       product_name: "Gift Box",
       sku: "OAS-AS-BKL-0001-0001",
@@ -422,9 +440,8 @@ describe("productSchemaAdapter", () => {
       dimension_h_cm: "100",
       fixed_carton_required: true,
     });
-    expect(payload.cbm).toBe(1);
-    expect(payload.carton_dimensions_cm).toBe("L 100 cm × W 100 cm × H 100 cm");
-    expect(payload.dimension_l_cm).toBe(100);
+    expect(payload.carton_dimensions_cm).toBeNull();
+    expect(payload.product_dimensions_cm).toBe("L 100 cm × W 100 cm × H 100 cm");
   });
 
   it("persists explicit carton_dimensions_cm text on live save", () => {
@@ -444,6 +461,9 @@ describe("productSchemaAdapter", () => {
       dimension_l_cm: "50",
       dimension_w_cm: "40",
       dimension_h_cm: "30",
+      carton_l_cm: "50",
+      carton_w_cm: "40",
+      carton_h_cm: "30",
       product_dimensions_cm: "L 10 cm × W 10 cm × H 10 cm",
       carton_dimensions_cm: "L 10 cm × W 10 cm × H 10 cm",
       cbm: 0.001,
@@ -510,22 +530,25 @@ describe("productSchemaAdapter", () => {
       dimension_w_cm: "",
       dimension_h_cm: "",
       carton_dimensions_cm: "L 10 cm × W 10 cm × H 10 cm",
+      carton_l_cm: "",
+      carton_w_cm: "",
+      carton_h_cm: "",
       fixed_carton_required: true,
     });
     expect(payload.carton_dimensions_cm).toBeNull();
   });
 
-  it("uses partial structured text for fixed_carton over stale hydrated carton text", () => {
+  it("does not persist a partial carton size over stale hydrated carton text", () => {
     const payload = formToDbProductPayload({
       product_name: "Gift Box",
       sku: "OAS-AS-BKL-0001-0001",
-      dimension_l_cm: "22",
-      dimension_w_cm: "",
-      dimension_h_cm: "6",
+      carton_l_cm: "22",
+      carton_w_cm: "",
+      carton_h_cm: "6",
       carton_dimensions_cm: "L 10 cm × W 10 cm × H 10 cm",
       fixed_carton_required: true,
     });
-    expect(payload.carton_dimensions_cm).toBe("L 22 cm × H 6 cm");
+    expect(payload.carton_dimensions_cm).toBeNull();
   });
 
   it("strips gross_weight_kg via live allowlist sanitizer", () => {
@@ -618,5 +641,72 @@ describe("categoryPrefeed", () => {
     ) as Record<string, unknown>;
     expect(out.hsn_code).toBe("9999");
     expect(out.gst_rate).toBe("18");
+  });
+});
+
+describe("carton CBM is independent of product volume", () => {
+  const base = {
+    product_name: "Gift Box",
+    sku: "OAS-AS-BKL-0001-0001",
+    dimension_l_cm: "22",
+    dimension_w_cm: "18",
+    dimension_h_cm: "6",
+  };
+
+  it("blank carton fields never inherit the product's volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_l_cm: "",
+      carton_w_cm: "",
+      carton_h_cm: "",
+      cbm: 0.5,
+    });
+    // Nothing entered for the carton: the stored CBM is left as it was, not replaced.
+    expect(payload.cbm).toBe(0.5);
+    expect(payload.carton_dimensions_cm).toBeNull();
+  });
+
+  it("a partial carton gives no CBM instead of the product volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_l_cm: "40",
+      carton_w_cm: "",
+      carton_h_cm: "20",
+      cbm: 0.5,
+    });
+    expect(payload.cbm).toBeNull();
+  });
+
+  it("clearing a stored carton size also clears its CBM", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_dimensions_cm: "L 40 cm × W 30 cm × H 20 cm",
+      carton_l_cm: "",
+      carton_w_cm: "",
+      carton_h_cm: "",
+      cbm: 0.024,
+    });
+    expect(payload.carton_dimensions_cm).toBeNull();
+    expect(payload.cbm).toBeNull();
+  });
+
+  it("unparseable legacy carton text keeps its CBM and never takes the product volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_dimensions_cm: "L 40 cm × W 30 cm",
+      cbm: 0.5,
+    });
+    expect(payload.carton_dimensions_cm).toBe("L 40 cm × W 30 cm");
+    expect(payload.cbm).toBe(0.5);
+  });
+
+  it("keeps unparseable stored carton text when no carton field is touched", () => {
+    const form = dbRowToProductForm(
+      { id: "p", product_name: "Box", carton_dimensions_cm: "L 40 cm × W 30 cm" },
+      {},
+    );
+    expect("carton_l_cm" in form).toBe(false);
+    const payload = formToDbProductPayload({ ...base, ...form });
+    expect(payload.carton_dimensions_cm).toBe("L 40 cm × W 30 cm");
   });
 });

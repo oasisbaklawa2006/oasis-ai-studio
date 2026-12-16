@@ -276,7 +276,7 @@ export function buildCanonicalProductVariantHierarchy(
 
   if (packagingCode) {
     warnings.push(
-      `packaging_code (${packagingCode}) is a structured SKU identity segment (Point 32) — not a variant option or pack hierarchy node (Point 33).`,
+      `packaging_code (${packagingCode}) is a structured SKU identity segment — not a variant option or pack hierarchy node.`,
     );
   }
 
@@ -373,7 +373,7 @@ export function assertPackNotVariantHierarchy(input: {
   const errors: string[] = [];
   if (input.packHierarchyVariantScope !== "product_sku") {
     errors.push(
-      "Point 33 pack hierarchy must remain SKU-scoped — variant-scoped pack trees are not modelled here.",
+      "Pack hierarchy must remain SKU-scoped — variant-scoped pack trees are not modelled here.",
     );
   }
   if (input.packagingCode && input.packagingCode.toLowerCase() === "variant") {

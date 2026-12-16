@@ -5,6 +5,7 @@ export type SkuCodeRule = {
   label: string;
   code_type: string;
   sort_order?: number | null;
+  description?: string | null;
   is_active?: boolean | null;
 };
 
@@ -21,7 +22,7 @@ export type SkuCodeRulesLoadResult = {
 export async function fetchActiveSkuCodeRules(): Promise<SkuCodeRulesLoadResult> {
   const primary = await supabase
     .from("sku_code_rules")
-    .select("code,label,code_type,sort_order,is_active")
+    .select("code,label,code_type,sort_order,is_active,description")
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
 
@@ -31,7 +32,7 @@ export async function fetchActiveSkuCodeRules(): Promise<SkuCodeRulesLoadResult>
 
   const fallback = await supabase
     .from("sku_code_rules")
-    .select("code,label,code_type,sort_order,is_active")
+    .select("code,label,code_type,sort_order,is_active,description")
     .order("sort_order", { ascending: true });
 
   if (!fallback.error && fallback.data?.length) {

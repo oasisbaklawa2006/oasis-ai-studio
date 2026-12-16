@@ -121,6 +121,34 @@ export interface DraftProductInput {
   carton_dimensions_cm?: string | null;
 }
 
+/** Exhaustive field list for DraftProductInput (compile-time checked) — see READINESS_INPUT_COLUMNS. */
+const DRAFT_INPUT_FIELDS: Record<keyof DraftProductInput, true> = {
+  product_name: true,
+  sku: true,
+  category: true,
+  subcategory: true,
+  description: true,
+  short_description: true,
+  pack_size: true,
+  mrp: true,
+  b2b_price: true,
+  b2b_uom: true,
+  moq_text: true,
+  moq_value: true,
+  moq_uom: true,
+  shelf_life_days: true,
+  storage_instructions: true,
+  temperature_requirement: true,
+  hsn_code: true,
+  gst_rate: true,
+  net_weight_g: true,
+  carton_qty: true,
+  master_carton_qty: true,
+  pcs_per_carton: true,
+  carton_dimensions_cm: true,
+};
+export const DRAFT_INPUT_COLUMNS = Object.keys(DRAFT_INPUT_FIELDS) as (keyof DraftProductInput)[];
+
 const MISSING_FIELD = (field: string) => `Add missing field first: ${field}.`;
 
 interface DisplayPrice {

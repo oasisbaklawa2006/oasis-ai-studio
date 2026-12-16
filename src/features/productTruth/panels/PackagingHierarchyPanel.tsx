@@ -22,7 +22,7 @@ export function PackagingHierarchyPanel({ form, truthInput }: Props) {
 
   return (
     <div className="card-elevated p-4 space-y-3">
-      <h4 className="font-medium">Packaging hierarchy (Point 33)</h4>
+      <h4 className="font-medium">Packaging hierarchy</h4>
       <p className="text-xs text-muted-foreground">
         Product SKU → sellable pack → case/carton → master carton → pallet (optional).
         Dimensions/CBM remain Point 35 authority.

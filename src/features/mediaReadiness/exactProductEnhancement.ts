@@ -214,16 +214,37 @@ const FORBIDDEN_INSTRUCTION_PATTERNS: ReadonlyArray<{
   pattern: RegExp;
   operation: EnhancementForbiddenOperation;
 }> = [
-  { pattern: /\b(regenerat|recreat|redraw|repaint).{0,20}(packag|label|logo|text|artwork)\b/i, operation: "regenerate_packaging" },
-  { pattern: /\b(change|alter|modify|reshape|morph).{0,20}(shape|geometry|form|count|pieces)\b/i, operation: "alter_product_geometry" },
-  { pattern: /\b(add|remove|extra|fewer).{0,15}(piece|pcs|count|item)\b/i, operation: "alter_piece_count" },
-  { pattern: /\b(change|shift|recolor|alter).{0,15}(color|colour|hue|tone)\b/i, operation: "alter_product_color" },
-  { pattern: /\b(add|remove|replace).{0,15}(text|label|watermark|price|tag)\b/i, operation: "add_remove_text" },
-  { pattern: /\b(hallucinat|invent|imagin|generat).{0,20}(content|product|filling|inside)\b/i, operation: "hallucinate_contents" },
+  {
+    pattern: /\b(regenerat|recreat|redraw|repaint).{0,20}(packag|label|logo|text|artwork)\b/i,
+    operation: "regenerate_packaging",
+  },
+  {
+    pattern: /\b(change|alter|modify|reshape|morph).{0,20}(shape|geometry|form|count|pieces)\b/i,
+    operation: "alter_product_geometry",
+  },
+  {
+    pattern: /\b(add|remove|extra|fewer).{0,15}(piece|pcs|count|item)\b/i,
+    operation: "alter_piece_count",
+  },
+  {
+    pattern: /\b(change|shift|recolor|alter).{0,15}(color|colour|hue|tone)\b/i,
+    operation: "alter_product_color",
+  },
+  {
+    pattern: /\b(add|remove|replace).{0,15}(text|label|watermark|price|tag)\b/i,
+    operation: "add_remove_text",
+  },
+  {
+    pattern: /\b(hallucinat|invent|imagin|generat).{0,20}(content|product|filling|inside)\b/i,
+    operation: "hallucinate_contents",
+  },
   { pattern: /\b(replace|swap|new).{0,15}logo\b/i, operation: "replace_logo" },
   { pattern: /\binpaint\b/i, operation: "inpaint_product" },
   { pattern: /\b(generative\s+fill|content.?aware\s+fill)\b/i, operation: "generative_fill" },
-  { pattern: /\b(new\s+background|replace\s+background|scene\s+swap)\b/i, operation: "background_replacement_with_new_scene" },
+  {
+    pattern: /\b(new\s+background|replace\s+background|scene\s+swap)\b/i,
+    operation: "background_replacement_with_new_scene",
+  },
 ];
 
 const ALLOWED_OPERATIONS: readonly EnhancementAllowedOperation[] = [
@@ -362,7 +383,11 @@ export function validateEnhancementOperatorInstruction(
 ): EnhancementInstructionValidation {
   const trimmed = instruction.trim();
   if (!trimmed) {
-    return { ok: false, error: "empty_instruction", message: "Enhancement instruction cannot be empty." };
+    return {
+      ok: false,
+      error: "empty_instruction",
+      message: "Enhancement instruction cannot be empty.",
+    };
   }
 
   for (const { pattern, operation } of FORBIDDEN_INSTRUCTION_PATTERNS) {
@@ -559,7 +584,7 @@ export function validateEnhancementHandoff(
     return {
       ok: false,
       error: "auto_approve_forbidden",
-      message: "Point 45 enhancement output cannot be auto-approved — Point 46 QA owns approval.",
+      message: "Enhanced output cannot be auto-approved — it needs a QA review.",
     };
   }
 
@@ -567,7 +592,8 @@ export function validateEnhancementHandoff(
     return {
       ok: false,
       error: "direct_publish_forbidden",
-      message: "Enhanced media cannot be published directly — review candidate only until Point 46 QA.",
+      message:
+        "Enhanced media cannot be published directly — review candidate only until QA passes.",
     };
   }
 
@@ -596,7 +622,7 @@ export function executeMockEnhancement(
     (op) => !contract.policy.allowedOperations.includes(op),
   );
   if (invalidOp) {
-    return { ok: false, error: `Operation ${invalidOp} is not allowed by Point 45 policy.` };
+    return { ok: false, error: `Operation ${invalidOp} is not allowed by the enhancement policy.` };
   }
 
   if (request.instruction) {

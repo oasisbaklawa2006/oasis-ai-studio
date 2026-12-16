@@ -1,20 +1,18 @@
 import { AlertTriangle, Copy, Lock, Unlock } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { HelpTip } from "@/components/HelpTip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchActiveSkuCodeRules } from "@/lib/skuCodeRules";
+import { approvedSkuTaxonomyMessage } from "@/features/productAuthority/skuRuleValidation";
 import {
-  allowedPackagingCodes,
-  allowedSubcategoryCodes,
-  filterSkuCodeOptions,
-  invalidSkuTaxonomyMessage,
-  isValidSkuTaxonomyCombination,
-} from "@/lib/skuTaxonomyMap";
-
-type Rule = { code: string; label: string; code_type: string };
+  deriveDivisionCode,
+  missingSkuInputs,
+  plainSkuError,
+} from "@/features/productAuthority/skuSegments";
+import { useSaveRequestOwner } from "@/features/productAuthority/useSaveRequestOwner";
+import { supabase } from "@/integrations/supabase/client";
+import type { SkuCodeRule } from "@/lib/skuCodeRules";
 
 interface Props {
   value: {
@@ -27,206 +25,144 @@ interface Props {
     legacy_sku?: string | null;
     product_class?: string | null;
   };
+  rules: readonly SkuCodeRule[];
+  rulesLoaded: boolean;
   canOverride: boolean;
   productClass?: string | null;
+  /** Saved product id, so a collision check ignores the product's own SKU. */
+  productId?: string | null;
   onChange: (patch: Record<string, unknown>) => void;
 }
 
-const Sel = ({
-  label,
-  id,
+/**
+ * Simplified SKU controls. Category, Subcategory and Packaging are chosen in the Identity fields;
+ * the division is derived behind the scenes. Staff only see Generate SKU and Override SKU.
+ */
+export function SkuBuilder({
   value,
-  options,
+  rules,
+  rulesLoaded,
+  canOverride,
+  productClass,
+  productId,
   onChange,
-}: {
-  label: string;
-  id?: string;
-  value: string | null | undefined;
-  options: { code: string; label: string }[];
-  onChange: (value: string | null) => void;
-}) => (
-  <div id={id} tabIndex={id ? -1 : undefined}>
-    <Label className="text-xs">{label}</Label>
-    <select
-      className="w-full h-10 px-2 rounded border bg-background text-sm"
-      value={value ?? ""}
-      onChange={(e) => {
-        onChange(e.target.value || null);
-      }}
-    >
-      <option value="">— Select —</option>
-      {options.map((o) => (
-        <option key={o.code} value={o.code}>
-          {o.code} · {o.label}
-        </option>
-      ))}
-    </select>
-  </div>
-);
-
-export function SkuBuilder({ value, canOverride, productClass, onChange }: Props) {
-  const [rules, setRules] = useState<Rule[]>([]);
-  const [rulesLoaded, setRulesLoaded] = useState(false);
-  const [rulesError, setRulesError] = useState<string | null>(null);
+}: Props) {
+  const divisions = rules.filter((rule) => rule.code_type === "division").map((rule) => rule.code);
+  const rulesCount = rules.length;
   const [overriding, setOverriding] = useState(false);
   const [overrideSku, setOverrideSku] = useState("");
   const [reason, setReason] = useState("");
-  const [typingIn, setTypingIn] = useState(false);
-  const [manualSku, setManualSku] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const effectiveProductClass = productClass ?? value.product_class ?? null;
 
-  useEffect(() => {
-    void fetchActiveSkuCodeRules().then(({ rules: rows, error }) => {
-      setRules(rows);
-      setRulesError(error);
-      setRulesLoaded(true);
-      if (error && import.meta.env.DEV) {
-        console.warn("[SkuBuilder] sku_code_rules load:", error);
-      }
-    });
-  }, []);
+  // A remounted Full Editor session cannot receive a late SKU generation or override result.
+  const beginSkuRequest = useSaveRequestOwner(productId ?? "new");
+  const overrideTokenRef = useRef(0);
+  const choicesRef = useRef("");
+  choicesRef.current = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
 
-  const by = (t: string) => rules.filter((r) => r.code_type === t);
-
-  const subcategoryOptions = useMemo(
-    () =>
-      filterSkuCodeOptions(
-        rules.filter((r) => r.code_type === "subcategory"),
-        allowedSubcategoryCodes(value.category_code, value.division_code),
-      ),
-    [rules, value.category_code, value.division_code],
-  );
-
-  const packagingOptions = useMemo(
-    () =>
-      filterSkuCodeOptions(
-        rules.filter((r) => r.code_type === "packaging"),
-        allowedPackagingCodes(value.category_code, effectiveProductClass, value.division_code),
-      ),
-    [rules, value.category_code, effectiveProductClass, value.division_code],
-  );
-
-  const taxonomyInvalid = invalidSkuTaxonomyMessage({
+  // The Full Editor owns the live approved rules, including newly created subcategories.
+  // No second fetch or stale cache stands between selecting a rule and generating its SKU.
+  const division = deriveDivisionCode(value.category_code, divisions, value.division_code);
+  const missing = missingSkuInputs({
+    division_code: division,
+    category_code: value.category_code ?? null,
+    subcategory_code: value.subcategory_code ?? null,
+    packaging_code: value.packaging_code ?? null,
+  });
+  const taxonomyInvalid = approvedSkuTaxonomyMessage(rules, {
     category_code: value.category_code,
     subcategory_code: value.subcategory_code,
     packaging_code: value.packaging_code,
-    division_code: value.division_code,
+    division_code: division,
     product_class: effectiveProductClass,
   });
-
-  const ready =
-    value.division_code &&
-    value.category_code &&
-    value.subcategory_code &&
-    value.packaging_code &&
-    !taxonomyInvalid;
-
-  const preview = ready
-    ? `OAS-${value.division_code}-${value.category_code}-${value.subcategory_code}-${value.packaging_code}-XXXX`
-    : "—";
-  const rulesMissing = rulesLoaded && rules.length === 0;
-
-  const patchCategory = (categoryCode: string | null) => {
-    const patch: Record<string, unknown> = { category_code: categoryCode };
-    if (
-      value.subcategory_code &&
-      !allowedSubcategoryCodes(categoryCode, value.division_code)?.includes(
-        value.subcategory_code.toUpperCase(),
-      )
-    ) {
-      patch.subcategory_code = null;
-    }
-    if (
-      value.packaging_code &&
-      !allowedPackagingCodes(categoryCode, effectiveProductClass, value.division_code)?.includes(
-        value.packaging_code.toUpperCase(),
-      )
-    ) {
-      patch.packaging_code = null;
-    }
-    onChange(patch);
-  };
-
-  const patchDivision = (divisionCode: string | null) => {
-    const patch: Record<string, unknown> = { division_code: divisionCode };
-    if (
-      value.subcategory_code &&
-      !allowedSubcategoryCodes(value.category_code, divisionCode)?.includes(
-        value.subcategory_code.toUpperCase(),
-      )
-    ) {
-      patch.subcategory_code = null;
-    }
-    onChange(patch);
-  };
+  const rulesMissing = rulesLoaded && rulesCount === 0;
+  const divisionMissing = missing.length === 0 && !division;
+  const blockedReason = rulesMissing
+    ? "The SKU code list is not available right now. An admin can still use Override SKU."
+    : missing.length
+      ? `Pick ${missing.join(", ")} above first.`
+      : divisionMissing
+        ? "This category has no division yet. Pick an existing category or ask an admin."
+        : taxonomyInvalid;
+  const canGenerate = rulesLoaded && !blockedReason;
 
   const generate = async () => {
-    if (rulesMissing) {
-      return toast.error(
-        "sku_code_rules has no active rows — use Type SKU below or ask admin to seed rules.",
-      );
+    if (!canGenerate || !division) return;
+    const request = beginSkuRequest();
+    if (!request) return;
+    const startedChoices = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("generate_oasis_sku", {
+        _division_code: division,
+        _category_code: value.category_code as string,
+        _subcategory_code: value.subcategory_code as string,
+        _packaging_code: value.packaging_code as string,
+      });
+      if (!request.isCurrent()) return;
+      if (choicesRef.current !== startedChoices) {
+        return toast.info(
+          "Your choices changed while the SKU was being created. Generate it again.",
+        );
+      }
+      if (error) return toast.error(plainSkuError(error));
+      onChange({
+        sku: data,
+        division_code: division,
+        sku_locked: true,
+        sku_generated_at: new Date().toISOString(),
+        serial_no: data ? Number(String(data).slice(-4)) : null,
+      });
+      toast.success("SKU generated");
+    } catch (e) {
+      if (request.isCurrent()) toast.error(plainSkuError(e));
+    } finally {
+      if (request.isCurrent()) setBusy(false);
+      request.release();
     }
-    if (
-      !value.division_code ||
-      !value.category_code ||
-      !value.subcategory_code ||
-      !value.packaging_code
-    ) {
-      return toast.error("Pick all four codes first.");
-    }
-    const combo = isValidSkuTaxonomyCombination({
-      category_code: value.category_code,
-      subcategory_code: value.subcategory_code,
-      packaging_code: value.packaging_code,
-      division_code: value.division_code,
-      product_class: effectiveProductClass,
-    });
-    if (!combo.valid) {
-      return toast.error(combo.message ?? "Invalid SKU taxonomy combination.");
-    }
-    const { data, error } = await supabase.rpc("generate_oasis_sku", {
-      _division_code: value.division_code,
-      _category_code: value.category_code,
-      _subcategory_code: value.subcategory_code,
-      _packaging_code: value.packaging_code,
-    });
-    if (error) return toast.error(error.message);
-    onChange({
-      sku: data,
-      sku_locked: true,
-      sku_generated_at: new Date().toISOString(),
-      serial_no: data ? Number(String(data).slice(-4)) : null,
-    });
-    toast.success("SKU generated");
   };
 
-  const applyOverride = () => {
-    if (!overrideSku.trim()) return toast.error("Enter the override SKU.");
-    if (!reason.trim()) return toast.error("Reason required.");
-    onChange({
-      legacy_sku: value.sku ?? value.legacy_sku ?? null,
-      sku: overrideSku.trim(),
-      sku_locked: true,
-      external_reference_code: reason.trim(),
-    });
-    setOverriding(false);
-    setOverrideSku("");
-    setReason("");
-    toast.success("SKU overridden — remember to save.");
-  };
-
-  const applyManualSku = () => {
-    const sku = manualSku.trim();
-    if (!sku) return toast.error("Enter a SKU code.");
-    onChange({
-      sku,
-      sku_locked: true,
-      sku_generated_at: null,
-    });
-    setTypingIn(false);
-    setManualSku("");
-    toast.success("SKU set — remember to save.");
+  const applyOverride = async () => {
+    const next = overrideSku.trim();
+    if (!next) return toast.error("Type the new SKU you want to use.");
+    if (!reason.trim()) return toast.error("Add a reason so the change can be audited.");
+    const request = beginSkuRequest();
+    if (!request) return;
+    const token = ++overrideTokenRef.current;
+    setBusy(true);
+    try {
+      // Collision check: another product must not already hold this SKU.
+      const { data: clash, error } = await supabase
+        .from("products")
+        .select("id")
+        .eq("sku", next)
+        .limit(2);
+      if (!request.isCurrent() || overrideTokenRef.current !== token) return;
+      if (error) return toast.error(plainSkuError(error));
+      if ((clash ?? []).some((r) => r.id !== productId)) {
+        return toast.error("That SKU is already used by another product. Choose a different one.");
+      }
+      onChange({
+        legacy_sku: value.legacy_sku ?? value.sku ?? null,
+        sku: next,
+        sku_locked: true,
+        external_reference_code: reason.trim(),
+      });
+      setOverriding(false);
+      setOverrideSku("");
+      setReason("");
+      toast.success("SKU overridden — remember to save.");
+    } catch (e) {
+      if (request.isCurrent() && overrideTokenRef.current === token) {
+        toast.error(plainSkuError(e));
+      }
+    } finally {
+      if (request.isCurrent()) setBusy(false);
+      request.release();
+    }
   };
 
   return (
@@ -252,13 +188,14 @@ export function SkuBuilder({ value, canOverride, productClass, onChange }: Props
             <Button
               size="icon"
               variant="ghost"
+              aria-label="Copy SKU"
               onClick={() => {
                 void (async () => {
                   try {
                     await navigator.clipboard.writeText(value.sku ?? "");
                     toast.success("Copied");
                   } catch {
-                    toast.error("Could not copy SKU");
+                    toast.error("Could not copy the SKU. Select it and copy manually.");
                   }
                 })();
               }}
@@ -274,121 +211,47 @@ export function SkuBuilder({ value, canOverride, productClass, onChange }: Props
         )}
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Sel
-          label="Division"
-          value={value.division_code}
-          options={by("division")}
-          onChange={(v) => {
-            patchDivision(v);
-          }}
-        />
-        <Sel
-          label="Category"
-          value={value.category_code}
-          options={by("category")}
-          onChange={(v) => {
-            patchCategory(v);
-          }}
-        />
-        <Sel
-          label="Subcategory"
-          value={value.subcategory_code}
-          options={subcategoryOptions}
-          onChange={(v: string | null) => {
-            onChange({ subcategory_code: v });
-          }}
-        />
-        <Sel
-          id="sku-packaging"
-          label="Packaging"
-          value={value.packaging_code}
-          options={packagingOptions}
-          onChange={(v: string | null) => {
-            onChange({ packaging_code: v });
-          }}
-        />
-      </div>
-
-      {taxonomyInvalid && (
+      {rulesLoaded && blockedReason && !value.sku_locked && (
         <p className="text-xs text-warning border border-warning/30 bg-warning/5 rounded-md px-2 py-1.5">
-          {taxonomyInvalid}
+          {blockedReason}
         </p>
       )}
 
-      <div className="text-xs text-muted-foreground">
-        Preview: <code className="font-mono">{preview}</code>
-      </div>
-
-      {rulesMissing && (
-        <p className="text-xs text-warning border border-warning/30 bg-warning/5 rounded-md px-2 py-1.5">
-          sku_code_rules table has no active rows — Generate SKU is disabled. You can still type a
-          SKU manually below.
-          {rulesError && (
-            <span className="block mt-1 font-mono text-[10px] text-muted-foreground break-all">
-              {rulesError}
-            </span>
-          )}
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={() => {
             void generate();
           }}
-          disabled={!ready || rulesMissing}
+          disabled={!canGenerate || busy}
+          title={
+            rulesLoaded
+              ? (blockedReason ?? "Create the next SKU from Category, Subcategory and Packaging")
+              : "Loading approved SKU rules…"
+          }
         >
           Generate SKU
         </Button>
-        {!value.sku_locked && !typingIn && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setTypingIn(true);
-            }}
-          >
-            Type SKU
-          </Button>
-        )}
-        {canOverride && !overriding && value.sku_locked && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setOverriding(true);
-            }}
-          >
-            Override SKU
-          </Button>
-        )}
-      </div>
-
-      {typingIn && (
-        <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
-          <Input
-            placeholder="Enter SKU code"
-            value={manualSku}
-            onChange={(e) => {
-              setManualSku(e.target.value);
-            }}
-          />
-          <div className="flex gap-2">
-            <Button size="sm" onClick={applyManualSku}>
-              Save SKU to form
-            </Button>
+        <HelpTip
+          label="Generate SKU"
+          text="Creates the next unique SKU from the Category, Subcategory and Packaging you picked above. The division is filled in for you."
+        />
+        {canOverride && !overriding && (
+          <>
             <Button
-              size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
-                setTypingIn(false);
-                setManualSku("");
+                setOverriding(true);
               }}
             >
-              Cancel
+              Override SKU
             </Button>
-          </div>
-        </div>
-      )}
+            <HelpTip
+              label="Override SKU"
+              text="Replace the SKU with your own code. A reason is required and the old SKU is kept as the legacy reference. The code must not already be used by another product."
+            />
+          </>
+        )}
+      </div>
 
       {overriding && (
         <div className="border rounded-lg p-3 space-y-2 bg-warning/5">
@@ -401,6 +264,7 @@ export function SkuBuilder({ value, canOverride, productClass, onChange }: Props
           </div>
           <Input
             placeholder="New SKU"
+            aria-label="New SKU"
             value={overrideSku}
             onChange={(e) => {
               setOverrideSku(e.target.value);
@@ -408,19 +272,27 @@ export function SkuBuilder({ value, canOverride, productClass, onChange }: Props
           />
           <Input
             placeholder="Reason for override"
+            aria-label="Reason for override"
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
             }}
           />
           <div className="flex gap-2">
-            <Button size="sm" onClick={applyOverride}>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                void applyOverride();
+              }}
+            >
               Apply override
             </Button>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
+                overrideTokenRef.current += 1;
                 setOverriding(false);
               }}
             >

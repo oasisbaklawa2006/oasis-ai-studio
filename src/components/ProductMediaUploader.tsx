@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ import { isSupersededById } from "@/features/productAuthority/requestRace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
 import { heroUrlWritePayload } from "@/lib/productImage";
+import { writeFailure } from "@/lib/verifiedWrite";
 
 const MEDIA_TYPES = [
   "raw_photo",
@@ -715,11 +717,13 @@ export function ProductMediaUploader({
 
     const requestProductId = productId;
     const operationId = beginProductMediaOperation(requestProductId);
-    const { error } = await supabase
+    const clearResult = await supabase
       .from("products")
       .update(heroUrlWritePayload(null))
-      .eq("id", productId);
-    if (error) return toast.error(error.message);
+      .eq("id", productId)
+      .select("id");
+    const clearFailure = writeFailure(clearResult);
+    if (clearFailure) return toast.error(clearFailure);
     // This mutation only overrides the `products.hero_image_url` column — it deliberately leaves
     // the underlying product_media row untouched ("the image stays in the gallery"), so a fresh
     // re-derive-from-rows (reconcileProductMediaAuthority) would immediately resurrect the old
@@ -995,7 +999,11 @@ export function ProductMediaUploader({
           )}
           {(heroOnly || testingMode) && currentHero && !heroIsPdf && (
             <div className="rounded-lg border overflow-hidden">
-              <img src={currentHero} alt="Hero" className="w-full max-h-40 object-cover" />
+              <MediaPreviewImage
+                url={currentHero}
+                alt="Hero"
+                className="w-full max-h-40 object-cover"
+              />
             </div>
           )}
           <div
@@ -1252,24 +1260,10 @@ export function ProductMediaUploader({
                       <track kind="captions" />
                     </video>
                   ) : (
-                    <img
-                      src={m.file_url ?? undefined}
+                    <MediaPreviewImage
+                      url={m.file_url}
                       alt={m.alt_text || ""}
                       className={`w-full h-full object-cover ${pdf && !isHero ? "opacity-70" : ""}`}
-                      onError={(e) => {
-                        const img = e.currentTarget;
-                        img.style.display = "none";
-                        const parent = img.parentElement;
-                        if (parent && !parent.querySelector(".broken-fallback")) {
-                          const div = document.createElement("div");
-                          div.className =
-                            "broken-fallback absolute inset-0 flex flex-col items-center justify-center text-[10px] text-muted-foreground p-2 text-center";
-                          div.innerHTML =
-                            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg><div class="mt-1">Image failed to load</div>';
-                          parent.appendChild(div);
-                        }
-                        if (import.meta.env.DEV) console.warn("[media-load-fail]", m.file_url);
-                      }}
                     />
                   )}
                 </div>

@@ -6,6 +6,7 @@
  * never fall back to it. The feature is disabled unless VITE_CATALOGUE_AI_ENABLED is exactly true.
  */
 
+import { describeAiHttpError } from "@/features/catalogueAiStudio/aiAvailability";
 import {
   buildAuthoritativeChannelSource,
   validateGovernedChannelCopy,
@@ -38,6 +39,19 @@ export interface CatalogueAiSourceFacts {
   saleTypeLabel?: string | null;
   storageInstructions?: string | null;
   shelfLifeDays?: number | null;
+}
+
+/** Fixed-order snapshot of every fact sent to the governed catalogue AI gateway. */
+export function catalogueAiFactsSignature(facts: CatalogueAiSourceFacts): string {
+  return JSON.stringify([
+    facts.productName,
+    facts.category ?? null,
+    facts.subcategory ?? null,
+    facts.packSize ?? null,
+    facts.saleTypeLabel ?? null,
+    facts.storageInstructions ?? null,
+    facts.shelfLifeDays ?? null,
+  ]);
 }
 
 export const CATALOGUE_AI_TONES = [
@@ -209,7 +223,7 @@ export async function generateCatalogueContentDraft(
   if (!resp.ok)
     return {
       ok: false,
-      reason: `AI generation service returned an error (status ${resp.status}).`,
+      reason: describeAiHttpError(resp.status),
     };
 
   const envelopeCheck = validateProviderReviewEnvelope(payload);

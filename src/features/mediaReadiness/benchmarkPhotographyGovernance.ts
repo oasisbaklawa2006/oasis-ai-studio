@@ -311,12 +311,12 @@ const AUTHORITY_CONFLICT_PATTERNS: readonly {
     pattern:
       /\b(skip|omit|without|no)\b.{0,20}\b(hero|close-?up|packaging|label|white.?background|square)\b/i,
     authority: "point42_required_slots",
-    message: "Cannot skip Point 42 required photography slots.",
+    message: "Cannot skip required photography slots.",
   },
   {
     pattern: /\b(auto.?approve|bypass.?qa|ignore.?quality)\b/i,
     authority: "downstream_qa_authority",
-    message: "Cannot bypass downstream QA authority (Point 46).",
+    message: "Cannot bypass downstream QA authority.",
   },
 ];
 
