@@ -43,6 +43,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
+import { evaluateAiAvailability } from "@/features/catalogueAiStudio/aiAvailability";
 import { fetchActorLabels } from "@/features/catalogueAiStudio/catalogueActorDisplay";
 import {
   CATALOGUE_AI_TONES,
@@ -148,6 +149,7 @@ import {
   type ProductVersionHistoryReadModel,
   versionHistoryPhaseLabel,
 } from "@/features/productWorkflow/productVersionHistory";
+import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
 import { useCatalogueReviewer } from "@/hooks/useCatalogueReviewer";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -380,7 +382,7 @@ function ReadinessRow({
 }: {
   category: ReadinessCategory;
   productId?: string;
-  onGoToFullEditor?: (categoryKey: string) => void;
+  onGoToFullEditor?: (categoryKey: string, nextAction: string | null) => void;
 }) {
   const Icon = STATE_ICON[category.state];
   return (
@@ -400,7 +402,17 @@ function ReadinessRow({
         {category.nextAction && (
           <p className="text-[11px] text-foreground mt-1">
             <span className="font-semibold">Next: </span>
-            {category.nextAction}
+            {productId && category.state !== "pass" && onGoToFullEditor ? (
+              <button
+                type="button"
+                className="underline underline-offset-2 text-left"
+                onClick={() => onGoToFullEditor(category.key, category.nextAction)}
+              >
+                {category.nextAction}
+              </button>
+            ) : (
+              category.nextAction
+            )}
           </p>
         )}
         {productId && category.state !== "pass" && onGoToFullEditor && (
@@ -409,7 +421,7 @@ function ReadinessRow({
             size="sm"
             variant="link"
             className="h-auto p-0 mt-1 text-[11px]"
-            onClick={() => onGoToFullEditor(category.key)}
+            onClick={() => onGoToFullEditor(category.key, category.nextAction)}
           >
             Fix in Full Editor ({fullEditorTabForCategory(category.key)}) →
           </Button>
@@ -1061,7 +1073,16 @@ export default function CatalogueProductStudio() {
       ? aiGeneratedBaseline
       : generatedBaseline;
 
-  const aiGenerationBlocked = isAiGenerationBlockedByIdentity(readiness);
+  const identityBlocked = isAiGenerationBlockedByIdentity(readiness);
+  const aiUsePermission = useAiUsePermission();
+  const aiAvailability = evaluateAiAvailability({
+    permission: aiUsePermission,
+    identityComplete: !identityBlocked,
+    missingIdentityLabels: readiness?.categories
+      .filter((c) => c.key === "identity" && c.state === "missing")
+      .map((c) => c.label),
+  });
+  const aiGenerationBlocked = !aiAvailability.enabled;
 
   const handleGenerateAiDraft = async () => {
     if (!selected || !editor || aiGenerationBlocked) return;
@@ -1816,8 +1837,8 @@ export default function CatalogueProductStudio() {
                         key={c.key}
                         category={c}
                         productId={selected.id}
-                        onGoToFullEditor={(categoryKey) =>
-                          nav(fullEditorDeepLink(selected.id, categoryKey))
+                        onGoToFullEditor={(categoryKey, nextAction) =>
+                          nav(fullEditorDeepLink(selected.id, categoryKey, nextAction))
                         }
                       />
                     ))}
@@ -2201,6 +2222,10 @@ export default function CatalogueProductStudio() {
                                   draftLoading
                                 }
                                 onClick={handleGenerateAiDraft}
+                                title={aiAvailability.reason ?? undefined}
+                                aria-describedby={
+                                  aiGenerationBlocked ? "ai-generate-checklist" : undefined
+                                }
                               >
                                 {aiGenerationState === "generating" ? (
                                   <Loader2 size={12} className="mr-1.5 animate-spin" />
@@ -2212,10 +2237,17 @@ export default function CatalogueProductStudio() {
                             </div>
                           </div>
                           {aiGenerationBlocked && (
-                            <p className="text-[10px] text-warning dark:text-warning">
-                              Complete Step 1 (Complete Truth) first — core product identity is
-                              missing.
-                            </p>
+                            <ul
+                              id="ai-generate-checklist"
+                              className="space-y-0.5 text-[10px] text-warning dark:text-warning"
+                            >
+                              {aiAvailability.checklist.map((item) => (
+                                <li key={item.id}>
+                                  {item.done ? "✓" : "○"} {item.label}
+                                </li>
+                              ))}
+                              {aiAvailability.reason && <li>{aiAvailability.reason}</li>}
+                            </ul>
                           )}
                           {aiGenerationState === "error" && aiGenerationError && (
                             <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive">
@@ -2518,8 +2550,8 @@ export default function CatalogueProductStudio() {
                               key={c.key}
                               category={c}
                               productId={selected.id}
-                              onGoToFullEditor={(categoryKey) =>
-                                nav(fullEditorDeepLink(selected.id, categoryKey))
+                              onGoToFullEditor={(categoryKey, nextAction) =>
+                                nav(fullEditorDeepLink(selected.id, categoryKey, nextAction))
                               }
                             />
                           ))

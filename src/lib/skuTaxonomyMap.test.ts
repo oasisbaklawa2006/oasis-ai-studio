@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowedPackagingCodes,
   allowedSubcategoryCodes,
   filterSkuCodeOptions,
   isValidSkuTaxonomyCombination,
@@ -22,13 +21,29 @@ describe("skuTaxonomyMap", () => {
     expect(allowed).not.toContain("ROL");
   });
 
-  it("filters hamper packaging away from bulk BKL", () => {
-    const bulk = allowedPackagingCodes("BKL", "bulk_loose_product");
-    expect(bulk).toContain("LOOSE");
-    expect(bulk).not.toContain("RBOX");
+  it("never rejects a packaging code (all active packaging codes stay selectable)", () => {
+    for (const packaging_code of [
+      "MAPTRAY",
+      "666",
+      "888",
+      "PAPERBOX",
+      "RBOX",
+      "CRYSTAL",
+      "TIN",
+      "FROZEN",
+    ]) {
+      expect(
+        isValidSkuTaxonomyCombination({
+          category_code: "BKL",
+          subcategory_code: "ASS",
+          packaging_code,
+          product_class: "bulk_loose_product",
+        }).valid,
+      ).toBe(true);
+    }
   });
 
-  it("blocks invalid category/subcategory/packaging combination", () => {
+  it("blocks invalid category/subcategory combination", () => {
     const result = isValidSkuTaxonomyCombination({
       category_code: "DRG",
       subcategory_code: "PYR",

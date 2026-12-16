@@ -4,6 +4,11 @@
  */
 
 import {
+  cartonCbm,
+  composeCartonDimensionsText,
+  parseCartonDimensionsText,
+} from "@/features/productAuthority/cartonDimensions";
+import {
   CENTRAL_COMPAT_PRODUCT_COLUMNS,
   isLiveProductsBlockedColumn,
   LIVE_PRODUCTS_EXCLUDED_COLUMNS,
@@ -11,6 +16,11 @@ import {
   LIVE_PRODUCTS_PRICING_EXCLUDED_COLUMNS,
   LIVE_PRODUCTS_PRICING_FORM_KEYS,
 } from "@/features/productAuthority/liveProductsSchema";
+import {
+  composeNotesWithPending,
+  splitPendingFromNotes,
+} from "@/features/productAuthority/pendingClassification";
+import { isV12FamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   deriveCbmFromCm,
   formatDimensionsCmText,
@@ -333,7 +343,6 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
     form.dimension_h_cm,
   );
   const derivedCbm = deriveCbmFromCm(form.dimension_l_cm, form.dimension_w_cm, form.dimension_h_cm);
-  const hasCompleteStructured = derivedCbm != null;
   const structuredTouched = isStructuredDimensionTouched(
     form.dimension_l_cm,
     form.dimension_w_cm,
@@ -342,25 +351,30 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
 
   const productDims = structuredTouched ? structuredText : resolveProductDimensionsCmText(form);
 
-  const cartonDims = hasCompleteStructured
-    ? toBool(form.fixed_carton_required, false)
-      ? structuredText
-      : hasTextValue(form.carton_dimensions_cm)
-        ? String(form.carton_dimensions_cm)
-        : null
-    : structuredTouched
-      ? toBool(form.fixed_carton_required, false)
-        ? structuredText
-        : hasTextValue(form.carton_dimensions_cm)
-          ? String(form.carton_dimensions_cm)
-          : null
-      : hasTextValue(form.carton_dimensions_cm)
-        ? String(form.carton_dimensions_cm)
-        : toBool(form.fixed_carton_required, false)
-          ? structuredText
-          : null;
+  // Shipping-carton dimensions are independent of consumer product dimensions: product
+  // L/W/H never populate `carton_dimensions_cm`. When the editor supplies structured carton
+  // fields they are authoritative; otherwise the stored carton text is preserved untouched.
+  const hasStructuredCartonFields =
+    "carton_l_cm" in form || "carton_w_cm" in form || "carton_h_cm" in form;
+  const cartonStructured = composeCartonDimensionsText({
+    l: String(form.carton_l_cm ?? ""),
+    w: String(form.carton_w_cm ?? ""),
+    h: String(form.carton_h_cm ?? ""),
+  });
+  const cartonDims = hasStructuredCartonFields
+    ? cartonStructured || null
+    : hasTextValue(form.carton_dimensions_cm)
+      ? String(form.carton_dimensions_cm)
+      : null;
+  const cartonCbmValue = hasStructuredCartonFields
+    ? cartonCbm({
+        l: String(form.carton_l_cm ?? ""),
+        w: String(form.carton_w_cm ?? ""),
+        h: String(form.carton_h_cm ?? ""),
+      })
+    : null;
 
-  const cbm = structuredTouched ? derivedCbm : toNum(form.cbm);
+  const cbm = cartonCbmValue ?? (structuredTouched ? derivedCbm : toNum(form.cbm));
 
   const centralLegacyName = resolveCentralLegacyProductName({
     product_name: form.product_name,
@@ -450,7 +464,8 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
     customization_caution: form.customization_caution ?? null,
     bom_required: toBool(form.bom_required, false),
     pricing_notes: form.pricing_notes ?? null,
-    operational_notes: form.operational_notes ?? null,
+    operational_notes: composeNotesWithPending(form.operational_notes, form.classification_review),
+    ...(isV12FamilyKey(form.product_family) ? { product_family: form.product_family } : {}),
     material_type: form.material_type ?? form.material ?? null,
     color_finish_notes: form.color_finish_notes ?? null,
     label_status: form.label_status ?? null,
@@ -532,6 +547,14 @@ export function dbRowToProductForm(
     dimension_w_cm: toBlank(data.dimension_w_cm),
     dimension_h_cm: toBlank(data.dimension_h_cm),
     carton_dimensions_cm: toBlank(data.carton_dimensions_cm),
+    ...(() => {
+      const c = parseCartonDimensionsText(data.carton_dimensions_cm);
+      return { carton_l_cm: c.l, carton_w_cm: c.w, carton_h_cm: c.h };
+    })(),
+    ...(() => {
+      const split = splitPendingFromNotes(data.operational_notes);
+      return { operational_notes: split.notes, classification_review: split.review };
+    })(),
     cbm: toBlank(data.cbm),
     // Factual composition fields loaded via canonical adapter (Point 34)
     ...factualCompositionFromDbRow(data),

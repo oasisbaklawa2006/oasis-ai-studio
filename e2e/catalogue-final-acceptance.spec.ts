@@ -300,6 +300,23 @@ async function selectField(page: Page, label: string | RegExp, value: string) {
   await sel.selectOption(value);
 }
 
+/** Governed searchable dropdown (CreatableSelect): search, then pick first match or "+ Add New". */
+async function pickCombo(page: Page, name: string, query?: string) {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  if (query) await page.getByLabel(`Search ${name}`).fill(query);
+  const first = page.locator(`ul[aria-label="${name} options"] button`).first();
+  if (await first.count()) await first.click();
+  else await page.getByText(/\+ Add New/).click();
+}
+
+const FAMILY_QUERY: Record<string, string> = {
+  bulk_loose_product: "Countable Bulk",
+  ready_pack: "Ready-to-Sell",
+  gift_hamper: "Gift Boxes",
+  semi_prepared_frozen: "Semi-Processed",
+  packaging_decoration_material: "Packaging & Decorative",
+};
+
 async function skuSection(page: Page) {
   return page.locator(".card-elevated").filter({ hasText: "SKU · System identity" });
 }
@@ -645,25 +662,15 @@ async function runProductFlow(
       .locator("..")
       .locator("input")
       .fill(cfg.name);
-    await selectField(page, /Product Class/i, cfg.productClass);
-    await page
-      .locator("label", { hasText: /Product Type/i })
-      .locator("..")
-      .locator("input")
-      .fill(cfg.productType);
-    await page
-      .locator("label", { hasText: /Display Category/i })
-      .locator("..")
-      .locator("input")
-      .fill(cfg.displayCategory);
-    await selectField(page, /Main Department/i, "third_party_goods_store");
+    await pickCombo(page, "Product Family", FAMILY_QUERY[cfg.productClass]);
+    await pickCombo(page, "Product Type", cfg.productType);
+    await pickCombo(page, "Category");
+    await pickCombo(page, "Subcategory");
+    await pickCombo(page, "Packaging");
+    await pickCombo(page, "Main Department", "Third Party");
     await expect(page.getByText("SKU · System identity")).toBeVisible();
     record("Create product form", true);
 
-    await selectSkuCode(page, "Division", cfg.sku.division);
-    await selectSkuCode(page, "Category", cfg.sku.category);
-    await selectSkuCode(page, "Subcategory", cfg.sku.subcategory);
-    await selectSkuCode(page, "Packaging", cfg.sku.packaging);
     sku = await generateSku(page);
     record("Generate SKU", true, sku);
 

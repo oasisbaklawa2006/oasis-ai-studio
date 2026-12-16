@@ -6,6 +6,7 @@
  * never fall back to it. The feature is disabled unless VITE_CATALOGUE_AI_ENABLED is exactly true.
  */
 
+import { describeAiHttpError } from "@/features/catalogueAiStudio/aiAvailability";
 import {
   buildAuthoritativeChannelSource,
   validateGovernedChannelCopy,
@@ -209,7 +210,7 @@ export async function generateCatalogueContentDraft(
   if (!resp.ok)
     return {
       ok: false,
-      reason: `AI generation service returned an error (status ${resp.status}).`,
+      reason: describeAiHttpError(resp.status),
     };
 
   const envelopeCheck = validateProviderReviewEnvelope(payload);

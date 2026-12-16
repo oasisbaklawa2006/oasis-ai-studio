@@ -281,14 +281,10 @@ function buildPackSize(p: ReadinessProductInput): ReadinessCategory {
 function buildCartonPackaging(p: ReadinessProductInput): ReadinessCategory {
   const hasCartonQty =
     hasNumber(p.pcs_per_carton) || hasNumber(p.carton_qty) || hasNumber(p.master_carton_qty);
-  const hasDims =
-    hasText(p.carton_dimensions_cm) ||
-    hasText(p.product_dimensions_cm) ||
-    (hasNumber(p.dimension_l_cm) && hasNumber(p.dimension_w_cm) && hasNumber(p.dimension_h_cm));
-  const dimsLabel =
-    (hasText(p.carton_dimensions_cm) ? p.carton_dimensions_cm : null) ??
-    (hasText(p.product_dimensions_cm) ? p.product_dimensions_cm : null) ??
-    (hasDims ? `${p.dimension_l_cm}×${p.dimension_w_cm}×${p.dimension_h_cm} cm` : null);
+  // Shipping carton dimensions only. Consumer product dimensions (product_dimensions_cm and
+  // dimension_l/w/h_cm) describe the pack itself and must never satisfy carton readiness.
+  const hasDims = hasText(p.carton_dimensions_cm);
+  const dimsLabel = hasDims ? p.carton_dimensions_cm : null;
   if (!hasCartonQty && !hasDims) {
     return {
       key: "carton_packaging",
@@ -481,4 +477,40 @@ export function computeCatalogueProductReadiness(product: ReadinessProductInput)
     allPass && score >= 90 ? "Catalogue-ready" : hasMissing ? "Not ready" : "Needs attention";
 
   return { score, overallLabel, categories };
+}
+
+/**
+ * DOM id of the editor field that fixes a readiness category's next action.
+ * Used by Catalogue Studio / the editor to scroll + focus the exact missing input.
+ */
+export function readinessActionTargetId(
+  categoryKey: string,
+  nextAction: string | null,
+): string | null {
+  switch (categoryKey) {
+    case "carton_packaging":
+      return nextAction && /carton dimensions/i.test(nextAction)
+        ? "carton-dimensions"
+        : "carton-qty";
+    case "sku":
+      return "sku";
+    case "category":
+    case "subcategory":
+      return "product-category";
+    default:
+      return null;
+  }
+}
+
+/** Scroll the target into view and focus its first input. Safe no-op when absent. */
+export function focusFieldById(id: string): boolean {
+  if (typeof document === "undefined") return false;
+  const el = document.getElementById(id);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const focusable = el.matches("input,select,textarea,button")
+    ? el
+    : el.querySelector<HTMLElement>("input,select,textarea,button");
+  (focusable ?? el).focus({ preventScroll: true });
+  return true;
 }
