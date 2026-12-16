@@ -114,6 +114,7 @@ import {
   type ReadinessResult,
   type ReadinessState,
 } from "@/features/catalogueAiStudio/catalogueProductReadiness";
+import { CATALOGUE_STUDIO_PRODUCT_SELECT } from "@/features/catalogueAiStudio/catalogueProductSelect";
 import {
   lastOpenedProduct,
   parseRecentProductEntries,
@@ -176,44 +177,7 @@ type CatalogueProductStudioProduct = DraftProductInput & {
 // the call site — same established pattern as DataCorrection.tsx — because a literal select
 // string lets Supabase's generated types statically reject any column absent from types.ts, and
 // that check has no way to know types.ts itself is stale.
-const PRODUCT_SELECT = [
-  "id",
-  "product_name",
-  "sku",
-  "category",
-  "subcategory",
-  "description",
-  "short_description",
-  "hero_image_url",
-  "media_status",
-  "mrp",
-  "price_b2b",
-  "b2b_uom",
-  "pack_size",
-  "net_weight_g",
-  "carton_qty",
-  "master_carton_qty",
-  "pcs_per_carton",
-  "moq_text",
-  "moq_value",
-  "moq_uom",
-  "dimension_l_cm",
-  "dimension_w_cm",
-  "dimension_h_cm",
-  "product_dimensions_cm",
-  "carton_dimensions_cm",
-  "cbm",
-  "shelf_life_days",
-  "storage_instructions",
-  "temperature_requirement",
-  "hsn_code",
-  "gst_rate",
-  "is_active",
-  "is_catalogue_ready",
-  "product_class",
-  "main_department",
-  "packaging_code",
-].join(", ");
+const PRODUCT_SELECT = CATALOGUE_STUDIO_PRODUCT_SELECT;
 
 /** Maps the raw price_b2b column onto the shared b2b_price field name every readiness/draft-generator consumer expects. */
 function mapRowFromSupabase(row: Record<string, unknown>): CatalogueProductStudioProduct {
@@ -523,8 +487,26 @@ export default function CatalogueProductStudio() {
       setLoading(false);
     }
     fetchProducts();
+
+    // Edits made elsewhere (Full Editor in another tab, Fast Create, media promotion) must not leave
+    // this list showing old readiness: quietly re-read when the tab becomes visible again.
+    let lastLoadedAt = Date.now();
+    const refreshWhenVisible = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastLoadedAt < 15_000) return;
+      lastLoadedAt = Date.now();
+      const { data, error: queryError } = await supabase
+        .from("products")
+        .select(PRODUCT_SELECT)
+        .order("product_name", { ascending: true });
+      if (cancelled || queryError || !data) return;
+      setProducts((data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase));
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
     };
   }, []);
 

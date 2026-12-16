@@ -58,6 +58,7 @@ import { isSupersededById } from "@/features/productAuthority/requestRace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
 import { heroUrlWritePayload } from "@/lib/productImage";
+import { writeFailure } from "@/lib/verifiedWrite";
 
 const MEDIA_TYPES = [
   "raw_photo",
@@ -715,11 +716,13 @@ export function ProductMediaUploader({
 
     const requestProductId = productId;
     const operationId = beginProductMediaOperation(requestProductId);
-    const { error } = await supabase
+    const clearResult = await supabase
       .from("products")
       .update(heroUrlWritePayload(null))
-      .eq("id", productId);
-    if (error) return toast.error(error.message);
+      .eq("id", productId)
+      .select("id");
+    const clearFailure = writeFailure(clearResult);
+    if (clearFailure) return toast.error(clearFailure);
     // This mutation only overrides the `products.hero_image_url` column — it deliberately leaves
     // the underlying product_media row untouched ("the image stays in the gallery"), so a fresh
     // re-derive-from-rows (reconcileProductMediaAuthority) would immediately resurrect the old

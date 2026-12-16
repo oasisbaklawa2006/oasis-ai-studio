@@ -14,6 +14,7 @@ import {
   throwSupabaseAuthorityError,
 } from "@/lib/catalogueAuthority/supabaseAuthorityError";
 import { diagnoseSupabaseFailure } from "@/lib/supabase/diagnostics";
+import { writeFailure } from "@/lib/verifiedWrite";
 import {
   type CatalogueSnapshotJson,
   type CatalogueSyncEventRow,
@@ -285,13 +286,15 @@ export async function updateCatalogueVersionSnapshot(args: {
   };
 
   try {
-    const { error } = await authorityDb
+    const snapshotResult = await authorityDb
       .from("catalogue_versions")
       .update({
         snapshot_json: updated.snapshot_json,
         updated_at: updated.updated_at,
       })
-      .eq("id", args.versionId);
+      .eq("id", args.versionId)
+      .select("id");
+    const error = writeFailure(snapshotResult);
 
     if (!error) {
       setVersionsPersistenceSource(args.productId, "supabase");

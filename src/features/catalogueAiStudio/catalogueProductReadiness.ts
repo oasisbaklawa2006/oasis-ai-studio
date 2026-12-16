@@ -71,6 +71,56 @@ export interface ReadinessProductInput {
   is_catalogue_ready?: boolean | null;
 }
 
+/**
+ * Exhaustive field list for ReadinessProductInput (compile-time checked). Any row handed to
+ * computeCatalogueProductReadiness must be selected with every one of these columns, otherwise a
+ * column that exists in the database reads as blank and drags the score down.
+ */
+const READINESS_INPUT_FIELDS: Record<keyof ReadinessProductInput, true> = {
+  product_name: true,
+  description: true,
+  short_description: true,
+  sku: true,
+  category: true,
+  subcategory: true,
+  hero_image_url: true,
+  mrp: true,
+  b2b_price: true,
+  pack_size: true,
+  net_weight_g: true,
+  carton_qty: true,
+  master_carton_qty: true,
+  pcs_per_carton: true,
+  carton_dimensions_cm: true,
+  product_dimensions_cm: true,
+  dimension_l_cm: true,
+  dimension_w_cm: true,
+  dimension_h_cm: true,
+  moq_text: true,
+  moq_value: true,
+  moq_uom: true,
+  moq_rule_type: true,
+  increment_value: true,
+  increment_uom: true,
+  fixed_carton_required: true,
+  carton_uom: true,
+  master_carton_uom: true,
+  private_label_allowed: true,
+  private_label_moq: true,
+  private_label_moq_uom: true,
+  product_class: true,
+  main_department: true,
+  shelf_life_days: true,
+  storage_instructions: true,
+  hsn_code: true,
+  gst_rate: true,
+  is_active: true,
+  is_catalogue_ready: true,
+};
+export const READINESS_INPUT_COLUMNS = Object.keys(
+  READINESS_INPUT_FIELDS,
+) as (keyof ReadinessProductInput)[];
+
 const STATE_POINTS: Record<ReadinessState, number> = { pass: 2, warn: 1, missing: 0 };
 
 function buildIdentity(p: ReadinessProductInput): ReadinessCategory {
