@@ -167,7 +167,7 @@ describe("custom options store", () => {
     addCustomOption("product_type", { v: "halwa", label: "halwa" }, st);
     expect(readCustomOptions("product_type", st)).toHaveLength(1);
     expect(
-      mergeOptions([{ v: "Baklawa" }], readCustomOptions("product_type", st)).map((o) => o.v),
+      mergeOptions([{ v: "Baklawa", label: "Baklawa" }], readCustomOptions("product_type", st)).map((o) => o.v),
     ).toEqual(["Baklawa", "Halwa"]);
     expect(readCustomOptions("other", st)).toEqual([]);
   });
