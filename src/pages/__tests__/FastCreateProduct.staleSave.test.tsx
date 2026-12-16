@@ -273,7 +273,12 @@ describe("FastCreateProduct stale save vs. intake draft replacement", () => {
       finishSave({ id: "product-1", sku: "SKU-ORIGINAL" });
     });
     await flush();
-    expect(h.navigate).toHaveBeenCalledWith("/products/product-1");
+    // A confirmation with direct actions replaces the automatic jump.
+    expect(h.navigate).not.toHaveBeenCalled();
+    const panel = document.querySelector('[aria-label="Submission confirmation"]');
+    expect(panel?.textContent).toContain("Product draft created");
+    expect(panel?.querySelector('a[href="/products/product-1"]')).not.toBeNull();
+    expect(panel?.querySelector('a[href="/approvals"]')).not.toBeNull();
     expect(sessionStorage.getItem(FAST_CREATE_DRAFT_STORAGE_KEY)).toBeNull();
     expect(h.toast.success).toHaveBeenCalledTimes(1);
   });
@@ -292,7 +297,7 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     h.enrich.mockReturnValue(enrich.promise);
 
     await act(async () => {
-      buttonByText("Generate suggestions", host).click();
+      buttonByText("Fill defaults (offline)", host).click();
     });
     await flush();
     expect(h.enrich).toHaveBeenCalledTimes(1);
@@ -316,7 +321,7 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     expect(h.requireSku).not.toHaveBeenCalled();
     expect(h.toast.success).not.toHaveBeenCalled();
     // The replacement draft's own Generate button is usable again.
-    expect(buttonByText("Generate suggestions", host).disabled).toBe(false);
+    expect(buttonByText("Fill defaults (offline)", host).disabled).toBe(false);
   });
 
   it("a stale Refresh SKU cannot write its SKU into the replacement draft", async () => {
@@ -325,7 +330,7 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     h.requireSku.mockReturnValue(sku.promise);
 
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     expect(h.requireSku).toHaveBeenCalledTimes(1);
@@ -348,7 +353,7 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     h.requireSku.mockReturnValue(sku.promise);
 
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     await act(async () => {
@@ -417,7 +422,7 @@ describe("FastCreateProduct async handlers still work when the draft is unchange
     h.requireSku.mockResolvedValue({ sku: "SKU-GENERATED" });
 
     await act(async () => {
-      buttonByText("Generate suggestions", host).click();
+      buttonByText("Fill defaults (offline)", host).click();
     });
     await flush();
     await flush();
@@ -426,7 +431,7 @@ describe("FastCreateProduct async handlers still work when the draft is unchange
     expect(kept?.suggestions).not.toBeNull();
     expect(kept?.resolvedSku).toBe("SKU-GENERATED");
     expect(h.toast.success).toHaveBeenCalledWith("Suggestions ready — review, edit, and create.");
-    expect(buttonByText("Generate suggestions", host).disabled).toBe(false);
+    expect(buttonByText("Fill defaults (offline)", host).disabled).toBe(false);
   });
 
   it("submits a product without a legacy URL and opens its photo continuation", async () => {
@@ -436,7 +441,13 @@ describe("FastCreateProduct async handlers still work when the draft is unchange
       finishSave({ draft: true, draftId: "new-draft", alreadyPending: false });
     });
     await flush();
-    expect(h.navigate).toHaveBeenCalledWith("/products/new/fast/media?draft=new-draft");
+    const panel = document.querySelector('[aria-label="Submission confirmation"]');
+    expect(panel?.textContent).toContain("Draft saved to Approval Queue");
+    expect(panel?.querySelector('a[href="/approvals"]')).not.toBeNull();
+    expect(panel?.querySelector('a[href="/admin/catalogue-product-studio"]')).not.toBeNull();
+    expect(
+      panel?.querySelector('a[href="/products/new/fast/media?draft=new-draft"]'),
+    ).not.toBeNull();
     expect(h.upload).not.toHaveBeenCalled();
   });
 
@@ -511,7 +522,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.requireSku.mockReturnValue(sku.promise);
 
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     await act(async () => {
@@ -535,7 +546,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.requireSku.mockReturnValue(sku.promise);
 
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     await act(async () => {
@@ -558,7 +569,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.requireSku.mockReturnValueOnce(stale.promise).mockResolvedValueOnce({ sku: "SKU-NEWER" });
 
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     await act(async () => {
@@ -566,7 +577,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     });
     await flush();
     await act(async () => {
-      buttonByText("Refresh SKU", host).click();
+      buttonByText("Refresh code", host).click();
     });
     await flush();
     expect(loadFastCreateDraft()?.resolvedSku).toBe("SKU-NEWER");
@@ -620,7 +631,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.enrich.mockReturnValue(enrich.promise);
 
     await act(async () => {
-      buttonByText("Generate suggestions", host).click();
+      buttonByText("Fill defaults (offline)", host).click();
     });
     await flush();
     await act(async () => {
@@ -638,7 +649,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     expect(h.requireSku).not.toHaveBeenCalled();
     expect(h.toast.success).not.toHaveBeenCalled();
     expect(h.toast.info).toHaveBeenCalledWith(expect.stringMatching(/discarded/i));
-    expect(buttonByText("Generate suggestions", host).disabled).toBe(false);
+    expect(buttonByText("Fill defaults (offline)", host).disabled).toBe(false);
   });
 
   it("Generate drops suggestions when the category changed while they were generating", async () => {
@@ -647,7 +658,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.enrich.mockReturnValue(enrich.promise);
 
     await act(async () => {
-      buttonByText("Generate suggestions", host).click();
+      buttonByText("Fill defaults (offline)", host).click();
     });
     await flush();
     await act(async () => {
@@ -670,7 +681,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     h.requireSku.mockReturnValue(sku.promise);
 
     await act(async () => {
-      buttonByText("Generate suggestions", host).click();
+      buttonByText("Fill defaults (offline)", host).click();
     });
     await flush();
     expect(h.requireSku).toHaveBeenCalledTimes(1);
@@ -684,7 +695,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     await flush();
 
     expect(h.toast.success).not.toHaveBeenCalled();
-    expect(buttonByText("Generate suggestions", host).disabled).toBe(false);
+    expect(buttonByText("Fill defaults (offline)", host).disabled).toBe(false);
     expect(loadFastCreateDraft()?.productName).toBe("Edited during SKU step");
   });
 

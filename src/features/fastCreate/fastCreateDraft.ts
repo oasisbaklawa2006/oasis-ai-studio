@@ -28,6 +28,14 @@ export const FAST_CREATE_PRODUCT_LINES = FAST_CREATE_CATEGORIES.filter(
   ({ key }) => key !== "other",
 );
 
+export type PackContentUnit = "pcs" | "g" | "kg";
+
+export const PACK_CONTENT_UNITS: { key: PackContentUnit; label: string }[] = [
+  { key: "pcs", label: "Pieces" },
+  { key: "g", label: "Grams (g)" },
+  { key: "kg", label: "Kilograms (kg)" },
+];
+
 export type FastCreateDraftSnapshot = {
   productName: string;
   categoryKey: FastCreateCategoryKey | "";
@@ -35,6 +43,8 @@ export type FastCreateDraftSnapshot = {
   packagingCode: string | null;
   packagingLabel: string | null;
   qtyPerPack: string;
+  /** What the pack-content quantity counts: pieces, grams or kilograms. */
+  packContentUnit: PackContentUnit;
   mrp: string;
   b2bPrice: string;
   b2bEnabled: boolean;
@@ -57,6 +67,7 @@ export function emptyFastCreateDraft(): FastCreateDraftSnapshot {
     packagingCode: null,
     packagingLabel: null,
     qtyPerPack: "",
+    packContentUnit: "pcs",
     mrp: "",
     b2bPrice: "",
     b2bEnabled: false,
@@ -127,6 +138,33 @@ export function validFastCreatePieceCount(value: unknown): boolean {
   return Number.isSafeInteger(parsed) && parsed > 0;
 }
 
+function allDigits(text: string): boolean {
+  return [...text].every((char) => char >= "0" && char <= "9");
+}
+
+/** "500", "0.25" and ".5" are plain decimals; "5.", ".", "1e3" and "-2" are not. */
+function isPlainPositiveDecimalText(text: string): boolean {
+  const dot = text.indexOf(".");
+  if (dot === -1) return text.length > 0 && allDigits(text);
+  const fraction = text.slice(dot + 1);
+  return allDigits(text.slice(0, dot)) && fraction.length > 0 && allDigits(fraction);
+}
+
+/** Pack-content quantity: whole pieces, or a positive plain decimal for grams / kilograms. */
+export function validFastCreatePackQuantity(
+  value: unknown,
+  unit: PackContentUnit = "pcs",
+): boolean {
+  if (unit === "pcs") return validFastCreatePieceCount(value);
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 32) return false;
+  // Plain decimal only (no exponent, sign, hex): digits, optionally one dot with digits after it.
+  if (!isPlainPositiveDecimalText(trimmed)) return false;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 && Number.isFinite(parsed * 1000);
+}
+
 /** Fast Create build-meter categories — required set adapts to the selected sale type. */
 export function fastCreateReadinessCategories(
   draft: FastCreateDraftSnapshot,
@@ -167,12 +205,16 @@ export function fastCreateReadinessCategories(
   }
 
   if (req.requiresQtyPerPack) {
-    const valid = validFastCreatePieceCount(draft.qtyPerPack);
+    const valid = validFastCreatePackQuantity(draft.qtyPerPack, draft.packContentUnit);
     categories.push({
       key: "qty_per_pack",
-      label: "Qty per pack",
+      label: "Pack content",
       state: valid ? "pass" : "missing",
-      nextAction: valid ? null : "Enter a positive whole number of pieces per pack.",
+      nextAction: valid
+        ? null
+        : draft.packContentUnit === "pcs"
+          ? "Enter a positive whole number of pieces per pack."
+          : "Enter the pack weight as a positive number (e.g. 500).",
     });
   }
 
@@ -243,8 +285,10 @@ export function fastCreateFormPatchFromDraft(
 
   const productClass = productClassForSaleType(draft.saleType);
   const requirements = getSaleTypeRequirements(draft.saleType, { b2bEnabled: draft.b2bEnabled });
-  const hasVisiblePieceCount =
-    requirements.requiresQtyPerPack && validFastCreatePieceCount(draft.qtyPerPack);
+  const unit = draft.packContentUnit;
+  const hasVisibleContent =
+    requirements.requiresQtyPerPack && validFastCreatePackQuantity(draft.qtyPerPack, unit);
+  const hasVisiblePieceCount = hasVisibleContent && unit === "pcs";
   if (productClass) patch.product_class = productClass;
   // Legacy session URLs and suggestion fields are not approved media authority.
   delete patch.hero_image_url;
@@ -255,6 +299,14 @@ export function fastCreateFormPatchFromDraft(
   // Never pass hidden or fractional values into the canonical pieces-per-pack column.
   if (hasVisiblePieceCount) patch.pcs_per_pack = String(Number(draft.qtyPerPack));
   else delete patch.pcs_per_pack;
+  if (hasVisibleContent) {
+    // Explicit unit travels with the quantity; a weight is never read as a piece count.
+    patch.qty_per_pack = String(Number(draft.qtyPerPack));
+    patch.qty_content_uom = unit;
+    if (unit !== "pcs") {
+      patch.net_weight_g = String(Number(draft.qtyPerPack) * (unit === "kg" ? 1000 : 1));
+    }
+  }
   if (draft.mrp && Number(draft.mrp) > 0) patch.mrp = draft.mrp;
   if (draft.b2bPrice && Number(draft.b2bPrice) > 0) patch.b2b_price = draft.b2bPrice;
   if (draft.editedDescription?.trim()) {
@@ -266,7 +318,10 @@ export function fastCreateFormPatchFromDraft(
     String(patch.primary_uom ?? "box"),
     draft.packagingLabel,
   );
-  if (labelStarter) patch.pack_size = labelStarter;
+  if (hasVisibleContent && unit !== "pcs") {
+    const pack = draft.packagingLabel?.trim();
+    patch.pack_size = `${Number(draft.qtyPerPack)} ${unit}${pack ? ` · ${pack}` : ""}`;
+  } else if (labelStarter) patch.pack_size = labelStarter;
   else if (
     !hasVisiblePieceCount &&
     typeof patch.pack_size === "string" &&
