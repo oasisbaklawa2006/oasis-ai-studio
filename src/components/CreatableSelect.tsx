@@ -1,5 +1,5 @@
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -100,7 +100,12 @@ export function CreatableSelect({
     setError(null);
   };
 
+  // A create request only gets to change the selection if nothing else was picked meanwhile.
+  const selectionEpoch = useRef(0);
+  const inFlight = useRef(false);
+
   const pick = (o: CreatableOption) => {
+    selectionEpoch.current += 1;
     onChange(o.v, o);
     setOpen(false);
     reset();
@@ -108,7 +113,9 @@ export function CreatableSelect({
 
   const add = async () => {
     const label = query.trim().replace(/\s+/g, " ");
-    if (!label) return;
+    if (!label || inFlight.current) return;
+    inFlight.current = true;
+    const epoch = selectionEpoch.current;
     setBusy(true);
     setError(null);
     try {
@@ -121,12 +128,15 @@ export function CreatableSelect({
       }
       const created = result ?? { v: label, label };
       if (persistKey) setStored(addCustomOption(persistKey, created));
-      onChange(created.v, created);
+      // The option now exists and stays in the list, but it must not replace a choice staff made
+      // while the request was running.
+      if (epoch === selectionEpoch.current) onChange(created.v, created);
       setOpen(false);
       reset();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not add this option. Please try again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -137,6 +147,8 @@ export function CreatableSelect({
       onOpenChange={(o) => {
         setOpen(o);
         if (!o) reset();
+        // Other selectors may have added options under the same key since this one mounted.
+        else if (persistKey) setStored(readCustomOptions(persistKey));
       }}
     >
       <PopoverTrigger asChild>
@@ -217,6 +229,7 @@ export function CreatableSelect({
           <button
             type="button"
             className="mt-2 flex w-full items-center gap-2 rounded border border-primary/40 bg-primary/5 px-2 py-2 text-left text-sm font-medium hover:bg-primary/10"
+            disabled={busy}
             onClick={() => {
               if (similar.length) setConfirming(true);
               else void add();

@@ -84,7 +84,7 @@ const Dashboard = () => {
                       <span className="text-left">
                         <span className="block">{action.label}</span>
                         {subtitleForRoute(action.to) && (
-                          <span className="block text-xs font-normal text-muted-foreground">
+                          <span className="block whitespace-normal text-xs font-normal text-muted-foreground">
                             {subtitleForRoute(action.to)}
                           </span>
                         )}

@@ -844,9 +844,11 @@ const ProductEdit = () => {
     if (!focusRequest || tab !== focusRequest.tab) return;
     const target = document.getElementById(focusRequest.field);
     if (target) {
-      const input = target.querySelector<HTMLElement>(
-        'input:not([disabled]):not([type="hidden"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
-      );
+      // Prefer the edit control; help buttons come first in the DOM but are never the target.
+      const input =
+        target.querySelector<HTMLElement>(
+          'input:not([disabled]):not([type="hidden"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), [role="combobox"]:not([disabled])',
+        ) ?? target.querySelector<HTMLElement>("button:not([disabled])");
       (input ?? target).focus();
     }
     setFocusRequest(null);
@@ -1504,6 +1506,10 @@ const ProductEdit = () => {
     [taxonomy, form.category_code, form.division_code],
   );
 
+  // Codes returned by a successful insert. The picker callbacks run from a render that predates
+  // the insert, so they cannot find the new code in their own option lists.
+  const createdCodesRef = useRef(new Map<string, string>());
+
   /** Insert into sku_code_rules when RLS allows; otherwise keep the label as pending review. */
   const createTaxonomyOption = async (
     codeType: "category" | "subcategory" | "packaging",
@@ -1515,6 +1521,7 @@ const ProductEdit = () => {
     const startedFor = editorKeyRef.current;
     try {
       const created = await taxonomy.createRule(codeType, label, form.category_code);
+      createdCodesRef.current.set(`${codeType}:${created.v}`, created.label);
       // The shared rule exists either way; only select it on the product that asked for it.
       return editorKeyRef.current === startedFor ? created : null;
     } catch {
@@ -1529,7 +1536,11 @@ const ProductEdit = () => {
   };
 
   const pickCategory = (code: string, label?: string) => {
-    const known = categoryOptions.find((o) => o.v === code);
+    const known =
+      categoryOptions.find((o) => o.v === code) ??
+      (createdCodesRef.current.has(`category:${code}`)
+        ? { v: code, label: createdCodesRef.current.get(`category:${code}`) ?? code }
+        : undefined);
     const nextLabel = known?.label ?? label ?? code;
     const next: Record<string, unknown> = {
       category_code: known ? code : "",
@@ -1548,12 +1559,18 @@ const ProductEdit = () => {
   };
 
   const pickSubcategory = (code: string, label?: string) => {
-    const known = taxonomy.optionsFor("subcategory").find((o) => o.v === code);
+    const known =
+      taxonomy.optionsFor("subcategory").find((o) => o.v === code) ??
+      (createdCodesRef.current.has(`subcategory:${code}`)
+        ? { v: code, label: createdCodesRef.current.get(`subcategory:${code}`) ?? code }
+        : undefined);
     patch({ subcategory_code: known ? code : "", subcategory: known?.label ?? label ?? code });
   };
 
   const pickPackaging = (code: string) => {
-    const known = packagingOptions.find((o) => o.v === code);
+    const known =
+      packagingOptions.some((o) => o.v === code) ||
+      createdCodesRef.current.has(`packaging:${code}`);
     patch({ packaging_code: known ? code : "" });
   };
 
@@ -1562,6 +1579,11 @@ const ProductEdit = () => {
   };
 
   const [exportEnabled, setExportEnabled] = useState(false);
+  // The disclosure belongs to one product: start closed for each, then open for export data.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: editorKey is the trigger
+  useEffect(() => {
+    setExportEnabled(false);
+  }, [editorKey]);
   // Reveal export logistics for products that already carry export data.
   useEffect(() => {
     if (
@@ -1613,7 +1635,10 @@ const ProductEdit = () => {
   const onUomChange = (field: string, basisField: string, value: string) => {
     const next: Record<string, unknown> = { [field]: value };
     const basis = String(form[basisField] ?? "").trim();
-    if (value && (!basis || basis.startsWith("per "))) next[basisField] = `per ${value}`;
+    const previousUom = String(form[field] ?? "").trim();
+    // Only a blank basis, or one this editor generated for the previous UOM, is replaced.
+    const isAutomatic = !basis || (previousUom !== "" && basis === `per ${previousUom}`);
+    if (value && isAutomatic) next[basisField] = `per ${value}`;
     patch(next);
   };
 
@@ -2856,7 +2881,7 @@ const ProductEdit = () => {
                         patch({
                           ...filled,
                           primary_pack_type: v,
-                          primary_pack_uom: mappedUom,
+                          primary_pack_uom: mappedUom || form.primary_pack_uom || "",
                           moq_uom: form.moq_uom || mappedUom,
                           increment_uom: form.increment_uom || mappedUom,
                         });
@@ -3224,6 +3249,7 @@ const ProductEdit = () => {
                     <div className="grid sm:grid-cols-3 gap-4">
                       <Field label="Carton qty">
                         <Input
+                          id="carton-qty"
                           aria-label="Carton qty"
                           type="number"
                           value={form.carton_qty ?? ""}

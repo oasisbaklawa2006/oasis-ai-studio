@@ -22,3 +22,11 @@ describe("safeImageSrc", () => {
     }
   });
 });
+
+describe("safeImageSrc — valid apostrophes", () => {
+  it("keeps apostrophes in http(s) paths", () => {
+    expect(safeImageSrc("https://cdn.example.com/o'brien.jpg")).toBe(
+      "https://cdn.example.com/o'brien.jpg",
+    );
+  });
+});

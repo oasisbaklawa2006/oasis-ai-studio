@@ -37,6 +37,7 @@ interface Props {
  */
 export function SkuBuilder({ value, canOverride, productClass, productId, onChange }: Props) {
   const [divisions, setDivisions] = useState<string[]>([]);
+  const [customLinks, setCustomLinks] = useState<Map<string, string>>(new Map());
   const [rulesLoaded, setRulesLoaded] = useState(false);
   const [rulesCount, setRulesCount] = useState(0);
   const [overriding, setOverriding] = useState(false);
@@ -49,6 +50,8 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
   // A result that arrives after the operator opened a different product must never be applied to
   // it. The editor session is identified by the saved product id (null for a new product).
   const sessionRef = useRef<string | null>(productId ?? null);
+  const choicesRef = useRef("");
+  choicesRef.current = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
   useEffect(() => {
     sessionRef.current = productId ?? null;
     setOverriding(false);
@@ -59,6 +62,17 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
   useEffect(() => {
     void fetchActiveSkuCodeRules().then(({ rules }) => {
       setDivisions(rules.filter((r) => r.code_type === "division").map((r) => r.code));
+      // Custom subcategories are linked to their category through the rule description.
+      setCustomLinks(
+        new Map(
+          rules.flatMap((r) => {
+            const linked = /^category:(.+)$/i.exec(String(r.description ?? ""))?.[1];
+            return r.code_type === "subcategory" && linked
+              ? [[r.code.toUpperCase(), linked.toUpperCase()] as [string, string]]
+              : [];
+          }),
+        ),
+      );
       setRulesCount(rules.length);
       setRulesLoaded(true);
     });
@@ -71,13 +85,20 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     subcategory_code: value.subcategory_code ?? null,
     packaging_code: value.packaging_code ?? null,
   });
-  const taxonomyInvalid = invalidSkuTaxonomyMessage({
-    category_code: value.category_code,
-    subcategory_code: value.subcategory_code,
-    packaging_code: value.packaging_code,
-    division_code: division,
-    product_class: effectiveProductClass,
-  });
+  const linkedCategory = customLinks.get(String(value.subcategory_code ?? "").toUpperCase());
+  const isLinkedCustomSubcategory =
+    !!linkedCategory && linkedCategory === String(value.category_code ?? "").toUpperCase();
+  // An approved custom subcategory linked to this category is valid even though the built-in
+  // map does not list it.
+  const taxonomyInvalid = isLinkedCustomSubcategory
+    ? null
+    : invalidSkuTaxonomyMessage({
+        category_code: value.category_code,
+        subcategory_code: value.subcategory_code,
+        packaging_code: value.packaging_code,
+        division_code: division,
+        product_class: effectiveProductClass,
+      });
   const rulesMissing = rulesLoaded && rulesCount === 0;
   const divisionMissing = missing.length === 0 && !division;
   const blockedReason = rulesMissing
@@ -92,6 +113,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
   const generate = async () => {
     if (!canGenerate || !division) return;
     const startedFor = sessionRef.current;
+    const startedChoices = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc("generate_oasis_sku", {
@@ -101,6 +123,11 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
         _packaging_code: value.packaging_code as string,
       });
       if (sessionRef.current !== startedFor) return;
+      if (choicesRef.current !== startedChoices) {
+        return toast.info(
+          "Your choices changed while the SKU was being created. Generate it again.",
+        );
+      }
       if (error) return toast.error(plainSkuError(error));
       onChange({
         sku: data,

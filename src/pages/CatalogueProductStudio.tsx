@@ -510,6 +510,8 @@ export default function CatalogueProductStudio() {
         .order("product_name", { ascending: true });
       if (cancelled || seq !== requestSeq || queryError || !data) return;
       const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
+      // A successful refresh also recovers from an earlier failed load.
+      setError(null);
       setProducts((previous) => {
         const previousById = new Map(previous.map((row) => [row.id, row]));
         return fresh.map((row) => {

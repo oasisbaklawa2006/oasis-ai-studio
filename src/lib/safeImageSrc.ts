@@ -4,7 +4,7 @@
  * malformed input) returns null so the caller can render a placeholder.
  */
 const SAFE_IMAGE_URL =
-  /^(?:https?:\/\/[^\s"'<>]+|blob:[^\s"'<>]+|\/(?!\/)[^\s"'<>]*|data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+)$/i;
+  /^(?:https?:\/\/[^\s"<>]+|blob:[^\s"<>]+|\/(?!\/)[^\s"<>]*|data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+)$/i;
 
 export function safeImageSrc(value: string | null | undefined): string | null {
   const raw = (value ?? "").trim();

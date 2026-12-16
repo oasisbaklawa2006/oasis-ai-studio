@@ -11,7 +11,8 @@ export type AiAvailability = {
 
 /** `permission`: true/false when known, null while loading or unverifiable. */
 export function evaluateAiAvailability(input: {
-  permission: boolean | null;
+  /** true/false when known, null while loading, "error" when the check itself failed. */
+  permission: boolean | null | "error";
   identityComplete: boolean;
   missingIdentityLabels?: string[];
 }): AiAvailability {
@@ -42,6 +43,13 @@ export function evaluateAiAvailability(input: {
     return {
       enabled: false,
       reason: `Complete Step 1 first.${missing}`,
+      checklist,
+    };
+  }
+  if (input.permission === "error") {
+    return {
+      enabled: false,
+      reason: "We could not verify your AI access. Reload the page to try again.",
       checklist,
     };
   }

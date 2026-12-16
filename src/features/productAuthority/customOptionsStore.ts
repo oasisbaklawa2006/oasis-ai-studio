@@ -19,22 +19,27 @@ const defaultStorage = (): StorageLike | null => {
   }
 };
 
+/** Options created this session, kept even when persistent storage is unavailable or full. */
+const sessionOptions = new Map<string, CustomOption[]>();
+
 export function readCustomOptions(
   field: string,
   storage: StorageLike | null = defaultStorage(),
 ): CustomOption[] {
-  if (!storage) return [];
+  const session = sessionOptions.get(field) ?? [];
+  if (!storage) return session;
   try {
     const raw = storage.getItem(PREFIX + field);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
+    const stored = Array.isArray(parsed)
       ? parsed.filter(
           (o): o is CustomOption =>
             !!o && typeof o.v === "string" && typeof o.label === "string" && o.v.length > 0,
         )
       : [];
+    return mergeOptions(stored, session);
   } catch {
-    return [];
+    return session;
   }
 }
 
@@ -47,6 +52,7 @@ export function addCustomOption(
   const current = readCustomOptions(field, storage);
   if (current.some((o) => o.v.toLowerCase() === option.v.toLowerCase())) return current;
   const next = [...current, option];
+  sessionOptions.set(field, next);
   try {
     storage?.setItem(PREFIX + field, JSON.stringify(next));
   } catch {

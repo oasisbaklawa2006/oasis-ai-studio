@@ -197,3 +197,31 @@ describe("scoped subcategories", () => {
     expect(scopeSubcategories(rules, "")).toEqual([]);
   });
 });
+
+describe("review follow-ups", () => {
+  it("large pieces-per-kg values do not conflict with their own generated weight", async () => {
+    const { reciprocalConflict: conflict, reciprocalPatch: patch } = await import(
+      "./unitConversion"
+    );
+    const generated = patch("pieces_per_kg", "8000");
+    expect(generated.approximate_piece_weight_g).toBe("0.13");
+    expect(conflict("8000", generated.approximate_piece_weight_g)).toBeNull();
+    expect(patch("pieces_per_kg", "55").approximate_piece_weight_g).toBe("18.18");
+  });
+
+  it("keeps session options when persistent storage is unavailable", async () => {
+    const { addCustomOption, readCustomOptions } = await import("./customOptionsStore");
+    addCustomOption("sess-field", { v: "A", label: "A" }, null);
+    addCustomOption("sess-field", { v: "B", label: "B" }, null);
+    expect(readCustomOptions("sess-field", null).map((o) => o.v)).toEqual(["A", "B"]);
+  });
+
+  it("distinguishes a failed AI permission check from a pending one", () => {
+    expect(evaluateAiAvailability({ permission: "error", identityComplete: true }).reason).toMatch(
+      /could not verify/i,
+    );
+    expect(evaluateAiAvailability({ permission: null, identityComplete: true }).reason).toMatch(
+      /checking/i,
+    );
+  });
+});

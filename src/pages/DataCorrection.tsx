@@ -19,7 +19,7 @@ import {
   Pencil,
   Tag as TagIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
@@ -89,7 +89,17 @@ const DataCorrection = () => {
     localStorage.setItem(REVIEW_KEY, JSON.stringify(r));
   };
 
+  const mountedRef = useRef(true);
+  const loadSeq = useRef(0);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setQueryError(null);
 
@@ -97,6 +107,9 @@ const DataCorrection = () => {
       .from("products")
       .select("*")
       .order("name", { ascending: true });
+
+    // Only the newest request on a still-mounted page may update state.
+    if (!mountedRef.current || seq !== loadSeq.current) return;
 
     if (error) {
       setQueryError(error.message);
@@ -182,6 +195,7 @@ const DataCorrection = () => {
       return;
     }
 
+    if (!mountedRef.current) return;
     toast.success("PDF image cleared");
     load();
   };
@@ -202,6 +216,7 @@ const DataCorrection = () => {
       return;
     }
 
+    if (!mountedRef.current) return;
     toast.success(p.visible_in_catalog ? "Hidden from catalogue" : "Marked visible in catalogue");
     load();
   };
