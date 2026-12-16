@@ -5,8 +5,9 @@ import {
   latestApprovedHeroUrlFromMediaRows,
   resolveProductHeroUrl,
 } from "@/lib/productImage";
+import { writeFailure } from "@/lib/verifiedWrite";
 import { mediaAssetsFromProductMedia, type ProductMediaRow } from "./mediaAssetsFromForm";
-import { getMediaGovernanceMode, governedRequiredUploaderTypes } from "./mediaGovernanceMode";
+import { governedRequiredUploaderTypes } from "./mediaGovernanceMode";
 import type { MediaAsset } from "./types";
 
 export type DerivedMediaStatus = "approved" | "pending_approval" | "missing";
@@ -100,15 +101,17 @@ export async function syncProductMediaAuthority(
   const media_status = deriveMediaStatusFromRows(rows, { fallbackHeroUrl });
   const hero_image_url = deriveHeroUrlFromMediaRows(rows) ?? fallbackHeroUrl;
 
-  const { error } = await supabase
+  const syncResult = await supabase
     .from("products")
     .update({
       media_status,
       ...heroUrlWritePayload(hero_image_url),
     })
-    .eq("id", productId);
+    .eq("id", productId)
+    .select("id");
 
-  if (error) throw new Error(error.message);
+  const syncFailure = writeFailure(syncResult);
+  if (syncFailure) throw new Error(syncFailure);
 
   return { media_status, hero_image_url };
 }
@@ -140,11 +143,13 @@ export async function applyHeroDesignation(productId: string, heroUrl: string): 
 
   if (match?.id) {
     if (String(match.type ?? "").toLowerCase() !== "hero_image" || !rowIsApproved(match)) {
-      const { error: upErr } = await supabase
+      const upResult = await supabase
         .from("product_media")
         .update({ type: "hero_image", status: "approved" })
-        .eq("id", match.id);
-      if (upErr) throw new Error(upErr.message);
+        .eq("id", match.id)
+        .select("id");
+      const upFailure = writeFailure(upResult);
+      if (upFailure) throw new Error(upFailure);
     }
   } else {
     const insertRes = await insertProductMediaRow({
@@ -172,16 +177,21 @@ export async function repairDirectMasterMediaRows(
   const ids = toRepair.map((r) => r.id).filter(Boolean) as string[];
   if (!ids.length) return rows;
 
-  const { error } = await supabase
+  const repairResult = await supabase
     .from("product_media")
     .update({ status: "approved" })
     .eq("product_id", productId)
-    .in("id", ids);
+    .in("id", ids)
+    .select("id");
 
-  if (error) {
-    if (import.meta.env.DEV) console.warn("[media-authority-repair]", error.message);
+  // Never claim rows are approved locally unless the database actually changed them.
+  const repairFailure = writeFailure(repairResult);
+  if (repairFailure) {
+    if (import.meta.env.DEV) console.warn("[media-authority-repair]", repairFailure);
     return rows;
   }
 
-  return rows.map((r) => (ids.includes(String(r.id)) ? { ...r, status: "approved" } : r));
+  // Only rows the database confirmed as changed are shown as approved.
+  const changed = new Set((repairResult.data ?? []).map((row) => String(row.id)));
+  return rows.map((r) => (changed.has(String(r.id)) ? { ...r, status: "approved" } : r));
 }

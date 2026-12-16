@@ -25,14 +25,17 @@ describe("advanced product editor tabs", () => {
     expect(ADVANCED_PRODUCT_EDIT_TABS).toEqual([
       "private_label",
       "customisation",
-      "dimensions",
       "frozen",
       "bom",
+      "channels",
+      "compliance",
       "ops",
     ]);
-    expect(isAdvancedProductEditTab("dimensions")).toBe(true);
+    // Shipping & Carton is a primary section; blockers deep-link into the drawer and open it.
+    expect(isAdvancedProductEditTab("dimensions")).toBe(false);
     expect(isAdvancedProductEditTab("identity")).toBe(false);
-    expect(isAdvancedProductEditTab("channels")).toBe(false);
-    expect(isAdvancedProductEditTab("compliance")).toBe(false);
+    expect(isAdvancedProductEditTab("uom")).toBe(false);
+    expect(isAdvancedProductEditTab("channels")).toBe(true);
+    expect(isAdvancedProductEditTab("compliance")).toBe(true);
   });
 });

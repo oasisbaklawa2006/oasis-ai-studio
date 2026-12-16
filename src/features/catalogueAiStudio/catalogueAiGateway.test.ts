@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCatalogueContentPrompt,
+  catalogueAiFactsSignature,
   extractJsonObject,
   mapCatalogueAiTone,
   parseChatCompletionStreamText,
@@ -140,5 +141,38 @@ describe("governed catalogue copy grounding (Point 48)", () => {
   it("accepts fact-grounded structured output at the schema boundary", () => {
     const schema = validateAiCatalogueContent(validPayload);
     expect(schema.ok).toBe(true);
+  });
+});
+
+describe("catalogueAiFactsSignature", () => {
+  it("invalidates in-flight responses after any sent fact changes", () => {
+    const facts = {
+      productName: "Coconut Durum",
+      category: "Baklawa",
+      subcategory: "Roll",
+      packSize: "500g",
+      saleTypeLabel: "Retail",
+      storageInstructions: "Keep dry",
+      shelfLifeDays: 90,
+    };
+    const signature = catalogueAiFactsSignature(facts);
+    expect(catalogueAiFactsSignature({ ...facts })).toBe(signature);
+    for (const changed of [
+      { productName: "New title" },
+      { category: "Frozen" },
+      { subcategory: "Square" },
+      { packSize: "1kg" },
+      { saleTypeLabel: "Export" },
+      { storageInstructions: "Keep frozen" },
+      { shelfLifeDays: 30 },
+    ]) {
+      expect(catalogueAiFactsSignature({ ...facts, ...changed })).not.toBe(signature);
+    }
+  });
+
+  it("treats unset and null optional facts identically", () => {
+    expect(catalogueAiFactsSignature({ productName: "Product", storageInstructions: null })).toBe(
+      catalogueAiFactsSignature({ productName: "Product" }),
+    );
   });
 });

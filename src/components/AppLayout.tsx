@@ -27,6 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { modulePurpose } from "@/lib/modulePurpose";
 import { canAccessPage, type PageKey } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { groupByStage, subtitleForRoute } from "@/lib/workflowNav";
 
 /** Approval-surface routes gated by the shared catalogue-reviewer resolver only — see #228. */
 const REVIEWER_GATED_ROUTES = new Set(["/approvals", "/media/review"]);
@@ -126,6 +127,7 @@ export const AppLayout = () => {
         return f.is_enabled || f.is_visible;
       })
     : [];
+  const grouped = groupByStage(items);
   const roleLabel = !rolesReady ? "Loading account role…" : (roles[0] ?? "Role missing");
 
   return (
@@ -150,39 +152,62 @@ export const AppLayout = () => {
           </div>
         </div>
         <nav className="px-3 py-4 space-y-1 flex-1 overflow-y-auto">
-          {items.map(({ to, label, icon: Icon }) => (
-            <div key={to} className="group flex items-center gap-1">
-              <NavLink
-                to={to}
-                end={to === "/"}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
-                    isActive
-                      ? "bg-sidebar-accent text-sidebar-primary font-medium"
-                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                  )
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{label}</span>
-              </NavLink>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`About ${label}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          {[
+            { key: "home", label: null as string | null, items: grouped.home },
+            ...grouped.groups.map((g) => ({
+              key: g.stage,
+              label: g.label as string | null,
+              items: g.items,
+            })),
+          ].map((group) => (
+            <div key={group.key} className="space-y-1">
+              {group.label && (
+                <div className="px-3 pt-3 pb-1 text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/50">
+                  {group.label}
+                </div>
+              )}
+              {group.items.map(({ to, label, icon: Icon }) => (
+                <div key={to} className="group flex items-center gap-1">
+                  <NavLink
+                    to={to}
+                    end={to === "/"}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-primary font-medium"
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                      )
+                    }
                   >
-                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right" className="max-w-72 leading-relaxed">
-                  <p className="font-medium">{label}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{modulePurpose(to)}</p>
-                </TooltipContent>
-              </Tooltip>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate">{label}</span>
+                      {subtitleForRoute(to) && (
+                        <span className="block truncate text-[10px] font-normal text-sidebar-foreground/50">
+                          {subtitleForRoute(to)}
+                        </span>
+                      )}
+                    </span>
+                  </NavLink>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`About ${label}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                      >
+                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-72 leading-relaxed">
+                      <p className="font-medium">{label}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{modulePurpose(to)}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              ))}
             </div>
           ))}
         </nav>

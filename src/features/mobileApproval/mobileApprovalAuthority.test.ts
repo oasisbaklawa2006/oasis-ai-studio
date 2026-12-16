@@ -89,7 +89,7 @@ describe("mobileApprovalAuthority launch boundary (Point 54)", () => {
     ] as const) {
       const result = evaluateLaunchAction(action);
       expect(result.allowed).toBe(false);
-      expect(result.blockReason).toMatch(/Point 54/i);
+      expect(result.blockReason).toMatch(/outside AI Studio/i);
     }
   });
 });

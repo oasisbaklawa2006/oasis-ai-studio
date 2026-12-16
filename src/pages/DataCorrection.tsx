@@ -1,4 +1,5 @@
 import type { Database } from "@/integrations/supabase/types";
+import { writeFailure } from "@/lib/verifiedWrite";
 
 type CorrectionProduct = Database["public"]["Tables"]["products"]["Row"] & {
   price_b2b?: number | null;
@@ -18,7 +19,7 @@ import {
   Pencil,
   Tag as TagIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
@@ -88,7 +89,17 @@ const DataCorrection = () => {
     localStorage.setItem(REVIEW_KEY, JSON.stringify(r));
   };
 
+  const mountedRef = useRef(true);
+  const loadSeq = useRef(0);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setQueryError(null);
 
@@ -96,6 +107,9 @@ const DataCorrection = () => {
       .from("products")
       .select("*")
       .order("name", { ascending: true });
+
+    // Only the newest request on a still-mounted page may update state.
+    if (!mountedRef.current || seq !== loadSeq.current) return;
 
     if (error) {
       setQueryError(error.message);
@@ -170,13 +184,18 @@ const DataCorrection = () => {
   const clearPdfHero = async (p: CorrectionProduct) => {
     if (!confirm("Clear the PDF screenshot used as product image?")) return;
 
-    const { error } = await supabase.from("products").update({ image_url: null }).eq("id", p.id);
-
-    if (error) {
-      toast.error(error.message);
+    const clearResult = await supabase
+      .from("products")
+      .update({ image_url: null })
+      .eq("id", p.id)
+      .select("id");
+    const clearFailure = writeFailure(clearResult);
+    if (clearFailure) {
+      toast.error(clearFailure);
       return;
     }
 
+    if (!mountedRef.current) return;
     toast.success("PDF image cleared");
     load();
   };
@@ -186,16 +205,18 @@ const DataCorrection = () => {
   };
 
   const markCatalogueReady = async (p: CorrectionProduct) => {
-    const { error } = await supabase
+    const visibilityResult = await supabase
       .from("products")
       .update({ visible_in_catalog: !p.visible_in_catalog })
-      .eq("id", p.id);
-
-    if (error) {
-      toast.error(error.message);
+      .eq("id", p.id)
+      .select("id");
+    const visibilityFailure = writeFailure(visibilityResult);
+    if (visibilityFailure) {
+      toast.error(visibilityFailure);
       return;
     }
 
+    if (!mountedRef.current) return;
     toast.success(p.visible_in_catalog ? "Hidden from catalogue" : "Marked visible in catalogue");
     load();
   };

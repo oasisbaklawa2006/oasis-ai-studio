@@ -75,7 +75,7 @@ describe("Point38 transition guards (fail-closed)", () => {
       actorRole: "reviewer",
     });
     expect(result.allowed).toBe(false);
-    expect(result.blockReason).toMatch(/Point 54/i);
+    expect(result.blockReason).toMatch(/outside AI Studio/i);
   });
 
   it("forbids rejected → approved without resubmission", () => {

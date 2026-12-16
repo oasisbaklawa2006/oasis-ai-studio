@@ -71,6 +71,56 @@ export interface ReadinessProductInput {
   is_catalogue_ready?: boolean | null;
 }
 
+/**
+ * Exhaustive field list for ReadinessProductInput (compile-time checked). Any row handed to
+ * computeCatalogueProductReadiness must be selected with every one of these columns, otherwise a
+ * column that exists in the database reads as blank and drags the score down.
+ */
+const READINESS_INPUT_FIELDS: Record<keyof ReadinessProductInput, true> = {
+  product_name: true,
+  description: true,
+  short_description: true,
+  sku: true,
+  category: true,
+  subcategory: true,
+  hero_image_url: true,
+  mrp: true,
+  b2b_price: true,
+  pack_size: true,
+  net_weight_g: true,
+  carton_qty: true,
+  master_carton_qty: true,
+  pcs_per_carton: true,
+  carton_dimensions_cm: true,
+  product_dimensions_cm: true,
+  dimension_l_cm: true,
+  dimension_w_cm: true,
+  dimension_h_cm: true,
+  moq_text: true,
+  moq_value: true,
+  moq_uom: true,
+  moq_rule_type: true,
+  increment_value: true,
+  increment_uom: true,
+  fixed_carton_required: true,
+  carton_uom: true,
+  master_carton_uom: true,
+  private_label_allowed: true,
+  private_label_moq: true,
+  private_label_moq_uom: true,
+  product_class: true,
+  main_department: true,
+  shelf_life_days: true,
+  storage_instructions: true,
+  hsn_code: true,
+  gst_rate: true,
+  is_active: true,
+  is_catalogue_ready: true,
+};
+export const READINESS_INPUT_COLUMNS = Object.keys(
+  READINESS_INPUT_FIELDS,
+) as (keyof ReadinessProductInput)[];
+
 const STATE_POINTS: Record<ReadinessState, number> = { pass: 2, warn: 1, missing: 0 };
 
 function buildIdentity(p: ReadinessProductInput): ReadinessCategory {
@@ -281,14 +331,10 @@ function buildPackSize(p: ReadinessProductInput): ReadinessCategory {
 function buildCartonPackaging(p: ReadinessProductInput): ReadinessCategory {
   const hasCartonQty =
     hasNumber(p.pcs_per_carton) || hasNumber(p.carton_qty) || hasNumber(p.master_carton_qty);
-  const hasDims =
-    hasText(p.carton_dimensions_cm) ||
-    hasText(p.product_dimensions_cm) ||
-    (hasNumber(p.dimension_l_cm) && hasNumber(p.dimension_w_cm) && hasNumber(p.dimension_h_cm));
-  const dimsLabel =
-    (hasText(p.carton_dimensions_cm) ? p.carton_dimensions_cm : null) ??
-    (hasText(p.product_dimensions_cm) ? p.product_dimensions_cm : null) ??
-    (hasDims ? `${p.dimension_l_cm}×${p.dimension_w_cm}×${p.dimension_h_cm} cm` : null);
+  // Shipping carton dimensions only. Consumer product dimensions (product_dimensions_cm and
+  // dimension_l/w/h_cm) describe the pack itself and must never satisfy carton readiness.
+  const hasDims = hasText(p.carton_dimensions_cm);
+  const dimsLabel = hasDims ? p.carton_dimensions_cm : null;
   if (!hasCartonQty && !hasDims) {
     return {
       key: "carton_packaging",
@@ -481,4 +527,40 @@ export function computeCatalogueProductReadiness(product: ReadinessProductInput)
     allPass && score >= 90 ? "Catalogue-ready" : hasMissing ? "Not ready" : "Needs attention";
 
   return { score, overallLabel, categories };
+}
+
+/**
+ * DOM id of the editor field that fixes a readiness category's next action.
+ * Used by Catalogue Studio / the editor to scroll + focus the exact missing input.
+ */
+export function readinessActionTargetId(
+  categoryKey: string,
+  nextAction: string | null,
+): string | null {
+  switch (categoryKey) {
+    case "carton_packaging":
+      return nextAction && /carton dimensions/i.test(nextAction)
+        ? "carton-dimensions"
+        : "carton-qty";
+    case "sku":
+      return "sku";
+    case "category":
+    case "subcategory":
+      return "product-category";
+    default:
+      return null;
+  }
+}
+
+/** Scroll the target into view and focus its first input. Safe no-op when absent. */
+export function focusFieldById(id: string): boolean {
+  if (typeof document === "undefined") return false;
+  const el = document.getElementById(id);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const focusable = el.matches("input,select,textarea,button")
+    ? el
+    : el.querySelector<HTMLElement>("input,select,textarea,button");
+  (focusable ?? el).focus({ preventScroll: true });
+  return true;
 }

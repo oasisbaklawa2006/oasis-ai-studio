@@ -70,7 +70,7 @@ const PHASE_LABEL: Record<ProductWorkflowPhaseWithPublication, string> = {
   submitted: "Submitted for review",
   approved: "Approved",
   rejected: "Rejected — correction required",
-  published: "Published (Point 54)",
+  published: "Published",
 };
 
 /** Allowed canonical transitions keyed by action. */
@@ -176,7 +176,7 @@ export function evaluateWorkflowTransition(
     return {
       allowed: false,
       toPhase: null,
-      blockReason: "Publication is Point 54 authority — AI Studio cannot publish directly.",
+      blockReason: "Publishing happens outside AI Studio — it cannot publish directly.",
     };
   }
 
@@ -241,14 +241,14 @@ export function evaluateWorkflowTransition(
 
     case "create_new_version":
       if (from !== "approved" && from !== "rejected") {
-        return blocked(
-          "New versions may only start from an approved or rejected terminal state (Point 39 boundary).",
-        );
+        return blocked("New versions may only start from an approved or rejected terminal state.");
       }
       return allowed(targetPhase);
 
     default:
-      return blocked(`Action ${ctx.action} is not supported in Point 38 scope.`);
+      return blocked(
+        `Action ${String((ctx as { action?: unknown }).action)} is not supported here.`,
+      );
   }
 }
 

@@ -104,7 +104,7 @@ const ACCEPTANCE_PRODUCTS: ProductConfig[] = [
     productClass: "semi_prepared_frozen",
     productType: "Kunafa",
     displayCategory: "Kunafa",
-    sku: { division: "FR", category: "KNF", subcategory: "KNF", packaging: "FROZEN" },
+    sku: { division: "AS", category: "KNF", subcategory: "KNF", packaging: "FROZEN" },
     alias: "Cheese Kunafa Frozen",
     aliasSearch: "Cheese Kunafa",
   },
@@ -300,44 +300,46 @@ async function selectField(page: Page, label: string | RegExp, value: string) {
   await sel.selectOption(value);
 }
 
+/**
+ * Governed searchable dropdown (CreatableSelect).
+ * - `code`: pick the option with that stable value (fails if it does not exist; never creates).
+ * - `query` only: pick the first match, or create it with "+ Create" when `allowCreate` is true.
+ */
+async function pickCombo(
+  page: Page,
+  name: string,
+  opts: { query?: string; code?: string; allowCreate?: boolean } = {},
+) {
+  await page.getByRole("combobox", { name, exact: true }).click();
+  if (opts.query) await page.getByLabel(`Search ${name}`).fill(opts.query);
+  const options = page.locator(`ul[aria-label="${name} options"]`);
+  if (opts.code) {
+    const byCode = options.locator(`button[data-option-value="${opts.code}"]`);
+    await expect(byCode, `${name} option ${opts.code} must exist`).toHaveCount(1);
+    await byCode.click();
+    return;
+  }
+  const first = options.locator("button").first();
+  if (await first.count()) {
+    await first.click();
+    return;
+  }
+  if (!opts.allowCreate) throw new Error(`${name}: no option matches "${opts.query ?? ""}"`);
+  await page.getByRole("button", { name: /^\+ Create/ }).click();
+  const confirm = page.getByRole("button", { name: "Create anyway" });
+  if (await confirm.isVisible().catch(() => false)) await confirm.click();
+}
+
+const FAMILY_QUERY: Record<string, string> = {
+  bulk_loose_product: "Countable Bulk",
+  ready_pack: "Ready-to-Sell",
+  gift_hamper: "Gift Boxes",
+  semi_prepared_frozen: "Semi-Processed",
+  packaging_decoration_material: "Packaging & Decorative",
+};
+
 async function skuSection(page: Page) {
   return page.locator(".card-elevated").filter({ hasText: "SKU · System identity" });
-}
-
-async function skuSelect(page: Page, label: string) {
-  const section = await skuSection(page);
-  const sel = section.getByText(label, { exact: true }).locator("..").locator("select");
-  await expect(sel).toHaveCount(1);
-  await expect(sel).toBeVisible();
-  return sel;
-}
-
-async function waitForSkuSelectOptions(page: Page, label: string, timeoutMs = 60_000) {
-  const sel = await skuSelect(page, label);
-  await expect(async () => {
-    const values = await sel
-      .locator("option")
-      .evaluateAll((opts) =>
-        opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v && v.length > 0),
-      );
-    expect(values.length).toBeGreaterThan(0);
-  }).toPass({ timeout: timeoutMs });
-  return sel;
-}
-
-async function selectSkuCode(page: Page, label: string, code: string) {
-  const sel = await waitForSkuSelectOptions(page, label);
-  const values = await sel
-    .locator("option")
-    .evaluateAll((opts) =>
-      opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v && v.length > 0),
-    );
-  const chosen = values.includes(code) ? code : values[0];
-  if (!chosen) {
-    throw new Error(`No ${label} options available (wanted ${code})`);
-  }
-  await sel.selectOption(chosen);
-  await page.waitForTimeout(300);
 }
 
 async function generateSku(page: Page): Promise<string> {
@@ -645,26 +647,20 @@ async function runProductFlow(
       .locator("..")
       .locator("input")
       .fill(cfg.name);
-    await selectField(page, /Product Class/i, cfg.productClass);
-    await page
-      .locator("label", { hasText: /Product Type/i })
-      .locator("..")
-      .locator("input")
-      .fill(cfg.productType);
-    await page
-      .locator("label", { hasText: /Display Category/i })
-      .locator("..")
-      .locator("input")
-      .fill(cfg.displayCategory);
-    await selectField(page, /Main Department/i, "third_party_goods_store");
+    await pickCombo(page, "Product Family", { query: FAMILY_QUERY[cfg.productClass] });
+    await pickCombo(page, "Product Type", { query: cfg.productType, allowCreate: true });
+    await pickCombo(page, "Category", { code: cfg.sku.category });
+    await pickCombo(page, "Subcategory", { code: cfg.sku.subcategory });
+    await pickCombo(page, "Packaging", { code: cfg.sku.packaging });
+    await pickCombo(page, "Main Department", { query: "Third Party" });
     await expect(page.getByText("SKU · System identity")).toBeVisible();
     record("Create product form", true);
 
-    await selectSkuCode(page, "Division", cfg.sku.division);
-    await selectSkuCode(page, "Category", cfg.sku.category);
-    await selectSkuCode(page, "Subcategory", cfg.sku.subcategory);
-    await selectSkuCode(page, "Packaging", cfg.sku.packaging);
     sku = await generateSku(page);
+    // The chosen segments (and the derived division) must be in the generated SKU.
+    expect(sku).toContain(
+      `OAS-${cfg.sku.division}-${cfg.sku.category}-${cfg.sku.subcategory}-${cfg.sku.packaging}-`,
+    );
     record("Generate SKU", true, sku);
 
     await saveProduct(page);

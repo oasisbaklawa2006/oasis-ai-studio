@@ -66,7 +66,7 @@ export function LabelReadinessPanel({
         <div className="space-y-2 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-              Packaging / label hierarchy (Point 37)
+              Packaging / label hierarchy
             </p>
             <Badge
               variant="outline"

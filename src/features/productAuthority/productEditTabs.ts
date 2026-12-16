@@ -24,9 +24,10 @@ export type ProductEditTab = (typeof PRODUCT_EDIT_TABS)[number];
 export const ADVANCED_PRODUCT_EDIT_TABS = [
   "private_label",
   "customisation",
-  "dimensions",
   "frozen",
   "bom",
+  "channels",
+  "compliance",
   "ops",
 ] as const satisfies readonly ProductEditTab[];
 

@@ -21,6 +21,7 @@ import { type FeatureFlag, refreshFeatureFlags, useFeatureFlags } from "@/hooks/
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { PRODUCTION_CAPABILITIES } from "@/lib/productionCapabilities";
+import { writeFailure } from "@/lib/verifiedWrite";
 
 type Integration = {
   integration_key: string;
@@ -139,12 +140,14 @@ const FeatureCard = ({
     setBusy(action);
     const old = f.status;
     const next = { ...patch };
-    const { error } = await supabase
+    const flagResult = await supabase
       .from("feature_flags")
       .update(next)
-      .eq("feature_key", f.feature_key);
-    if (error) {
-      toast.error(error.message);
+      .eq("feature_key", f.feature_key)
+      .select("feature_key");
+    const flagFailure = writeFailure(flagResult);
+    if (flagFailure) {
+      toast.error(flagFailure);
       setBusy(null);
       return;
     }
