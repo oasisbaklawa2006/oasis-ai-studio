@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
+import { MediaPreviewVideo } from "@/components/MediaPreviewVideo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1252,13 +1253,7 @@ export function ProductMediaUploader({
               <div key={m.id} className="relative group rounded-lg overflow-hidden border bg-muted">
                 <div className="aspect-square relative bg-muted">
                   {m.type === "video" ? (
-                    <video
-                      src={m.file_url ?? undefined}
-                      className="w-full h-full object-cover"
-                      controls
-                    >
-                      <track kind="captions" />
-                    </video>
+                    <MediaPreviewVideo url={m.file_url} className="w-full h-full object-cover" />
                   ) : (
                     <MediaPreviewImage
                       url={m.file_url}
