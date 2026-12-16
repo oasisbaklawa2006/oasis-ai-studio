@@ -10,6 +10,7 @@ import {
   plainSkuError,
 } from "@/features/productAuthority/skuSegments";
 import { approvedSkuTaxonomyMessage } from "@/features/productAuthority/skuRuleValidation";
+import { useSaveRequestOwner } from "@/features/productAuthority/useSaveRequestOwner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SkuCodeRule } from "@/lib/skuCodeRules";
 
@@ -55,14 +56,13 @@ export function SkuBuilder({
 
   const effectiveProductClass = productClass ?? value.product_class ?? null;
 
-  // A result that arrives after the operator opened a different product must never be applied to
-  // it. The editor session is identified by the saved product id (null for a new product).
-  const sessionRef = useRef<string | null>(productId ?? null);
+  // A remounted Full Editor session cannot receive a late SKU generation or override result.
+  const beginSkuRequest = useSaveRequestOwner(productId ?? "new");
   const overrideTokenRef = useRef(0);
   const choicesRef = useRef("");
   choicesRef.current = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
   useEffect(() => {
-    sessionRef.current = productId ?? null;
+    setBusy(false);
     setOverriding(false);
     setOverrideSku("");
     setReason("");
@@ -97,7 +97,8 @@ export function SkuBuilder({
 
   const generate = async () => {
     if (!canGenerate || !division) return;
-    const startedFor = sessionRef.current;
+    const request = beginSkuRequest();
+    if (!request) return;
     const startedChoices = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
     setBusy(true);
     try {
@@ -107,7 +108,7 @@ export function SkuBuilder({
         _subcategory_code: value.subcategory_code as string,
         _packaging_code: value.packaging_code as string,
       });
-      if (sessionRef.current !== startedFor) return;
+      if (!request.isCurrent()) return;
       if (choicesRef.current !== startedChoices) {
         return toast.info(
           "Your choices changed while the SKU was being created. Generate it again.",
@@ -123,9 +124,10 @@ export function SkuBuilder({
       });
       toast.success("SKU generated");
     } catch (e) {
-      toast.error(plainSkuError(e));
+      if (request.isCurrent()) toast.error(plainSkuError(e));
     } finally {
-      setBusy(false);
+      if (request.isCurrent()) setBusy(false);
+      request.release();
     }
   };
 
@@ -133,7 +135,8 @@ export function SkuBuilder({
     const next = overrideSku.trim();
     if (!next) return toast.error("Type the new SKU you want to use.");
     if (!reason.trim()) return toast.error("Add a reason so the change can be audited.");
-    const startedFor = sessionRef.current;
+    const request = beginSkuRequest();
+    if (!request) return;
     const token = ++overrideTokenRef.current;
     setBusy(true);
     try {
@@ -143,7 +146,7 @@ export function SkuBuilder({
         .select("id")
         .eq("sku", next)
         .limit(2);
-      if (sessionRef.current !== startedFor || overrideTokenRef.current !== token) return;
+      if (!request.isCurrent() || overrideTokenRef.current !== token) return;
       if (error) return toast.error(plainSkuError(error));
       if ((clash ?? []).some((r) => r.id !== productId)) {
         return toast.error("That SKU is already used by another product. Choose a different one.");
@@ -159,9 +162,12 @@ export function SkuBuilder({
       setReason("");
       toast.success("SKU overridden — remember to save.");
     } catch (e) {
-      toast.error(plainSkuError(e));
+      if (request.isCurrent() && overrideTokenRef.current === token) {
+        toast.error(plainSkuError(e));
+      }
     } finally {
-      setBusy(false);
+      if (request.isCurrent()) setBusy(false);
+      request.release();
     }
   };
 

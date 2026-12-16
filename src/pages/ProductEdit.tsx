@@ -1524,7 +1524,11 @@ const ProductEdit = () => {
       const created = await taxonomy.createRule(codeType, label, parentCategory);
       // The persisted shared rule remains in the taxonomy even if this form moved on.
       if (!request.isCurrent()) return null;
-      createdCodesRef.current.set(`${codeType}:${created.v}`, created.label);
+      const key =
+        codeType === "subcategory"
+          ? `subcategory:${parentCategory}:${created.v}`
+          : `${codeType}:${created.v}`;
+      createdCodesRef.current.set(key, created.label);
       return created;
     } catch {
       if (!request.isCurrent()) return null;
@@ -1562,11 +1566,10 @@ const ProductEdit = () => {
   };
 
   const pickSubcategory = (code: string, label?: string) => {
+    const createdLabel = createdCodesRef.current.get(`subcategory:${form.category_code}:${code}`);
     const known =
       subcategoryOptions.find((o) => o.v === code) ??
-      (createdCodesRef.current.has(`subcategory:${code}`)
-        ? { v: code, label: createdCodesRef.current.get(`subcategory:${code}`) ?? code }
-        : undefined);
+      (createdLabel ? { v: code, label: createdLabel } : undefined);
     patch({ subcategory_code: known ? code : "", subcategory: known?.label ?? label ?? code });
   };
 
