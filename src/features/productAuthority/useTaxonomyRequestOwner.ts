@@ -16,11 +16,12 @@ export function useTaxonomyRequestOwner(sessionKey: string, category: string) {
   };
 
   useLayoutEffect(() => {
+    const pending = requests.current;
     session.current = Symbol(sessionKey);
-    requests.current.clear();
+    pending.clear();
     return () => {
       session.current = null;
-      requests.current.clear();
+      pending.clear();
     };
   }, [sessionKey]);
 
