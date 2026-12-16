@@ -19,6 +19,9 @@ export function fullEditorDeepLink(
 ): string {
   const focus = readinessActionTargetId(categoryKey, nextAction ?? null);
   // Carton dimensions live in the Shipping & Carton section.
-  const tab = focus === "carton-dimensions" ? "dimensions" : fullEditorTabForCategory(categoryKey);
+  const tab =
+    focus === "carton-dimensions" || focus === "carton-qty"
+      ? "dimensions"
+      : fullEditorTabForCategory(categoryKey);
   return `/products/${productId}?tab=${tab}${focus ? `&focus=${focus}` : ""}`;
 }

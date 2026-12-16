@@ -104,7 +104,7 @@ const ACCEPTANCE_PRODUCTS: ProductConfig[] = [
     productClass: "semi_prepared_frozen",
     productType: "Kunafa",
     displayCategory: "Kunafa",
-    sku: { division: "FR", category: "KNF", subcategory: "KNF", packaging: "FROZEN" },
+    sku: { division: "AS", category: "KNF", subcategory: "KNF", packaging: "FROZEN" },
     alias: "Cheese Kunafa Frozen",
     aliasSearch: "Cheese Kunafa",
   },

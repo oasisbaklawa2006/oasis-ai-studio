@@ -50,6 +50,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
   // A result that arrives after the operator opened a different product must never be applied to
   // it. The editor session is identified by the saved product id (null for a new product).
   const sessionRef = useRef<string | null>(productId ?? null);
+  const overrideTokenRef = useRef(0);
   const choicesRef = useRef("");
   choicesRef.current = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
   useEffect(() => {
@@ -59,6 +60,8 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     setReason("");
   }, [productId]);
 
+  // Re-read the rules when the classification changes so a subcategory created in this session is recognised.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: category/subcategory are intentional refetch triggers
   useEffect(() => {
     void fetchActiveSkuCodeRules().then(({ rules }) => {
       setDivisions(rules.filter((r) => r.code_type === "division").map((r) => r.code));
@@ -76,7 +79,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
       setRulesCount(rules.length);
       setRulesLoaded(true);
     });
-  }, []);
+  }, [value.category_code, value.subcategory_code]);
 
   const division = deriveDivisionCode(value.category_code, divisions, value.division_code);
   const missing = missingSkuInputs({
@@ -149,6 +152,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     if (!next) return toast.error("Type the new SKU you want to use.");
     if (!reason.trim()) return toast.error("Add a reason so the change can be audited.");
     const startedFor = sessionRef.current;
+    const token = ++overrideTokenRef.current;
     setBusy(true);
     try {
       // Collision check: another product must not already hold this SKU.
@@ -157,7 +161,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
         .select("id")
         .eq("sku", next)
         .limit(2);
-      if (sessionRef.current !== startedFor) return;
+      if (sessionRef.current !== startedFor || overrideTokenRef.current !== token) return;
       if (error) return toast.error(plainSkuError(error));
       if ((clash ?? []).some((r) => r.id !== productId)) {
         return toast.error("That SKU is already used by another product. Choose a different one.");
@@ -302,6 +306,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
               size="sm"
               variant="ghost"
               onClick={() => {
+                overrideTokenRef.current += 1;
                 setOverriding(false);
               }}
             >

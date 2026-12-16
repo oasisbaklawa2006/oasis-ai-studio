@@ -67,6 +67,8 @@ describe("reciprocal calculator", () => {
     expect(reciprocalConflict("56", "18")).toBeNull();
     expect(reciprocalConflict("3", "300")).toBeNull();
     expect(reciprocalConflict("100", "18")).toMatch(/contradict/);
+    expect(reciprocalConflict("50000", "0.01")).toMatch(/contradict/);
+    expect(reciprocalConflict("8000", "0.13")).toBeNull();
   });
   it("builds the note from verified inputs only", () => {
     expect(buildConversionNote({ pieces_per_kg: 55 })).toBe("Approx. 55 pieces per kg");

@@ -58,7 +58,7 @@ describe("fullEditorDeepLink — action-specific focus", () => {
   it("sends a missing carton quantity to the carton quantity field in the same section", () => {
     expect(
       fullEditorDeepLink("p1", "carton_packaging", "Set pieces/carton or master carton qty."),
-    ).toContain("focus=carton-qty");
+    ).toBe("/products/p1?tab=dimensions&focus=carton-qty");
   });
 
   it("keeps the plain tab link for categories without a dedicated field", () => {

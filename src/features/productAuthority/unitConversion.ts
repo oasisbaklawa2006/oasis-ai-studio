@@ -41,9 +41,10 @@ export function reciprocalConflict(
   const expected = 1000 / g;
   const diff = Math.abs(expected - ppk);
   // pieces/kg is stored rounded to a whole number, so allow half a piece of slack.
-  // The generated weight is rounded to 0.01 g, which matters for very light pieces.
-  const allowed = Math.max(tolerance, 0.005 / g);
-  if (diff <= 0.5 || diff / Math.max(expected, ppk) <= allowed) return null;
+  // The generated weight is rounded to 0.01 g: accept a weight that rounds to the one implied by pieces/kg.
+  const impliedG = 1000 / ppk;
+  const weightRoundsTo = Math.abs(impliedG - g) <= 0.005 + 1e-9;
+  if (diff <= 0.5 || weightRoundsTo || diff / Math.max(expected, ppk) <= tolerance) return null;
   return `Pieces per kg (${ppk}) and grams per piece (${g}) contradict each other — about ${Math.round(expected)} pieces per kg is expected for ${g} g. Change one and the other updates itself.`;
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchActiveSkuCodeRules, type SkuCodeRule } from "@/lib/skuCodeRules";
 import { allowedSubcategoryCodes } from "@/lib/skuTaxonomyMap";
@@ -53,6 +53,14 @@ export function useTaxonomy() {
   const [rules, setRules] = useState<SkuCodeRule[]>([]);
   const [rulesLoaded, setRulesLoaded] = useState(false);
   const [productTypes, setProductTypes] = useState<string[]>([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -117,7 +125,7 @@ export function useTaxonomy() {
         is_active: true,
         description,
       };
-      setRules((prev) => [...prev, row]);
+      if (mountedRef.current) setRules((prev) => [...prev, row]);
       return { v: code, label } satisfies TaxonomyOption;
     },
     [rules],
