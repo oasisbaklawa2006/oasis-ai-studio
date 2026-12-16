@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, Lock, Unlock } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { HelpTip } from "@/components/HelpTip";
 import { Button } from "@/components/ui/button";
@@ -61,12 +61,6 @@ export function SkuBuilder({
   const overrideTokenRef = useRef(0);
   const choicesRef = useRef("");
   choicesRef.current = `${value.category_code}|${value.subcategory_code}|${value.packaging_code}`;
-  useEffect(() => {
-    setBusy(false);
-    setOverriding(false);
-    setOverrideSku("");
-    setReason("");
-  }, [productId]);
 
   // The Full Editor owns the live approved rules, including newly created subcategories.
   // No second fetch or stale cache stands between selecting a rule and generating its SKU.
