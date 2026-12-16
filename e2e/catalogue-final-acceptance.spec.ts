@@ -321,42 +321,6 @@ async function skuSection(page: Page) {
   return page.locator(".card-elevated").filter({ hasText: "SKU · System identity" });
 }
 
-async function skuSelect(page: Page, label: string) {
-  const section = await skuSection(page);
-  const sel = section.getByText(label, { exact: true }).locator("..").locator("select");
-  await expect(sel).toHaveCount(1);
-  await expect(sel).toBeVisible();
-  return sel;
-}
-
-async function waitForSkuSelectOptions(page: Page, label: string, timeoutMs = 60_000) {
-  const sel = await skuSelect(page, label);
-  await expect(async () => {
-    const values = await sel
-      .locator("option")
-      .evaluateAll((opts) =>
-        opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v && v.length > 0),
-      );
-    expect(values.length).toBeGreaterThan(0);
-  }).toPass({ timeout: timeoutMs });
-  return sel;
-}
-
-async function selectSkuCode(page: Page, label: string, code: string) {
-  const sel = await waitForSkuSelectOptions(page, label);
-  const values = await sel
-    .locator("option")
-    .evaluateAll((opts) =>
-      opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v && v.length > 0),
-    );
-  const chosen = values.includes(code) ? code : values[0];
-  if (!chosen) {
-    throw new Error(`No ${label} options available (wanted ${code})`);
-  }
-  await sel.selectOption(chosen);
-  await page.waitForTimeout(300);
-}
-
 async function generateSku(page: Page): Promise<string> {
   const section = await skuSection(page);
   await section.getByRole("button", { name: "Generate SKU" }).click();

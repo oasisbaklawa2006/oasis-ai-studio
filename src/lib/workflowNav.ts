@@ -11,12 +11,7 @@ const WORKFLOW_STAGE_LABELS: Record<WorkflowStage, string> = {
   admin: "Admin & Setup",
 };
 
-const WORKFLOW_STAGE_ORDER: readonly WorkflowStage[] = [
-  "create",
-  "review",
-  "studio",
-  "admin",
-];
+const WORKFLOW_STAGE_ORDER: readonly WorkflowStage[] = ["create", "review", "studio", "admin"];
 
 const STAGE_BY_ROUTE: Record<string, WorkflowStage> = {
   "/products": "create",

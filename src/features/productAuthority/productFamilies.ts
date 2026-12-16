@@ -136,7 +136,6 @@ export function applyFamilyChoice(key: string): { product_class: string; product
   return { product_class: family.productClass, product_family: family.key };
 }
 
-
 /** True only for the seven new-style family keys (legacy text values are never rewritten). */
 export function isV12FamilyKey(value: unknown): value is ProductFamilyKey {
   return typeof value === "string" && BY_KEY.has(value);

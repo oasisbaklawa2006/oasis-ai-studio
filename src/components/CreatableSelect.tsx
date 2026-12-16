@@ -19,9 +19,7 @@ export type CreatableSelectProps = {
    * Called when staff confirm "+ Add New". Return the stored option (e.g. after inserting into a
    * taxonomy table) or nothing to use the typed label as the value. May throw to show the error.
    */
-  onCreate?: (
-    label: string,
-  ) => Promise<CreatableOption | undefined | void> | CreatableOption | undefined | void;
+  onCreate?: (label: string) => Promise<CreatableOption | undefined> | CreatableOption | undefined;
   placeholder?: string;
   ariaLabel: string;
   /** Whether "+ Add New" is offered at all. */
