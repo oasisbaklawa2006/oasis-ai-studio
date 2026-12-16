@@ -19,7 +19,10 @@ describe("live SKU taxonomy", () => {
     const live = mergeSkuRules(existing, [added]);
     expect(approvedSkuTaxonomyMessage(live, input)).toBeNull();
     expect(scopeSubcategories(live, "BKL")).toContainEqual({ v: "CDR", label: "Coconut Durum" });
-    expect(scopeSubcategories(live, "DAT")).not.toContainEqual({ v: "CDR", label: "Coconut Durum" });
+    expect(scopeSubcategories(live, "DAT")).not.toContainEqual({
+      v: "CDR",
+      label: "Coconut Durum",
+    });
     expect(approvedSkuTaxonomyMessage(live, { ...input, category_code: "DAT" })).not.toBeNull();
   });
 

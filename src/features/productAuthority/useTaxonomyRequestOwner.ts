@@ -31,9 +31,9 @@ export function useTaxonomyRequestOwner(sessionKey: string, category: string) {
     }
   }, [category]);
 
-  function begin(type: CodeType) {
+  function begin(type: CodeType, expectedCategory = parent.current) {
     const owner = session.current;
-    if (!owner) return null;
+    if (!owner || (type === "subcategory" && parent.current !== expectedCategory)) return null;
     const request = Symbol(type);
     const startedParent = parentRevision.current;
     requests.current.set(type, request);

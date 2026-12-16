@@ -47,9 +47,9 @@ import { evaluateAiAvailability } from "@/features/catalogueAiStudio/aiAvailabil
 import { fetchActorLabels } from "@/features/catalogueAiStudio/catalogueActorDisplay";
 import {
   CATALOGUE_AI_TONES,
-  catalogueAiFactsSignature,
   type CatalogueAiSourceFacts,
   type CatalogueAiTone,
+  catalogueAiFactsSignature,
   generateCatalogueContentDraft,
 } from "@/features/catalogueAiStudio/catalogueAiGateway";
 import {

@@ -4,12 +4,12 @@ import { toast } from "sonner";
 import { HelpTip } from "@/components/HelpTip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { approvedSkuTaxonomyMessage } from "@/features/productAuthority/skuRuleValidation";
 import {
   deriveDivisionCode,
   missingSkuInputs,
   plainSkuError,
 } from "@/features/productAuthority/skuSegments";
-import { approvedSkuTaxonomyMessage } from "@/features/productAuthority/skuRuleValidation";
 import { useSaveRequestOwner } from "@/features/productAuthority/useSaveRequestOwner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SkuCodeRule } from "@/lib/skuCodeRules";

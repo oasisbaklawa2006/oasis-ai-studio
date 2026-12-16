@@ -1518,7 +1518,7 @@ const ProductEdit = () => {
       throw new Error("Pick a Category first so this subcategory is filed under it.");
     }
     const parentCategory = String(form.category_code ?? "");
-    const request = beginTaxonomyRequest(codeType);
+    const request = beginTaxonomyRequest(codeType, parentCategory);
     if (!request) return null;
     try {
       const created = await taxonomy.createRule(codeType, label, parentCategory);

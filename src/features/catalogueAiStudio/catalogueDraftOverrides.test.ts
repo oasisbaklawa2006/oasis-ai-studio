@@ -100,7 +100,7 @@ describe("selectAiAppliedFields", () => {
     const selected = selectAiAppliedFields(content, keys);
     expect(Object.keys(selected)).toEqual(["catalogue_title"]);
     expect(Object.getPrototypeOf(selected)).toBe(Object.prototype);
-    expect(Object.prototype.hasOwnProperty.call(selected, "__proto__")).toBe(false);
-    expect(Object.prototype.hasOwnProperty.call(selected, "constructor")).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(selected, "__proto__")).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(selected, "constructor")).toBeUndefined();
   });
 });

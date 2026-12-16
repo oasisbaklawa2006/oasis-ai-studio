@@ -16,7 +16,10 @@ export function approvedSkuTaxonomyMessage(
       row.is_active !== false &&
       row.code.toUpperCase() === subcategory,
   );
-  const parent = /^category:(.+)$/i.exec(rule?.description ?? "")?.[1]?.trim().toUpperCase();
+  const parent = /^category:(.+)$/i
+    .exec(rule?.description ?? "")?.[1]
+    ?.trim()
+    .toUpperCase();
   if (parent) {
     return parent === category ? null : "Choose a matching subcategory.";
   }

@@ -26,6 +26,7 @@ it("rejects old creation results after return navigation, new requests, parent c
     expect(first?.isCurrent()).toBe(false);
     const packaging = owner.begin("packaging");
     owner.updateCategory("DAT");
+    expect(owner.begin("subcategory", "BKL")).toBeNull();
     expect(second?.isCurrent()).toBe(false);
     expect(packaging?.isCurrent()).toBe(true);
     await render("a", "DAT");
