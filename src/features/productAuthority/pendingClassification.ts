@@ -33,17 +33,16 @@ export function isStrictEnumField(field: string): boolean {
   return STRICT_ENUM_FIELDS.has(field);
 }
 
+function isPendingEntry(entry: unknown): entry is PendingClassificationEntry {
+  if (typeof entry !== "object" || entry === null) return false;
+  const candidate = entry as { field?: unknown; label?: unknown };
+  return typeof candidate.field === "string" && typeof candidate.label === "string";
+}
+
 function readClassificationReview(value: unknown): ClassificationReviewGroup {
-  const pending =
-    value &&
-    typeof value === "object" &&
-    Array.isArray((value as ClassificationReviewGroup).pending)
-      ? (value as ClassificationReviewGroup).pending.filter(
-          (e: Partial<PendingClassificationEntry> | null) =>
-            typeof e?.field === "string" && typeof e?.label === "string",
-        )
-      : [];
-  return { pending };
+  const raw =
+    typeof value === "object" && value !== null ? (value as { pending?: unknown }).pending : null;
+  return { pending: Array.isArray(raw) ? raw.filter(isPendingEntry) : [] };
 }
 
 export function addPendingClassification(

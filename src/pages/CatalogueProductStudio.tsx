@@ -387,7 +387,9 @@ function ReadinessRow({
             size="sm"
             variant="link"
             className="h-auto p-0 mt-1 text-[11px]"
-            onClick={() => onGoToFullEditor(category.key, category.nextAction)}
+            onClick={() => {
+              onGoToFullEditor(category.key, category.nextAction);
+            }}
           >
             Fix in Full Editor ({fullEditorTabForCategory(category.key)}) →
           </Button>
@@ -2542,9 +2544,9 @@ export default function CatalogueProductStudio() {
                               key={c.key}
                               category={c}
                               productId={selected.id}
-                              onGoToFullEditor={(categoryKey, nextAction) =>
-                                nav(fullEditorDeepLink(selected.id, categoryKey, nextAction))
-                              }
+                              onGoToFullEditor={(categoryKey, nextAction) => {
+                                nav(fullEditorDeepLink(selected.id, categoryKey, nextAction));
+                              }}
                             />
                           ))
                         )}

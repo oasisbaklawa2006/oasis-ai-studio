@@ -28,7 +28,7 @@ export function parseCartonDimensionsText(text: unknown): CartonDims {
   if (labelled.l && labelled.w && labelled.h) {
     return { l: clean(labelled.l), w: clean(labelled.w), h: clean(labelled.h) };
   }
-  const [first, second, third] = s.match(/\d{1,9}(?:[.,]\d{1,6})?/g) ?? [];
+  const [first, second, third] = s.match(/\d[\d.,]{0,15}/g) ?? [];
   if (first && second && third) {
     return { l: clean(first), w: clean(second), h: clean(third) };
   }
