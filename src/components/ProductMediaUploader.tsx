@@ -58,6 +58,7 @@ import { isSupersededById } from "@/features/productAuthority/requestRace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
 import { heroUrlWritePayload } from "@/lib/productImage";
+import { safeImageSrc } from "@/lib/safeImageSrc";
 import { writeFailure } from "@/lib/verifiedWrite";
 
 const MEDIA_TYPES = [
@@ -998,7 +999,11 @@ export function ProductMediaUploader({
           )}
           {(heroOnly || testingMode) && currentHero && !heroIsPdf && (
             <div className="rounded-lg border overflow-hidden">
-              <img src={currentHero} alt="Hero" className="w-full max-h-40 object-cover" />
+              <img
+                src={safeImageSrc(currentHero) ?? undefined}
+                alt="Hero"
+                className="w-full max-h-40 object-cover"
+              />
             </div>
           )}
           <div
