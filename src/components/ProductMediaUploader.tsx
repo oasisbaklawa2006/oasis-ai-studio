@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +59,6 @@ import { isSupersededById } from "@/features/productAuthority/requestRace";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
 import { heroUrlWritePayload } from "@/lib/productImage";
-import { safeImageSrc } from "@/lib/safeImageSrc";
 import { writeFailure } from "@/lib/verifiedWrite";
 
 const MEDIA_TYPES = [
@@ -999,8 +999,8 @@ export function ProductMediaUploader({
           )}
           {(heroOnly || testingMode) && currentHero && !heroIsPdf && (
             <div className="rounded-lg border overflow-hidden">
-              <img
-                src={safeImageSrc(currentHero) ?? undefined}
+              <MediaPreviewImage
+                url={currentHero}
                 alt="Hero"
                 className="w-full max-h-40 object-cover"
               />
@@ -1260,24 +1260,10 @@ export function ProductMediaUploader({
                       <track kind="captions" />
                     </video>
                   ) : (
-                    <img
-                      src={m.file_url ?? undefined}
+                    <MediaPreviewImage
+                      url={m.file_url}
                       alt={m.alt_text || ""}
                       className={`w-full h-full object-cover ${pdf && !isHero ? "opacity-70" : ""}`}
-                      onError={(e) => {
-                        const img = e.currentTarget;
-                        img.style.display = "none";
-                        const parent = img.parentElement;
-                        if (parent && !parent.querySelector(".broken-fallback")) {
-                          const div = document.createElement("div");
-                          div.className =
-                            "broken-fallback absolute inset-0 flex flex-col items-center justify-center text-[10px] text-muted-foreground p-2 text-center";
-                          div.innerHTML =
-                            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg><div class="mt-1">Image failed to load</div>';
-                          parent.appendChild(div);
-                        }
-                        if (import.meta.env.DEV) console.warn("[media-load-fail]", m.file_url);
-                      }}
                     />
                   )}
                 </div>

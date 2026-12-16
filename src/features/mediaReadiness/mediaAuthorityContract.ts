@@ -7,7 +7,7 @@ import {
 } from "@/lib/productImage";
 import { writeFailure } from "@/lib/verifiedWrite";
 import { mediaAssetsFromProductMedia, type ProductMediaRow } from "./mediaAssetsFromForm";
-import { getMediaGovernanceMode, governedRequiredUploaderTypes } from "./mediaGovernanceMode";
+import { governedRequiredUploaderTypes } from "./mediaGovernanceMode";
 import type { MediaAsset } from "./types";
 
 export type DerivedMediaStatus = "approved" | "pending_approval" | "missing";

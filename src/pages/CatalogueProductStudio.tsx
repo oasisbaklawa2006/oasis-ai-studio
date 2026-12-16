@@ -70,9 +70,8 @@ import {
   IMAGE_PROMPT_BLOCK_META,
 } from "@/features/catalogueAiStudio/catalogueContentGenerators";
 import {
-  applyDraftOverrides,
-  type DraftOverrides,
   type EditorState,
+  useCatalogueDraftOverrides,
 } from "@/features/catalogueAiStudio/catalogueDraftOverrides";
 import {
   approveDraft,
@@ -676,23 +675,12 @@ export default function CatalogueProductStudio() {
   // Server product rows, saved catalogue copy and unsaved overrides have distinct owners.
   // Only unmodified template fields follow refreshed product truth; saved copy is never
   // silently rewritten. Both draft layers are keyed to the product identity.
-  const [draftBase, setDraftBase] = useState<EditorState | null>(null);
-  const [dirtyFields, setDirtyFields] = useState<DraftOverrides | null>(null);
-
-  const editor: EditorState | null = useMemo(() => {
-    if (!selected) return null;
-    const base = draftBase?.productId === selected.id ? draftBase : generateEditorState(selected);
-    return applyDraftOverrides(base, dirtyFields);
-  }, [selected, draftBase, dirtyFields]);
-
-  // Fresh-generated baseline for the "Edited" badge — always the pure output of the content
-  // generator for the current product, independent of editorState, so a field is marked edited
-  // the moment the operator's text diverges from what was originally generated (never from what
-  // was last saved).
-  const generatedBaseline: EditorState | null = useMemo(
+  const generatedBaseline = useMemo(
     () => (selected ? generateEditorState(selected) : null),
     [selected],
   );
+  const { editor, setDraftBase, setDirtyFields, editContent, editPrompt } =
+    useCatalogueDraftOverrides(generatedBaseline);
 
   const shortSku = useMemo(
     () => (selected?.sku ? deriveShortSku(selected.sku) : null),
@@ -721,21 +709,8 @@ export default function CatalogueProductStudio() {
     toast.success("Draft reset from current product data.");
   };
 
-  const updateContentBlock = (key: keyof CatalogueDraftContent, value: string) => {
-    if (!selected) return;
-    setDirtyFields((prev) => {
-      const base: DraftOverrides = prev?.productId === selected.id ? prev : { productId: selected.id };
-      return { ...base, content: { ...base.content, [key]: value } };
-    });
-  };
-
-  const updatePromptBlock = (key: keyof CatalogueDraftPrompts, value: string) => {
-    if (!selected) return;
-    setDirtyFields((prev) => {
-      const base: DraftOverrides = prev?.productId === selected.id ? prev : { productId: selected.id };
-      return { ...base, prompts: { ...base.prompts, [key]: value } };
-    });
-  };
+  const updateContentBlock = editContent;
+  const updatePromptBlock = editPrompt;
 
   // A4: ephemeral per-slot operator instruction for prompt composition — never persisted on its
   // own (only the composed text it produces is saved, into the same existing prompt column), so no
@@ -1078,6 +1053,10 @@ export default function CatalogueProductStudio() {
   // handleGenerateAiDraft can recognize its own request is no longer current and bail out instead
   // of applying a stale response.
   const aiGenerationRequestIdRef = useRef(0);
+  const cancelPendingAiGeneration = () => {
+    aiGenerationRequestIdRef.current += 1;
+    setAiGenerationState((state) => (state === "generating" ? "idle" : state));
+  };
   const clearAiGeneration = () => {
     aiGenerationRequestIdRef.current += 1;
     setAiGeneratedBaseline(null);
@@ -1159,9 +1138,13 @@ export default function CatalogueProductStudio() {
       lockedFields,
     );
     const { appliedFields, preservedCount } = merge;
-    const mergedState: EditorState = { productId, content: merge.content, prompts: current.prompts };
+    const mergedState: EditorState = {
+      productId,
+      content: merge.content,
+      prompts: current.prompts,
+    };
     setDirtyFields((prev) => {
-      const base: DraftOverrides = prev?.productId === productId ? prev : { productId };
+      const base = prev?.productId === productId ? prev : { productId, content: {} };
       const content = { ...base.content };
       for (const key of appliedFields) content[key] = merge.content[key];
       return { ...base, content };
@@ -1257,6 +1240,7 @@ export default function CatalogueProductStudio() {
   const handleSaveDraft = async () => {
     if (!selected || !editor) return;
     const productId = selected.id;
+    cancelPendingAiGeneration();
     setDraftBusy(true);
     try {
       const row = await saveDraft({
@@ -1298,6 +1282,7 @@ export default function CatalogueProductStudio() {
   const handleLoadLatestDraft = async () => {
     if (!selected) return;
     const productId = selected.id;
+    cancelPendingAiGeneration();
     setDraftBusy(true);
     try {
       const row = await fetchLatestDraft(productId);
@@ -1342,6 +1327,7 @@ export default function CatalogueProductStudio() {
       return;
     }
     const productId = selected.id;
+    cancelPendingAiGeneration();
     setDraftBusy(true);
     try {
       const saved = await saveDraft({
@@ -1395,6 +1381,7 @@ export default function CatalogueProductStudio() {
     }
     const productId = selected.id;
     const draftId = currentPersistedDraft.id;
+    cancelPendingAiGeneration();
     setDraftBusy(true);
     try {
       const row = await approveDraft(draftId, user?.id ?? null);
@@ -1428,6 +1415,7 @@ export default function CatalogueProductStudio() {
     }
     const productId = selected.id;
     const draftId = currentPersistedDraft.id;
+    cancelPendingAiGeneration();
     setDraftBusy(true);
     try {
       const row = await rejectDraft(draftId, user?.id ?? null, rejectReason.trim());
