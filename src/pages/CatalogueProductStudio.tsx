@@ -47,6 +47,7 @@ import { evaluateAiAvailability } from "@/features/catalogueAiStudio/aiAvailabil
 import { fetchActorLabels } from "@/features/catalogueAiStudio/catalogueActorDisplay";
 import {
   CATALOGUE_AI_TONES,
+  catalogueAiFactsSignature,
   type CatalogueAiSourceFacts,
   type CatalogueAiTone,
   generateCatalogueContentDraft,
@@ -125,6 +126,7 @@ import {
   type RecentProductEntry,
   recordRecentProduct,
 } from "@/features/catalogueAiStudio/catalogueRecentProducts";
+import { createCatalogueRefreshGate } from "@/features/catalogueAiStudio/catalogueRefreshGate";
 import { saleTypeLabelFromForm } from "@/features/catalogueAiStudio/catalogueSaleTypeLabel";
 import {
   fullEditorDeepLink,
@@ -190,6 +192,18 @@ function mapRowFromSupabase(row: Record<string, unknown>): CatalogueProductStudi
     ...rest,
     b2b_price: (price_b2b as number | null) ?? null,
   } as CatalogueProductStudioProduct;
+}
+
+function catalogueAiFacts(product: CatalogueProductStudioProduct): CatalogueAiSourceFacts {
+  return {
+    productName: product.product_name || "Untitled product",
+    category: product.category,
+    subcategory: product.subcategory,
+    packSize: product.pack_size,
+    saleTypeLabel: saleTypeLabelFromForm(product as unknown as Record<string, unknown>),
+    storageInstructions: product.storage_instructions,
+    shelfLifeDays: product.shelf_life_days,
+  };
 }
 
 function generateEditorState(product: CatalogueProductStudioProduct): EditorState {
@@ -402,6 +416,8 @@ export default function CatalogueProductStudio() {
   const { isReviewer: isCatalogueReviewerRole } = useCatalogueReviewer();
   const nav = useNavigate();
   const [products, setProducts] = useState<CatalogueProductStudioProduct[]>([]);
+  const latestProductsRef = useRef<CatalogueProductStudioProduct[]>([]);
+  const [productsReloadToken, setProductsReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -469,82 +485,69 @@ export default function CatalogueProductStudio() {
     }
   }, [rawStudioTab, setSearchParams]);
 
+  // A timer tick never cancels a slower initial or background load. Explicit retry or
+  // unmount invalidates the current lease and aborts its HTTP request.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: productsReloadToken is an explicit retry trigger
   useEffect(() => {
-    let cancelled = false;
-    // One sequence for the initial load AND background refreshes: only the newest request may
-    // write state, so a slow older response can never overwrite fresher rows.
-    let requestSeq = 0;
-    let hasLoadedRows = false;
+    const gate = createCatalogueRefreshGate();
+    let hasLoadedRows = latestProductsRef.current.length > 0;
+    let lastLoadedAt = 0;
 
-    async function fetchProducts() {
-      const seq = ++requestSeq;
-      setLoading(true);
-      setError(null);
-      const { data, error: queryError } = await supabase
-        .from("products")
-        .select(PRODUCT_SELECT)
-        .order("product_name", { ascending: true });
-      if (cancelled || seq !== requestSeq) return;
-      if (queryError) {
-        setProducts([]);
-        setError(queryError.message);
-        setLoading(false);
-        return;
+    async function fetchProducts(initial = false) {
+      const request = gate.begin();
+      if (!request) return;
+      if (initial) {
+        setLoading(true);
+        setError(null);
       }
-      setProducts(((data as unknown as Record<string, unknown>[]) || []).map(mapRowFromSupabase));
-      hasLoadedRows = true;
-      setLoading(false);
-    }
-    fetchProducts();
-
-    // Edits made elsewhere (Full Editor in another tab, Fast Create, media promotion) must not leave
-    // this list showing old readiness: quietly re-read when the tab becomes visible again.
-    let lastLoadedAt = Date.now();
-    const refreshWhenVisible = async () => {
-      if (document.visibilityState !== "visible" || Date.now() - lastLoadedAt < 15_000) return;
-      lastLoadedAt = Date.now();
-      const seq = ++requestSeq;
-      const { data, error: queryError } = await supabase
-        .from("products")
-        .select(PRODUCT_SELECT)
-        .order("product_name", { ascending: true });
-      if (cancelled || seq !== requestSeq) return;
-      if (queryError || !data) {
-        // The newest request owns the loading state. A failed refresh keeps rows already shown;
-        // it only reports an error when nothing has loaded yet.
-        setLoading(false);
-        if (!hasLoadedRows) setError(queryError?.message ?? "Could not load products.");
-        return;
-      }
-      hasLoadedRows = true;
-      setLoading(false);
-      const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
-      // A successful refresh also recovers from an earlier failed load.
-      setError(null);
-      setProducts((previous) => {
-        const previousById = new Map(previous.map((row) => [row.id, row]));
-        return fresh.map((row) => {
-          const before = previousById.get(row.id);
-          if (!before) return row;
-          // Server truth always refreshes, including the selected row. Local draft overrides
-          // are owned separately by product id and never written by this refresh.
-          return JSON.stringify(before) === JSON.stringify(row) ? before : row;
+      try {
+        const { data, error: queryError } = await supabase
+          .from("products")
+          .select(PRODUCT_SELECT)
+          .order("product_name", { ascending: true })
+          .abortSignal(request.signal);
+        if (!request.isCurrent()) return;
+        if (queryError || !data) {
+          if (!hasLoadedRows) setError(queryError?.message ?? "Could not load products.");
+          return;
+        }
+        const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
+        latestProductsRef.current = fresh;
+        hasLoadedRows = true;
+        setError(null);
+        setProducts((previous) => {
+          const previousById = new Map(previous.map((row) => [row.id, row]));
+          return fresh.map((row) => {
+            const before = previousById.get(row.id);
+            return before && JSON.stringify(before) === JSON.stringify(row) ? before : row;
+          });
         });
-      });
-    };
+      } catch {
+        if (request.isCurrent() && !hasLoadedRows) setError("Could not load products.");
+      } finally {
+        if (request.isCurrent()) {
+          lastLoadedAt = Date.now();
+          setLoading(false);
+        }
+        request.finish();
+      }
+    }
+    void fetchProducts(true);
+
     const onVisible = () => {
-      void refreshWhenVisible();
+      if (document.visibilityState !== "visible" || Date.now() - lastLoadedAt < 15_000) return;
+      void fetchProducts();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     const refreshTimer = window.setInterval(onVisible, 15_000);
     return () => {
-      cancelled = true;
+      gate.cancel();
       window.clearInterval(refreshTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, []);
+  }, [productsReloadToken]);
 
   // Bugbot-caught: save/submit/approve/reject only ever updated the SELECTED product's own
   // `persistedDraft` state, never the bulk `draftStatuses` map the work queue reads — so a queue
@@ -1097,18 +1100,22 @@ export default function CatalogueProductStudio() {
     const requestId = ++aiGenerationRequestIdRef.current;
     setAiGenerationState("generating");
     setAiGenerationError(null);
-    const facts: CatalogueAiSourceFacts = {
-      productName: selected.product_name || "Untitled product",
-      category: selected.category,
-      subcategory: selected.subcategory,
-      packSize: selected.pack_size,
-      saleTypeLabel,
-      storageInstructions: selected.storage_instructions,
-      shelfLifeDays: selected.shelf_life_days,
-    };
+    const facts = catalogueAiFacts(selected);
+    const startedFacts = catalogueAiFactsSignature(facts);
     const result = await generateCatalogueContentDraft(facts, aiTone);
     if (selectedIdRef.current !== productId || aiGenerationRequestIdRef.current !== requestId)
       return;
+    const latestProduct = latestProductsRef.current.find((row) => row.id === productId);
+    if (
+      !latestProduct ||
+      catalogueAiFactsSignature(catalogueAiFacts(latestProduct)) !== startedFacts
+    ) {
+      setAiGenerationState("error");
+      setAiGenerationError(
+        "Product facts changed during generation. No copy was applied. Generate again using the updated facts.",
+      );
+      return;
+    }
     if (result.ok === false) {
       setAiGenerationState("error");
       setAiGenerationError(result.reason);
@@ -1560,6 +1567,16 @@ export default function CatalogueProductStudio() {
               ) : error ? (
                 <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
                   <AlertTriangle size={14} /> {error}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setProductsReloadToken((token) => token + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
                 </div>
               ) : filtered.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-4 text-center">

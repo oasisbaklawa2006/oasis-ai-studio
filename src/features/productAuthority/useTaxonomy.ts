@@ -6,6 +6,18 @@ import { normalizeLabel, suggestCode } from "./classificationSimilarity";
 
 export type TaxonomyOption = { v: string; label: string };
 
+/** Merge successfully persisted local inserts into a fetched snapshot by rule identity. */
+export function mergeSkuRules(
+  fetched: readonly SkuCodeRule[],
+  inserted: readonly SkuCodeRule[],
+): SkuCodeRule[] {
+  const byIdentity = new Map(fetched.map((row) => [`${row.code_type}:${row.code}`, row]));
+  for (const row of inserted) {
+    byIdentity.set(`${row.code_type}:${row.code}`, row);
+  }
+  return [...byIdentity.values()];
+}
+
 /** Distinct, case-normalised product types already used on products. */
 function distinctProductTypes(rows: readonly { product_type: string | null }[]): string[] {
   const seen = new Map<string, string>();
@@ -54,6 +66,7 @@ export function useTaxonomy() {
   const [rulesLoaded, setRulesLoaded] = useState(false);
   const [productTypes, setProductTypes] = useState<string[]>([]);
   const mountedRef = useRef(true);
+  const insertedRulesRef = useRef<SkuCodeRule[]>([]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -64,11 +77,17 @@ export function useTaxonomy() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetchActiveSkuCodeRules().then(({ rules: rows }) => {
-      if (cancelled) return;
-      setRules(rows);
-      setRulesLoaded(true);
-    });
+    void fetchActiveSkuCodeRules()
+      .then(({ rules: rows }) => {
+        if (cancelled) return;
+        setRules(mergeSkuRules(rows, insertedRulesRef.current));
+        setRulesLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRules(mergeSkuRules([], insertedRulesRef.current));
+        setRulesLoaded(true);
+      });
     void supabase
       .from("products")
       .select("product_type")
@@ -125,7 +144,10 @@ export function useTaxonomy() {
         is_active: true,
         description,
       };
-      if (mountedRef.current) setRules((prev) => [...prev, row]);
+      if (mountedRef.current) {
+        insertedRulesRef.current = mergeSkuRules(insertedRulesRef.current, [row]);
+        setRules((prev) => mergeSkuRules(prev, [row]));
+      }
       return { v: code, label } satisfies TaxonomyOption;
     },
     [rules],

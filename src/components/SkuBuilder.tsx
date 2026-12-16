@@ -9,9 +9,9 @@ import {
   missingSkuInputs,
   plainSkuError,
 } from "@/features/productAuthority/skuSegments";
+import { approvedSkuTaxonomyMessage } from "@/features/productAuthority/skuRuleValidation";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchActiveSkuCodeRules } from "@/lib/skuCodeRules";
-import { invalidSkuTaxonomyMessage } from "@/lib/skuTaxonomyMap";
+import type { SkuCodeRule } from "@/lib/skuCodeRules";
 
 interface Props {
   value: {
@@ -24,6 +24,8 @@ interface Props {
     legacy_sku?: string | null;
     product_class?: string | null;
   };
+  rules: readonly SkuCodeRule[];
+  rulesLoaded: boolean;
   canOverride: boolean;
   productClass?: string | null;
   /** Saved product id, so a collision check ignores the product's own SKU. */
@@ -35,11 +37,17 @@ interface Props {
  * Simplified SKU controls. Category, Subcategory and Packaging are chosen in the Identity fields;
  * the division is derived behind the scenes. Staff only see Generate SKU and Override SKU.
  */
-export function SkuBuilder({ value, canOverride, productClass, productId, onChange }: Props) {
-  const [divisions, setDivisions] = useState<string[]>([]);
-  const [customLinks, setCustomLinks] = useState<Map<string, string>>(new Map());
-  const [rulesLoaded, setRulesLoaded] = useState(false);
-  const [rulesCount, setRulesCount] = useState(0);
+export function SkuBuilder({
+  value,
+  rules,
+  rulesLoaded,
+  canOverride,
+  productClass,
+  productId,
+  onChange,
+}: Props) {
+  const divisions = rules.filter((rule) => rule.code_type === "division").map((rule) => rule.code);
+  const rulesCount = rules.length;
   const [overriding, setOverriding] = useState(false);
   const [overrideSku, setOverrideSku] = useState("");
   const [reason, setReason] = useState("");
@@ -60,27 +68,8 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     setReason("");
   }, [productId]);
 
-  // Re-read the rules when the classification changes so a subcategory created in this session is recognised.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: category/subcategory are intentional refetch triggers
-  useEffect(() => {
-    void fetchActiveSkuCodeRules().then(({ rules }) => {
-      setDivisions(rules.filter((r) => r.code_type === "division").map((r) => r.code));
-      // Custom subcategories are linked to their category through the rule description.
-      setCustomLinks(
-        new Map(
-          rules.flatMap((r) => {
-            const linked = /^category:(.+)$/i.exec(String(r.description ?? ""))?.[1];
-            return r.code_type === "subcategory" && linked
-              ? [[r.code.toUpperCase(), linked.toUpperCase()] as [string, string]]
-              : [];
-          }),
-        ),
-      );
-      setRulesCount(rules.length);
-      setRulesLoaded(true);
-    });
-  }, [value.category_code, value.subcategory_code]);
-
+  // The Full Editor owns the live approved rules, including newly created subcategories.
+  // No second fetch or stale cache stands between selecting a rule and generating its SKU.
   const division = deriveDivisionCode(value.category_code, divisions, value.division_code);
   const missing = missingSkuInputs({
     division_code: division,
@@ -88,20 +77,13 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     subcategory_code: value.subcategory_code ?? null,
     packaging_code: value.packaging_code ?? null,
   });
-  const linkedCategory = customLinks.get(String(value.subcategory_code ?? "").toUpperCase());
-  const isLinkedCustomSubcategory =
-    !!linkedCategory && linkedCategory === String(value.category_code ?? "").toUpperCase();
-  // An approved custom subcategory linked to this category is valid even though the built-in
-  // map does not list it.
-  const taxonomyInvalid = isLinkedCustomSubcategory
-    ? null
-    : invalidSkuTaxonomyMessage({
-        category_code: value.category_code,
-        subcategory_code: value.subcategory_code,
-        packaging_code: value.packaging_code,
-        division_code: division,
-        product_class: effectiveProductClass,
-      });
+  const taxonomyInvalid = approvedSkuTaxonomyMessage(rules, {
+    category_code: value.category_code,
+    subcategory_code: value.subcategory_code,
+    packaging_code: value.packaging_code,
+    division_code: division,
+    product_class: effectiveProductClass,
+  });
   const rulesMissing = rulesLoaded && rulesCount === 0;
   const divisionMissing = missing.length === 0 && !division;
   const blockedReason = rulesMissing
@@ -111,7 +93,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
       : divisionMissing
         ? "This category has no division yet. Pick an existing category or ask an admin."
         : taxonomyInvalid;
-  const canGenerate = !blockedReason;
+  const canGenerate = rulesLoaded && !blockedReason;
 
   const generate = async () => {
     if (!canGenerate || !division) return;
@@ -229,7 +211,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
         )}
       </div>
 
-      {blockedReason && !value.sku_locked && (
+      {rulesLoaded && blockedReason && !value.sku_locked && (
         <p className="text-xs text-warning border border-warning/30 bg-warning/5 rounded-md px-2 py-1.5">
           {blockedReason}
         </p>
@@ -241,7 +223,11 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
             void generate();
           }}
           disabled={!canGenerate || busy}
-          title={blockedReason ?? "Create the next SKU from Category, Subcategory and Packaging"}
+          title={
+            rulesLoaded
+              ? (blockedReason ?? "Create the next SKU from Category, Subcategory and Packaging")
+              : "Loading approved SKU rules…"
+          }
         >
           Generate SKU
         </Button>

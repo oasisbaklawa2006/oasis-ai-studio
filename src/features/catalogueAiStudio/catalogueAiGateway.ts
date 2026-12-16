@@ -41,6 +41,19 @@ export interface CatalogueAiSourceFacts {
   shelfLifeDays?: number | null;
 }
 
+/** Fixed-order snapshot of every fact sent to the governed catalogue AI gateway. */
+export function catalogueAiFactsSignature(facts: CatalogueAiSourceFacts): string {
+  return JSON.stringify([
+    facts.productName,
+    facts.category ?? null,
+    facts.subcategory ?? null,
+    facts.packSize ?? null,
+    facts.saleTypeLabel ?? null,
+    facts.storageInstructions ?? null,
+    facts.shelfLifeDays ?? null,
+  ]);
+}
+
 export const CATALOGUE_AI_TONES = [
   "Premium",
   "Informational",

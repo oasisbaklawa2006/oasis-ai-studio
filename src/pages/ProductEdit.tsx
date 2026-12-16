@@ -137,6 +137,7 @@ import { useProductEditorIdentityReset } from "@/features/productAuthority/usePr
 import { useProductEditorLocalDraft } from "@/features/productAuthority/useProductEditorLocalDraft";
 import { useSaveRequestOwner } from "@/features/productAuthority/useSaveRequestOwner";
 import { useTaxonomy } from "@/features/productAuthority/useTaxonomy";
+import { useTaxonomyRequestOwner } from "@/features/productAuthority/useTaxonomyRequestOwner";
 import { applyCreationBaselineDefaults } from "@/features/productDefaults/applyDefaults";
 import { ProductActionsMenu } from "@/features/productGovernance/ProductActionsMenu";
 import { assertNoBlockingProductCollisions } from "@/features/productGovernance/productDuplicateContract";
@@ -1482,11 +1483,9 @@ const ProductEdit = () => {
 
   // ── Master Spec V1.2: governed taxonomy, pending-review labels, reciprocal units ──────────
   const taxonomy = useTaxonomy();
-  // Identity of the product being edited, so a slow taxonomy request that finishes after the
-  // operator moved to another product can never change that other product's form.
   const editorKey = isNew ? "new" : (savedProductId ?? "new");
-  const editorKeyRef = useRef(editorKey);
-  editorKeyRef.current = editorKey;
+  const { begin: beginTaxonomyRequest, updateCategory: updateTaxonomyCategory } =
+    useTaxonomyRequestOwner(authoritySessionKey, String(form.category_code ?? ""));
 
   /** Merge a pending-review label into the LATEST form state (not a render-time snapshot). */
   const addPending = (field: string, label: string) => {
@@ -1518,14 +1517,17 @@ const ProductEdit = () => {
     if (codeType === "subcategory" && !form.category_code) {
       throw new Error("Pick a Category first so this subcategory is filed under it.");
     }
-    const startedFor = editorKeyRef.current;
+    const parentCategory = String(form.category_code ?? "");
+    const request = beginTaxonomyRequest(codeType);
+    if (!request) return null;
     try {
-      const created = await taxonomy.createRule(codeType, label, form.category_code);
+      const created = await taxonomy.createRule(codeType, label, parentCategory);
+      // The persisted shared rule remains in the taxonomy even if this form moved on.
+      if (!request.isCurrent()) return null;
       createdCodesRef.current.set(`${codeType}:${created.v}`, created.label);
-      // The shared rule exists either way; only select it on the product that asked for it.
-      return editorKeyRef.current === startedFor ? created : null;
+      return created;
     } catch {
-      if (editorKeyRef.current !== startedFor) return null;
+      if (!request.isCurrent()) return null;
       addPending(codeType, label);
       toast.info(
         `“${label}” saved as pending review — an admin will approve it before it becomes official.`,
@@ -1542,6 +1544,7 @@ const ProductEdit = () => {
         ? { v: code, label: createdCodesRef.current.get(`category:${code}`) ?? code }
         : undefined);
     const nextLabel = known?.label ?? label ?? code;
+    updateTaxonomyCategory(known ? code : "");
     const next: Record<string, unknown> = {
       category_code: known ? code : "",
       category: nextLabel,
@@ -1560,7 +1563,7 @@ const ProductEdit = () => {
 
   const pickSubcategory = (code: string, label?: string) => {
     const known =
-      taxonomy.optionsFor("subcategory").find((o) => o.v === code) ??
+      subcategoryOptions.find((o) => o.v === code) ??
       (createdCodesRef.current.has(`subcategory:${code}`)
         ? { v: code, label: createdCodesRef.current.get(`subcategory:${code}`) ?? code }
         : undefined);
@@ -2654,7 +2657,10 @@ const ProductEdit = () => {
 
               <div id="sku" tabIndex={-1}>
                 <SkuBuilder
+                  key={authoritySessionKey}
                   value={form}
+                  rules={taxonomy.rules}
+                  rulesLoaded={taxonomy.rulesLoaded}
                   canOverride={canOverride}
                   productClass={form.product_class}
                   productId={isNew ? null : (savedProductId ?? null)}
