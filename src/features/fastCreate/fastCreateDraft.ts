@@ -148,7 +148,7 @@ export function validFastCreatePackQuantity(
   const trimmed = value.trim();
   if (trimmed.length === 0 || trimmed.length > 32) return false;
   // Plain decimal only (no exponent, sign, hex); at most one dot with digits around it.
-  if (!/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(trimmed)) return false;
+  if (!/^(?:\d{1,30}(?:\.\d{1,30})?|\.\d{1,30})$/.test(trimmed)) return false;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed > 0 && Number.isFinite(parsed * 1000);
 }
@@ -273,7 +273,7 @@ export function fastCreateFormPatchFromDraft(
 
   const productClass = productClassForSaleType(draft.saleType);
   const requirements = getSaleTypeRequirements(draft.saleType, { b2bEnabled: draft.b2bEnabled });
-  const unit = draft.packContentUnit ?? "pcs";
+  const unit = draft.packContentUnit;
   const hasVisibleContent =
     requirements.requiresQtyPerPack && validFastCreatePackQuantity(draft.qtyPerPack, unit);
   const hasVisiblePieceCount = hasVisibleContent && unit === "pcs";

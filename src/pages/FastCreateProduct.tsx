@@ -485,7 +485,14 @@ const FastCreateProduct = () => {
                 <Link to={handoff.mediaPath}>Add product photo</Link>
               </Button>
             ) : null}
-            <Button type="button" size="sm" variant="ghost" onClick={() => setHandoff(null)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setHandoff(null);
+              }}
+            >
               Create another
             </Button>
           </div>
@@ -703,9 +710,9 @@ const FastCreateProduct = () => {
                   className="h-10 rounded-md border bg-background px-3 text-sm"
                   aria-label="Pack content unit"
                   value={draft.packContentUnit}
-                  onChange={(e) =>
-                    patchDraft({ packContentUnit: e.target.value as PackContentUnit })
-                  }
+                  onChange={(e) => {
+                    patchDraft({ packContentUnit: e.target.value as PackContentUnit });
+                  }}
                 >
                   {PACK_CONTENT_UNITS.map((u) => (
                     <option key={u.key} value={u.key}>
