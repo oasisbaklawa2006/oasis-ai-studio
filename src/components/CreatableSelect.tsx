@@ -24,7 +24,9 @@ export type CreatableSelectProps = {
    * Called when staff confirm "+ Create". Return the stored option (e.g. after inserting into a
    * taxonomy table) or nothing to use the typed label as the value. May throw to show the error.
    */
-  onCreate?: (label: string) => Promise<CreatableOption | undefined> | CreatableOption | undefined;
+  onCreate?: (
+    label: string,
+  ) => Promise<CreatableOption | undefined | null> | CreatableOption | undefined | null;
   placeholder?: string;
   ariaLabel: string;
   /** Whether "+ Create" is offered at all. */
@@ -110,7 +112,14 @@ export function CreatableSelect({
     setBusy(true);
     setError(null);
     try {
-      const created = (await onCreate?.(label)) ?? { v: label, label };
+      const result = await onCreate?.(label);
+      if (result === null) {
+        // Handled elsewhere (e.g. sent for review): nothing is selected or remembered here.
+        setOpen(false);
+        reset();
+        return;
+      }
+      const created = result ?? { v: label, label };
       if (persistKey) setStored(addCustomOption(persistKey, created));
       onChange(created.v, created);
       setOpen(false);
@@ -177,6 +186,7 @@ export function CreatableSelect({
             <li key={o.v}>
               <button
                 type="button"
+                data-option-value={o.v}
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
                 onClick={() => {
                   pick(o);

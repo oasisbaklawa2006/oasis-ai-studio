@@ -191,5 +191,7 @@ export async function repairDirectMasterMediaRows(
     return rows;
   }
 
-  return rows.map((r) => (ids.includes(String(r.id)) ? { ...r, status: "approved" } : r));
+  // Only rows the database confirmed as changed are shown as approved.
+  const changed = new Set((repairResult.data ?? []).map((row) => String(row.id)));
+  return rows.map((r) => (changed.has(String(r.id)) ? { ...r, status: "approved" } : r));
 }

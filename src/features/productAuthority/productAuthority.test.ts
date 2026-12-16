@@ -643,3 +643,47 @@ describe("categoryPrefeed", () => {
     expect(out.gst_rate).toBe("18");
   });
 });
+
+describe("carton CBM is independent of product volume", () => {
+  const base = {
+    product_name: "Gift Box",
+    sku: "OAS-AS-BKL-0001-0001",
+    dimension_l_cm: "22",
+    dimension_w_cm: "18",
+    dimension_h_cm: "6",
+  };
+
+  it("blank carton fields never inherit the product's volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_l_cm: "",
+      carton_w_cm: "",
+      carton_h_cm: "",
+      cbm: 0.5,
+    });
+    // Nothing entered for the carton: the stored CBM is left as it was, not replaced.
+    expect(payload.cbm).toBe(0.5);
+    expect(payload.carton_dimensions_cm).toBeNull();
+  });
+
+  it("a partial carton gives no CBM instead of the product volume", () => {
+    const payload = formToDbProductPayload({
+      ...base,
+      carton_l_cm: "40",
+      carton_w_cm: "",
+      carton_h_cm: "20",
+      cbm: 0.5,
+    });
+    expect(payload.cbm).toBeNull();
+  });
+
+  it("keeps unparseable stored carton text when no carton field is touched", () => {
+    const form = dbRowToProductForm(
+      { id: "p", product_name: "Box", carton_dimensions_cm: "L 40 cm × W 30 cm" },
+      {},
+    );
+    expect("carton_l_cm" in form).toBe(false);
+    const payload = formToDbProductPayload({ ...base, ...form });
+    expect(payload.carton_dimensions_cm).toBe("L 40 cm × W 30 cm");
+  });
+});

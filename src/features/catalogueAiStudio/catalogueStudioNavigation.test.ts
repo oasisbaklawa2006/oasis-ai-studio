@@ -47,3 +47,22 @@ describe("fullEditorDeepLink", () => {
     expect(fullEditorDeepLink("prod-2", "hero_image")).toBe("/products/prod-2?tab=media");
   });
 });
+
+describe("fullEditorDeepLink — action-specific focus", () => {
+  it("sends a missing carton size to the carton dimensions field", () => {
+    expect(fullEditorDeepLink("p1", "carton_packaging", "Set carton dimensions (cm).")).toBe(
+      "/products/p1?tab=dimensions&focus=carton-dimensions",
+    );
+  });
+
+  it("sends a missing carton quantity to the carton quantity field in the same section", () => {
+    expect(
+      fullEditorDeepLink("p1", "carton_packaging", "Set pieces/carton or master carton qty."),
+    ).toContain("focus=carton-qty");
+  });
+
+  it("keeps the plain tab link for categories without a dedicated field", () => {
+    expect(fullEditorDeepLink("p1", "hero_image")).toBe("/products/p1?tab=media");
+    expect(fullEditorDeepLink("p1", "sku")).toBe("/products/p1?tab=identity&focus=sku");
+  });
+});

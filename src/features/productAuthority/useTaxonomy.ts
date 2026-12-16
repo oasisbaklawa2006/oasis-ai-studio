@@ -98,13 +98,15 @@ export function useTaxonomy() {
     ) => {
       const taken = rules.filter((r) => r.code_type === codeType).map((r) => r.code);
       const code = suggestCode(label, taken);
+      const description =
+        codeType === "subcategory" && categoryCode ? `category:${categoryCode}` : null;
       const { error } = await supabase.from("sku_code_rules").insert({
         code_type: codeType,
         code,
         label,
         is_active: true,
         sort_order: 900,
-        description: codeType === "subcategory" && categoryCode ? `category:${categoryCode}` : null,
+        description,
       });
       if (error) throw new Error(error.message);
       const row: SkuCodeRule = {
@@ -113,6 +115,7 @@ export function useTaxonomy() {
         code_type: codeType,
         sort_order: 900,
         is_active: true,
+        description,
       };
       setRules((prev) => [...prev, row]);
       return { v: code, label } satisfies TaxonomyOption;

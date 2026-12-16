@@ -473,14 +473,19 @@ export default function CatalogueProductStudio() {
 
   useEffect(() => {
     let cancelled = false;
+    // One sequence for the initial load AND background refreshes: only the newest request may
+    // write state, so a slow older response can never overwrite fresher rows.
+    let requestSeq = 0;
+
     async function fetchProducts() {
+      const seq = ++requestSeq;
       setLoading(true);
       setError(null);
       const { data, error: queryError } = await supabase
         .from("products")
         .select(PRODUCT_SELECT)
         .order("product_name", { ascending: true });
-      if (cancelled) return;
+      if (cancelled || seq !== requestSeq) return;
       if (queryError) {
         setProducts([]);
         setError(queryError.message);
@@ -498,12 +503,24 @@ export default function CatalogueProductStudio() {
     const refreshWhenVisible = async () => {
       if (document.visibilityState !== "visible" || Date.now() - lastLoadedAt < 15_000) return;
       lastLoadedAt = Date.now();
+      const seq = ++requestSeq;
       const { data, error: queryError } = await supabase
         .from("products")
         .select(PRODUCT_SELECT)
         .order("product_name", { ascending: true });
-      if (cancelled || queryError || !data) return;
-      setProducts((data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase));
+      if (cancelled || seq !== requestSeq || queryError || !data) return;
+      const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
+      setProducts((previous) => {
+        const previousById = new Map(previous.map((row) => [row.id, row]));
+        return fresh.map((row) => {
+          const before = previousById.get(row.id);
+          if (!before) return row;
+          // The open product keeps its object so unsaved editor content is never reset by a
+          // background refresh; unchanged rows keep identity so nothing re-hydrates needlessly.
+          if (row.id === selectedIdRef.current) return before;
+          return JSON.stringify(before) === JSON.stringify(row) ? before : row;
+        });
+      });
     };
     const onVisible = () => {
       void refreshWhenVisible();

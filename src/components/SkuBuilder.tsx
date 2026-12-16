@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, Lock, Unlock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HelpTip } from "@/components/HelpTip";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,16 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
 
   const effectiveProductClass = productClass ?? value.product_class ?? null;
 
+  // A result that arrives after the operator opened a different product must never be applied to
+  // it. The editor session is identified by the saved product id (null for a new product).
+  const sessionRef = useRef<string | null>(productId ?? null);
+  useEffect(() => {
+    sessionRef.current = productId ?? null;
+    setOverriding(false);
+    setOverrideSku("");
+    setReason("");
+  }, [productId]);
+
   useEffect(() => {
     void fetchActiveSkuCodeRules().then(({ rules }) => {
       setDivisions(rules.filter((r) => r.code_type === "division").map((r) => r.code));
@@ -81,6 +91,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
 
   const generate = async () => {
     if (!canGenerate || !division) return;
+    const startedFor = sessionRef.current;
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc("generate_oasis_sku", {
@@ -89,6 +100,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
         _subcategory_code: value.subcategory_code as string,
         _packaging_code: value.packaging_code as string,
       });
+      if (sessionRef.current !== startedFor) return;
       if (error) return toast.error(plainSkuError(error));
       onChange({
         sku: data,
@@ -109,6 +121,7 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
     const next = overrideSku.trim();
     if (!next) return toast.error("Type the new SKU you want to use.");
     if (!reason.trim()) return toast.error("Add a reason so the change can be audited.");
+    const startedFor = sessionRef.current;
     setBusy(true);
     try {
       // Collision check: another product must not already hold this SKU.
@@ -117,12 +130,13 @@ export function SkuBuilder({ value, canOverride, productClass, productId, onChan
         .select("id")
         .eq("sku", next)
         .limit(2);
+      if (sessionRef.current !== startedFor) return;
       if (error) return toast.error(plainSkuError(error));
       if ((clash ?? []).some((r) => r.id !== productId)) {
         return toast.error("That SKU is already used by another product. Choose a different one.");
       }
       onChange({
-        legacy_sku: value.sku ?? value.legacy_sku ?? null,
+        legacy_sku: value.legacy_sku ?? value.sku ?? null,
         sku: next,
         sku_locked: true,
         external_reference_code: reason.trim(),

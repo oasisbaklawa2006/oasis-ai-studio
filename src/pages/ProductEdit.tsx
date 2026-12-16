@@ -528,7 +528,7 @@ const GovSelect = ({
         if (strict) {
           onPending?.(label);
           toast.info(`“${label}” sent for review. Pick the closest approved option for now.`);
-          return all.find((o) => o.v === current) ?? { v: current, label: current };
+          return null;
         }
         const v = normalize ? normalize(label) : label;
         return { v, label: v };
@@ -1480,10 +1480,20 @@ const ProductEdit = () => {
 
   // ── Master Spec V1.2: governed taxonomy, pending-review labels, reciprocal units ──────────
   const taxonomy = useTaxonomy();
-  const addPending = (field: string, label: string) =>
-    patch({
-      classification_review: addPendingClassification(form.classification_review, field, label),
-    });
+  // Identity of the product being edited, so a slow taxonomy request that finishes after the
+  // operator moved to another product can never change that other product's form.
+  const editorKey = isNew ? "new" : (savedProductId ?? "new");
+  const editorKeyRef = useRef(editorKey);
+  editorKeyRef.current = editorKey;
+
+  /** Merge a pending-review label into the LATEST form state (not a render-time snapshot). */
+  const addPending = (field: string, label: string) => {
+    setDirty(true);
+    setForm((f: Record<string, unknown>) => ({
+      ...f,
+      classification_review: addPendingClassification(f.classification_review, field, label),
+    }));
+  };
 
   const divisionCodes = useMemo(() => taxonomy.optionsFor("division").map((o) => o.v), [taxonomy]);
 
@@ -1502,14 +1512,19 @@ const ProductEdit = () => {
     if (codeType === "subcategory" && !form.category_code) {
       throw new Error("Pick a Category first so this subcategory is filed under it.");
     }
+    const startedFor = editorKeyRef.current;
     try {
-      return await taxonomy.createRule(codeType, label, form.category_code);
+      const created = await taxonomy.createRule(codeType, label, form.category_code);
+      // The shared rule exists either way; only select it on the product that asked for it.
+      return editorKeyRef.current === startedFor ? created : null;
     } catch {
+      if (editorKeyRef.current !== startedFor) return null;
       addPending(codeType, label);
       toast.info(
         `“${label}” saved as pending review — an admin will approve it before it becomes official.`,
       );
-      return { v: label, label };
+      // Pending review is not a selection: keep the product's current approved value.
+      return null;
     }
   };
 
@@ -2826,8 +2841,20 @@ const ProductEdit = () => {
                           primary_pack_type: v,
                           qty_per_pack: form.qty_per_pack,
                         });
+                        const filled = derived ? fillBlankOnly(form, derived) : {};
+                        // Price bases follow the UOM each channel will actually end up with.
+                        for (const [basisKey, uomKey] of [
+                          ["price_basis", "primary_uom"],
+                          ["b2b_price_basis", "b2b_uom"],
+                          ["retail_price_basis", "retail_uom"],
+                        ] as const) {
+                          delete filled[basisKey];
+                          const basisBlank = String(form[basisKey] ?? "").trim() === "";
+                          const effectiveUom = String(filled[uomKey] ?? form[uomKey] ?? "").trim();
+                          if (basisBlank && effectiveUom) filled[basisKey] = `per ${effectiveUom}`;
+                        }
                         patch({
-                          ...(derived ? fillBlankOnly(form, derived) : {}),
+                          ...filled,
                           primary_pack_type: v,
                           primary_pack_uom: mappedUom,
                           moq_uom: form.moq_uom || mappedUom,

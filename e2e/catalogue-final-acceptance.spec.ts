@@ -300,13 +300,34 @@ async function selectField(page: Page, label: string | RegExp, value: string) {
   await sel.selectOption(value);
 }
 
-/** Governed searchable dropdown (CreatableSelect): search, then pick first match or "+ Add New". */
-async function pickCombo(page: Page, name: string, query?: string) {
+/**
+ * Governed searchable dropdown (CreatableSelect).
+ * - `code`: pick the option with that stable value (fails if it does not exist; never creates).
+ * - `query` only: pick the first match, or create it with "+ Create" when `allowCreate` is true.
+ */
+async function pickCombo(
+  page: Page,
+  name: string,
+  opts: { query?: string; code?: string; allowCreate?: boolean } = {},
+) {
   await page.getByRole("combobox", { name, exact: true }).click();
-  if (query) await page.getByLabel(`Search ${name}`).fill(query);
-  const first = page.locator(`ul[aria-label="${name} options"] button`).first();
-  if (await first.count()) await first.click();
-  else await page.getByText(/\+ Add New/).click();
+  if (opts.query) await page.getByLabel(`Search ${name}`).fill(opts.query);
+  const options = page.locator(`ul[aria-label="${name} options"]`);
+  if (opts.code) {
+    const byCode = options.locator(`button[data-option-value="${opts.code}"]`);
+    await expect(byCode, `${name} option ${opts.code} must exist`).toHaveCount(1);
+    await byCode.click();
+    return;
+  }
+  const first = options.locator("button").first();
+  if (await first.count()) {
+    await first.click();
+    return;
+  }
+  if (!opts.allowCreate) throw new Error(`${name}: no option matches "${opts.query ?? ""}"`);
+  await page.getByRole("button", { name: /^\+ Create/ }).click();
+  const confirm = page.getByRole("button", { name: "Create anyway" });
+  if (await confirm.isVisible().catch(() => false)) await confirm.click();
 }
 
 const FAMILY_QUERY: Record<string, string> = {
@@ -626,16 +647,20 @@ async function runProductFlow(
       .locator("..")
       .locator("input")
       .fill(cfg.name);
-    await pickCombo(page, "Product Family", FAMILY_QUERY[cfg.productClass]);
-    await pickCombo(page, "Product Type", cfg.productType);
-    await pickCombo(page, "Category");
-    await pickCombo(page, "Subcategory");
-    await pickCombo(page, "Packaging");
-    await pickCombo(page, "Main Department", "Third Party");
+    await pickCombo(page, "Product Family", { query: FAMILY_QUERY[cfg.productClass] });
+    await pickCombo(page, "Product Type", { query: cfg.productType, allowCreate: true });
+    await pickCombo(page, "Category", { code: cfg.sku.category });
+    await pickCombo(page, "Subcategory", { code: cfg.sku.subcategory });
+    await pickCombo(page, "Packaging", { code: cfg.sku.packaging });
+    await pickCombo(page, "Main Department", { query: "Third Party" });
     await expect(page.getByText("SKU · System identity")).toBeVisible();
     record("Create product form", true);
 
     sku = await generateSku(page);
+    // The chosen segments (and the derived division) must be in the generated SKU.
+    expect(sku).toContain(
+      `OAS-${cfg.sku.division}-${cfg.sku.category}-${cfg.sku.subcategory}-${cfg.sku.packaging}-`,
+    );
     record("Generate SKU", true, sku);
 
     await saveProduct(page);

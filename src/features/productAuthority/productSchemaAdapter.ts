@@ -374,7 +374,16 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
       })
     : null;
 
-  const cbm = cartonCbmValue ?? (structuredTouched ? derivedCbm : toNum(form.cbm));
+  // Carton CBM is independent of product volume. Structured carton fields decide it (a partial
+  // carton gives null); with no carton input at all, the stored CBM is left as it was.
+  const anyCartonInput = [form.carton_l_cm, form.carton_w_cm, form.carton_h_cm].some(
+    (value) => String(value ?? "").trim() !== "",
+  );
+  const cbm = hasStructuredCartonFields
+    ? (cartonCbmValue ?? (anyCartonInput ? null : toNum(form.cbm)))
+    : structuredTouched
+      ? derivedCbm
+      : toNum(form.cbm);
 
   const centralLegacyName = resolveCentralLegacyProductName({
     product_name: form.product_name,
@@ -549,6 +558,10 @@ export function dbRowToProductForm(
     carton_dimensions_cm: toBlank(data.carton_dimensions_cm),
     ...(() => {
       const c = parseCartonDimensionsText(data.carton_dimensions_cm);
+      const hasText = String(data.carton_dimensions_cm ?? "").trim() !== "";
+      // Stored text that cannot be split into L/W/H (e.g. only two sizes) is kept as-is: no
+      // structured fields are installed, so an unrelated save never overwrites it with blanks.
+      if (hasText && !(c.l && c.w && c.h)) return {};
       return { carton_l_cm: c.l, carton_w_cm: c.w, carton_h_cm: c.h };
     })(),
     ...(() => {

@@ -62,3 +62,27 @@ describe("computeCatalogueProductReadiness — identity vs. overall label", () =
     },
   );
 });
+
+describe("computeCatalogueProductReadiness — carton packaging", () => {
+  const cartonState = (input: Parameters<typeof computeCatalogueProductReadiness>[0]) =>
+    computeCatalogueProductReadiness(input).categories.find((c) => c.key === "carton_packaging");
+
+  it("is satisfied only by shipping carton dimensions plus a carton quantity", () => {
+    expect(
+      cartonState({ master_carton_qty: 10, carton_dimensions_cm: "L 40 cm × W 30 cm × H 20 cm" })
+        ?.state,
+    ).toBe("pass");
+  });
+
+  it("is not satisfied by product dimensions, in text or structured form", () => {
+    const withProductSize = cartonState({
+      master_carton_qty: 10,
+      product_dimensions_cm: "L 32 cm × W 34 cm × H 26 cm",
+      dimension_l_cm: 32,
+      dimension_w_cm: 34,
+      dimension_h_cm: 26,
+    });
+    expect(withProductSize?.state).toBe("warn");
+    expect(withProductSize?.nextAction).toMatch(/carton dimensions/i);
+  });
+});
