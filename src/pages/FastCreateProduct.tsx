@@ -1,6 +1,6 @@
 import { ArrowRight, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AutoFilledNote } from "@/components/AutoFilledNote";
 import { BuildMeterBar } from "@/components/BuildMeterBar";
@@ -35,6 +35,8 @@ import {
   fastCreateReadinessCategories,
   fastCreateReadinessScore,
   loadFastCreateDraft,
+  PACK_CONTENT_UNITS,
+  type PackContentUnit,
   saveFastCreateDraft,
 } from "@/features/fastCreate/fastCreateDraft";
 import {
@@ -51,6 +53,7 @@ import {
 import { deriveShortSku } from "@/features/fastCreate/shortSku";
 import { getBuildMeterStatus } from "@/features/productAuthority/buildMeter";
 import {
+  FAST_CREATE_SALE_TYPES,
   getSaleTypeRequirements,
   SALE_TYPES,
   type SaleType,
@@ -306,6 +309,15 @@ const FastCreateProduct = () => {
   const missingRequired = fastCreateMissingDraftFields(readinessCategories);
   const readyToCreate = missingRequired.length === 0 && !skuError && !packagingBlocked;
 
+  const [handoff, setHandoff] = useState<null | {
+    message: string;
+    tone: "success" | "warning";
+    kind: "draft" | "product";
+    productId: string | null;
+    mediaPath: string | null;
+    sku: string | null;
+  }>(null);
+
   const create = async () => {
     if (!readyToCreate || !draft.categoryKey) {
       toast.error(`Cannot create yet. Missing: ${missingRequired.join(", ")}`);
@@ -354,7 +366,18 @@ const FastCreateProduct = () => {
             }
           },
           navigate: () => {
-            if (receipt.navigateTo) nav(receipt.navigateTo);
+            if (!receipt.navigateTo) return;
+            // Show where the work went and offer clear next steps instead of jumping away.
+            const isMedia = receipt.navigateTo.startsWith("/products/new/fast/media");
+            const productMatch = /^\/products\/([^/?]+)$/.exec(receipt.navigateTo);
+            setHandoff({
+              message: receipt.message,
+              tone: receipt.tone,
+              kind: productMatch ? "product" : "draft",
+              productId: productMatch ? productMatch[1] : null,
+              mediaPath: isMedia ? receipt.navigateTo : null,
+              sku: skuResult.sku,
+            });
           },
           // The save finished after the draft was discarded or replaced. The product may
           // already exist, so say so without touching the current draft or navigating.
@@ -431,6 +454,43 @@ const FastCreateProduct = () => {
   return (
     <>
       <CatalogueWriteModeBanner />
+      {handoff && (
+        <section
+          aria-label="Submission confirmation"
+          className="mb-4 rounded-lg border border-success/40 bg-success/10 p-4 space-y-3"
+        >
+          <div>
+            <h2 className="font-display text-lg">
+              {handoff.kind === "draft" ? "Draft saved to Approval Queue" : "Product draft created"}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {handoff.message}
+              {handoff.sku ? ` Product code: ${handoff.sku}.` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {handoff.productId ? (
+              <Button asChild size="sm">
+                <Link to={`/products/${handoff.productId}`}>Open in Full Editor</Link>
+              </Button>
+            ) : null}
+            <Button asChild size="sm" variant={handoff.productId ? "outline" : "default"}>
+              <Link to="/admin/catalogue-product-studio">Open in Product Studio</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/approvals">View Approval Queue</Link>
+            </Button>
+            {handoff.mediaPath ? (
+              <Button asChild size="sm" variant="outline">
+                <Link to={handoff.mediaPath}>Add product photo</Link>
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" variant="ghost" onClick={() => setHandoff(null)}>
+              Create another
+            </Button>
+          </div>
+        </section>
+      )}
       {restoredFromDraft && (
         <div className="mb-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-foreground">
           Restored your unsaved draft from this session.
@@ -489,12 +549,26 @@ const FastCreateProduct = () => {
                 patchDraft({ saleType: e.target.value as SaleType, resolvedSku: null })
               }
             >
-              {SALE_TYPES.map((t) => (
+              {[
+                ...FAST_CREATE_SALE_TYPES,
+                // A restored older draft may carry a type Fast Create no longer offers.
+                ...SALE_TYPES.filter(
+                  (t) =>
+                    t.key === draft.saleType &&
+                    !FAST_CREATE_SALE_TYPES.some((f) => f.key === t.key),
+                ),
+              ].map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
                 </option>
               ))}
             </select>
+            <p className="text-[11px] text-muted-foreground">
+              Creating Export, BOM, or Packaging Material?{" "}
+              <Link to="/products/new" className="underline underline-offset-2">
+                Open Full Editor
+              </Link>
+            </p>
             {draft.saleType === "retail_ready_pack" && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
@@ -586,11 +660,11 @@ const FastCreateProduct = () => {
                 <option value="">Select packaging…</option>
                 {packagingRules.map((r) => (
                   <option key={r.code} value={r.code}>
-                    {r.label} ({r.code})
+                    {r.label}
                   </option>
                 ))}
                 <option value={PACKAGING_MISSING_SENTINEL}>
-                  Packaging option missing — needs taxonomy update
+                  My packaging is not listed — add it with “Add option”
                 </option>
               </select>
               {packagingRulesError && (
@@ -609,15 +683,41 @@ const FastCreateProduct = () => {
 
           {requirements.requiresQtyPerPack && (
             <div className="space-y-2">
-              <Label>Qty per pack (pcs)</Label>
-              <Input
-                type="number"
-                min="1"
-                aria-label="Quantity per pack in pieces"
-                value={draft.qtyPerPack}
-                onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
-                placeholder="6"
-              />
+              <Label>Pack content</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  min="0"
+                  step={draft.packContentUnit === "pcs" ? "1" : "any"}
+                  inputMode={draft.packContentUnit === "pcs" ? "numeric" : "decimal"}
+                  aria-label={
+                    draft.packContentUnit === "pcs"
+                      ? "Quantity per pack in pieces"
+                      : `Pack content in ${draft.packContentUnit === "g" ? "grams" : "kilograms"}`
+                  }
+                  value={draft.qtyPerPack}
+                  onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
+                  placeholder={draft.packContentUnit === "pcs" ? "6" : "500"}
+                />
+                <select
+                  className="h-10 rounded-md border bg-background px-3 text-sm"
+                  aria-label="Pack content unit"
+                  value={draft.packContentUnit}
+                  onChange={(e) =>
+                    patchDraft({ packContentUnit: e.target.value as PackContentUnit })
+                  }
+                >
+                  {PACK_CONTENT_UNITS.map((u) => (
+                    <option key={u.key} value={u.key}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Pieces for counted packs (6 pcs box); grams or kilograms for weight packs (500 g
+                box, 250 g jar).
+              </p>
             </div>
           )}
 
@@ -678,7 +778,7 @@ const FastCreateProduct = () => {
 
           <div className="rounded-md border border-dashed p-3 text-sm space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Structured SKU (before save)</span>
+              <span className="text-muted-foreground">Product code (SKU)</span>
               <Button
                 type="button"
                 size="sm"
@@ -686,7 +786,7 @@ const FastCreateProduct = () => {
                 onClick={() => void resolveSkuPreview()}
                 disabled={generating || packagingBlocked || !draft.categoryKey}
               >
-                Refresh SKU
+                Refresh code
               </Button>
             </div>
             {draft.resolvedSku ? (
@@ -698,7 +798,7 @@ const FastCreateProduct = () => {
                 </div>
                 {draft.packagingLabel && (
                   <p className="text-[10px] text-muted-foreground">
-                    Packaging segment: {draft.packagingLabel} ({draft.packagingCode})
+                    Packaging: {draft.packagingLabel}
                   </p>
                 )}
               </>
@@ -710,7 +810,7 @@ const FastCreateProduct = () => {
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Generate suggestions or click Refresh to resolve via RPC.
+                Fill defaults or click Refresh code to get the product code.
               </p>
             )}
           </div>
@@ -729,7 +829,7 @@ const FastCreateProduct = () => {
               ) : (
                 <Sparkles className="h-4 w-4 mr-1" />
               )}
-              Generate suggestions
+              Fill defaults (offline)
             </Button>
             <Button
               type="button"
@@ -757,9 +857,9 @@ const FastCreateProduct = () => {
           <h2 className="font-display text-xl">System suggestions (editable)</h2>
           {!suggestions ? (
             <p className="text-sm text-muted-foreground">
-              Pick a category to preview defaults, then click <strong>Generate suggestions</strong>{" "}
-              for local descriptions, aliases, WhatsApp keywords, and category defaults — all
-              editable before create.
+              Pick a category to preview defaults, then click{" "}
+              <strong>Fill defaults (offline)</strong> for local descriptions, aliases, WhatsApp
+              keywords, and category defaults — all editable before create.
             </p>
           ) : (
             <div className="space-y-4 text-sm">
@@ -933,8 +1033,8 @@ const FastCreateProduct = () => {
           <DialogHeader>
             <DialogTitle>Add packaging option</DialogTitle>
             <DialogDescription>
-              Adds a new packaging option to the shared SKU taxonomy (sku_code_rules). Options used
-              by existing products are never deleted — they can only be disabled later.
+              Adds a new packaging option for everyone to choose. Options already used by products
+              are never deleted.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
