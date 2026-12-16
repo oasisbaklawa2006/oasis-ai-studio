@@ -13,10 +13,13 @@ import {
 
 /** Simulates what PostgREST returns for the Studio's select: only the selected columns survive. */
 function asSelectedRow(dbRow: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const col of CATALOGUE_STUDIO_PRODUCT_COLUMNS) out[col] = dbRow[col] ?? null;
-  const { price_b2b, ...rest } = out;
-  return { ...rest, b2b_price: price_b2b ?? null };
+  const source = new Map(Object.entries(dbRow));
+  const picked = new Map<string, unknown>(
+    CATALOGUE_STUDIO_PRODUCT_COLUMNS.map((col) => [col, source.get(col) ?? null]),
+  );
+  picked.set("b2b_price", picked.get("price_b2b") ?? null);
+  picked.delete("price_b2b");
+  return Object.fromEntries(picked);
 }
 
 // Mirrors the live Coconut Durum record (OAS-AS-BKL-0025) as read from Production.
@@ -94,7 +97,7 @@ describe("save → read → readiness", () => {
       "carton_uom",
       "master_carton_uom",
     ]) {
-      expect(row[key], key).not.toBeNull();
+      expect(new Map(Object.entries(row)).get(key), key).not.toBeNull();
     }
   });
 });

@@ -74,11 +74,14 @@ export function fillBlankOnly(
   form: Record<string, unknown>,
   defaults: Partial<Record<string, string>>,
 ): Record<string, string> {
-  const patch: Record<string, string> = {};
-  for (const [k, v] of Object.entries(defaults)) {
-    if (v === undefined) continue;
-    const cur = form[k];
-    if (cur === null || cur === undefined || String(cur).trim() === "") patch[k] = v;
+  const current = new Map(Object.entries(form));
+  const patch = new Map<string, string>();
+  for (const [key, value] of Object.entries(defaults)) {
+    if (value === undefined) continue;
+    const existing = current.get(key);
+    if (existing === null || existing === undefined || String(existing).trim() === "") {
+      patch.set(key, value);
+    }
   }
-  return patch;
+  return Object.fromEntries(patch);
 }

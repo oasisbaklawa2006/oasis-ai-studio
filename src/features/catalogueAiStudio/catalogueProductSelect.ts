@@ -9,7 +9,7 @@ import { READINESS_INPUT_COLUMNS } from "./catalogueProductReadiness";
  * `b2b_price` is not a real column: the real column is `price_b2b` (mapped back to `b2b_price`
  * at the query boundary). `image_url` is likewise omitted; `hero_image_url` is the real column.
  */
-const FIELD_TO_COLUMN: Record<string, string> = { b2b_price: "price_b2b" };
+const FIELD_TO_COLUMN = new Map<string, string>([["b2b_price", "price_b2b"]]);
 
 /** Extra columns the Studio UI itself shows or filters on (not read by readiness). */
 const STUDIO_UI_COLUMNS = [
@@ -24,7 +24,7 @@ const STUDIO_UI_COLUMNS = [
 export const CATALOGUE_STUDIO_PRODUCT_COLUMNS: string[] = [
   ...new Set([
     ...STUDIO_UI_COLUMNS,
-    ...[...READINESS_INPUT_COLUMNS, ...DRAFT_INPUT_COLUMNS].map((c) => FIELD_TO_COLUMN[c] ?? c),
+    ...[...READINESS_INPUT_COLUMNS, ...DRAFT_INPUT_COLUMNS].map((c) => FIELD_TO_COLUMN.get(c) ?? c),
   ]),
 ];
 

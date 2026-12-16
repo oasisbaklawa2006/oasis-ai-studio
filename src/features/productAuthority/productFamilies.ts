@@ -77,21 +77,25 @@ const LEGACY_SERVICE_CLASS = {
 const BY_KEY = new Map(PRODUCT_FAMILIES.map((f) => [f.key as string, f]));
 
 /** Legacy `products.product_family` text values → closest display family (display only). */
-const LEGACY_FAMILY_ALIASES: Record<string, ProductFamilyKey> = {
-  bulk_sweets: "countable_bulk_sweets",
-  retail_pack: "ready_to_sell_branded_packs",
-  hampers: "premium_hampers_lifestyle",
-  goldware: "premium_hampers_lifestyle",
-  dragees: "non_countable_bulk",
-};
+const LEGACY_FAMILY_ALIASES = new Map<string, ProductFamilyKey>(
+  Object.entries({
+    bulk_sweets: "countable_bulk_sweets",
+    retail_pack: "ready_to_sell_branded_packs",
+    hampers: "premium_hampers_lifestyle",
+    goldware: "premium_hampers_lifestyle",
+    dragees: "non_countable_bulk",
+  } as Record<string, ProductFamilyKey>),
+);
 
-const CLASS_DEFAULT_FAMILY: Record<string, ProductFamilyKey> = {
-  bulk_loose_product: "countable_bulk_sweets",
-  ready_pack: "ready_to_sell_branded_packs",
-  gift_hamper: "gift_boxes",
-  semi_prepared_frozen: "semi_processed_frozen",
-  packaging_decoration_material: "packaging_decorative_materials",
-};
+const CLASS_DEFAULT_FAMILY = new Map<string, ProductFamilyKey>(
+  Object.entries({
+    bulk_loose_product: "countable_bulk_sweets",
+    ready_pack: "ready_to_sell_branded_packs",
+    gift_hamper: "gift_boxes",
+    semi_prepared_frozen: "semi_processed_frozen",
+    packaging_decoration_material: "packaging_decorative_materials",
+  } as Record<string, ProductFamilyKey>),
+);
 
 export function familyByKey(key: string | null | undefined): ProductFamily | null {
   return key ? (BY_KEY.get(key) ?? null) : null;
@@ -109,9 +113,10 @@ export function resolveDisplayFamilyKey(input: {
     .trim()
     .toLowerCase();
   if (BY_KEY.has(raw)) return raw;
-  if (raw && LEGACY_FAMILY_ALIASES[raw]) return LEGACY_FAMILY_ALIASES[raw];
+  const legacy = LEGACY_FAMILY_ALIASES.get(raw);
+  if (legacy) return legacy;
   const cls = String(input.product_class ?? "").trim();
-  return CLASS_DEFAULT_FAMILY[cls] ?? "";
+  return CLASS_DEFAULT_FAMILY.get(cls) ?? "";
 }
 
 /** Dropdown options. A record on the legacy service class keeps its legacy option. */

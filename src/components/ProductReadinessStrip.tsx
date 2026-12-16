@@ -40,7 +40,9 @@ export function ProductReadinessStrip({
                   key={`${a.target}-${a.label}`}
                   type="button"
                   className="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-[11px] hover:bg-warning/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onAction(a)}
+                  onClick={() => {
+                    onAction(a);
+                  }}
                 >
                   {a.label}
                 </button>

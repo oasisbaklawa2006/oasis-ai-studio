@@ -39,7 +39,8 @@ function readClassificationReview(value: unknown): ClassificationReviewGroup {
     typeof value === "object" &&
     Array.isArray((value as ClassificationReviewGroup).pending)
       ? (value as ClassificationReviewGroup).pending.filter(
-          (e) => e && typeof e.field === "string" && typeof e.label === "string",
+          (e: Partial<PendingClassificationEntry> | null) =>
+            typeof e?.field === "string" && typeof e?.label === "string",
         )
       : [];
   return { pending };

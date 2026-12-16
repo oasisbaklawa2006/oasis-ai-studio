@@ -246,7 +246,9 @@ export function evaluateWorkflowTransition(
       return allowed(targetPhase);
 
     default:
-      return blocked(`Action ${ctx.action} is not supported here.`);
+      return blocked(
+        `Action ${String((ctx as { action?: unknown }).action)} is not supported here.`,
+      );
   }
 }
 

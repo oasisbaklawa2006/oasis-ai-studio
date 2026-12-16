@@ -370,7 +370,9 @@ function ReadinessRow({
               <button
                 type="button"
                 className="underline underline-offset-2 text-left"
-                onClick={() => onGoToFullEditor(category.key, category.nextAction)}
+                onClick={() => {
+                  onGoToFullEditor(category.key, category.nextAction);
+                }}
               >
                 {category.nextAction}
               </button>
@@ -501,12 +503,15 @@ export default function CatalogueProductStudio() {
       if (cancelled || queryError || !data) return;
       setProducts((data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase));
     };
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    window.addEventListener("focus", refreshWhenVisible);
+    const onVisible = () => {
+      void refreshWhenVisible();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
     return () => {
       cancelled = true;
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
   }, []);
 
@@ -1819,9 +1824,9 @@ export default function CatalogueProductStudio() {
                         key={c.key}
                         category={c}
                         productId={selected.id}
-                        onGoToFullEditor={(categoryKey, nextAction) =>
-                          nav(fullEditorDeepLink(selected.id, categoryKey, nextAction))
-                        }
+                        onGoToFullEditor={(categoryKey, nextAction) => {
+                          nav(fullEditorDeepLink(selected.id, categoryKey, nextAction));
+                        }}
                       />
                     ))}
                   </CardContent>

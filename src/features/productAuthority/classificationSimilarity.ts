@@ -26,17 +26,21 @@ function similarityKey(value: string): string {
 
 function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
-  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let diag = prev[0];
-    prev[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const tmp = prev[j];
-      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diag = tmp;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (const [i, charA] of [...a].entries()) {
+    const row = [i + 1];
+    for (const [j, charB] of [...b].entries()) {
+      row.push(
+        Math.min(
+          (previous.at(j + 1) ?? 0) + 1,
+          (row.at(j) ?? 0) + 1,
+          (previous.at(j) ?? 0) + (charA === charB ? 0 : 1),
+        ),
+      );
     }
+    previous = row;
   }
-  return prev[b.length];
+  return previous.at(-1) ?? 0;
 }
 
 export type SimilarLabel = { label: string; kind: "exact" | "similar" };

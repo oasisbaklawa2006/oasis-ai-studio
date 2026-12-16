@@ -21,16 +21,16 @@ export function parseCartonDimensionsText(text: unknown): CartonDims {
   const s = String(text ?? "");
   if (!s.trim()) return empty;
   const labelled = {
-    l: /L\s*[:=]?\s*([\d.,]+)/i.exec(s)?.[1],
-    w: /W\s*[:=]?\s*([\d.,]+)/i.exec(s)?.[1],
-    h: /H\s*[:=]?\s*([\d.,]+)/i.exec(s)?.[1],
+    l: /\bL\s{0,3}[:=]?\s{0,3}(\d[\d.,]{0,15})/i.exec(s)?.[1],
+    w: /\bW\s{0,3}[:=]?\s{0,3}(\d[\d.,]{0,15})/i.exec(s)?.[1],
+    h: /\bH\s{0,3}[:=]?\s{0,3}(\d[\d.,]{0,15})/i.exec(s)?.[1],
   };
   if (labelled.l && labelled.w && labelled.h) {
     return { l: clean(labelled.l), w: clean(labelled.w), h: clean(labelled.h) };
   }
-  const nums = s.match(/[\d]+(?:[.,]\d+)?/g);
-  if (nums && nums.length >= 3) {
-    return { l: clean(nums[0]), w: clean(nums[1]), h: clean(nums[2]) };
+  const [first, second, third] = s.match(/\d{1,9}(?:[.,]\d{1,6})?/g) ?? [];
+  if (first && second && third) {
+    return { l: clean(first), w: clean(second), h: clean(third) };
   }
   return empty;
 }

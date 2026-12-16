@@ -178,7 +178,9 @@ export function CreatableSelect({
               <button
                 type="button"
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
-                onClick={() => pick(o)}
+                onClick={() => {
+                  pick(o);
+                }}
               >
                 <Check
                   className={cn("h-4 w-4", o.v === value ? "opacity-100" : "opacity-0")}
@@ -205,7 +207,10 @@ export function CreatableSelect({
           <button
             type="button"
             className="mt-2 flex w-full items-center gap-2 rounded border border-primary/40 bg-primary/5 px-2 py-2 text-left text-sm font-medium hover:bg-primary/10"
-            onClick={() => (similar.length ? setConfirming(true) : void add())}
+            onClick={() => {
+              if (similar.length) setConfirming(true);
+              else void add();
+            }}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span className="truncate">+ Create “{query.trim()}”</span>
@@ -228,7 +233,14 @@ export function CreatableSelect({
               <Button type="button" size="sm" disabled={busy} onClick={() => void add()}>
                 Create anyway
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setConfirming(false);
+                }}
+              >
                 Cancel
               </Button>
             </div>
