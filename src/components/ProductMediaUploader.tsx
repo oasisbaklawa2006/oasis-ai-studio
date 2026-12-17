@@ -1,4 +1,3 @@
-import { MEDIA_AUDIENCES, MEDIA_SLOT_TYPES } from "@/features/productBuilder/contract";
 import {
   AlertTriangle,
   Camera,
@@ -58,6 +57,7 @@ import {
   mediaTypeLabel,
 } from "@/features/productAuthority/productMediaPersistence";
 import { isSupersededById } from "@/features/productAuthority/requestRace";
+import { MEDIA_AUDIENCES, MEDIA_SLOT_TYPES } from "@/features/productBuilder/contract";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
 import { heroUrlWritePayload } from "@/lib/productImage";
@@ -1126,7 +1126,10 @@ export function ProductMediaUploader({
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="media-audience-controls">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+            data-testid="media-audience-controls"
+          >
             <div>
               <Label className="text-xs">Audience</Label>
               <select
@@ -1159,7 +1162,9 @@ export function ProductMediaUploader({
                 ))}
               </select>
             </div>
-            {audience === "internal_only" || slotType === "label_proof" || slotType === "vendor_quote" ? (
+            {audience === "internal_only" ||
+            slotType === "label_proof" ||
+            slotType === "vendor_quote" ? (
               <p className="sm:col-span-2 text-xs text-muted-foreground">
                 Internal media is never shown on the public catalogue or to buyers.
               </p>

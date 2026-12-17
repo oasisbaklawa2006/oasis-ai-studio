@@ -16,8 +16,8 @@ import { buildBomBuilderColumns } from "@/features/productBuilder/buildProductBu
 import { BOM_GST_RATES, EXPORT_MATERIAL_FLAGS } from "@/features/productBuilder/contract";
 import { HamperBillingPreviewCard } from "@/features/productBuilder/HamperBillingPreviewCard";
 import {
-  previewHamperBilling,
   type HamperComponent,
+  previewHamperBilling,
 } from "@/features/productBuilder/hamperBilling";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -224,7 +224,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
   const [supportsBomType, setSupportsBomType] = useState<boolean | null>(null);
   const [builderFlags, setBuilderFlags] = useState<Record<string, BuilderFlagRow> | null>(null);
   const [componentTax, setComponentTax] = useState<Record<string, ComponentTaxRow>>({});
-  const [hamperBillingMode, setHamperBillingMode] = useState<"itemized_by_gst" | "combined_single_line">("itemized_by_gst");
+  const [hamperBillingMode, setHamperBillingMode] = useState<
+    "itemized_by_gst" | "combined_single_line"
+  >("itemized_by_gst");
   const [bomTableUnavailable, setBomTableUnavailable] = useState<string | null>(null);
 
   const [productSearch, setProductSearch] = useState("");
@@ -317,7 +319,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
       );
     }
     const mode = await looseTable("products").select("hamper_billing_mode").eq("id", parentId);
-    const row = Array.isArray(mode.data) ? (mode.data[0] as { hamper_billing_mode?: string } | undefined) : undefined;
+    const row = Array.isArray(mode.data)
+      ? (mode.data[0] as { hamper_billing_mode?: string } | undefined)
+      : undefined;
     if (!mode.error && row?.hamper_billing_mode === "combined_single_line") {
       setHamperBillingMode("combined_single_line");
     } else {
@@ -331,7 +335,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
   }, [load, loadBuilderExtras]);
 
   useEffect(() => {
-    const ids = [...new Set(items.map((i) => i.component_product_id).filter((v): v is string => !!v))];
+    const ids = [
+      ...new Set(items.map((i) => i.component_product_id).filter((v): v is string => !!v)),
+    ];
     if (!ids.length) {
       setComponentTax({});
       return;
@@ -372,7 +378,8 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
     [items, componentTax, builderFlags],
   );
   const hamperPreview = useMemo(
-    () => (hamperComponents.length ? previewHamperBilling(hamperBillingMode, hamperComponents) : null),
+    () =>
+      hamperComponents.length ? previewHamperBilling(hamperBillingMode, hamperComponents) : null,
     [hamperComponents, hamperBillingMode],
   );
 
@@ -451,12 +458,15 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
       ...(() => {
         const f = builderFlags?.[item.id];
         return {
-          net_content_weight_kg: f?.net_content_weight_kg != null ? String(f.net_content_weight_kg) : "",
+          net_content_weight_kg:
+            f?.net_content_weight_kg != null ? String(f.net_content_weight_kg) : "",
           must_be_premade: f?.must_be_premade == null ? "" : String(f.must_be_premade),
-          is_primary_food_pack: f?.is_primary_food_pack == null ? "" : String(f.is_primary_food_pack),
+          is_primary_food_pack:
+            f?.is_primary_food_pack == null ? "" : String(f.is_primary_food_pack),
           export_material_flag: f?.export_material_flag ?? "",
           tax_hsn_override: f?.tax_hsn_override ?? "",
-          tax_gst_rate_override: f?.tax_gst_rate_override != null ? String(f.tax_gst_rate_override) : "",
+          tax_gst_rate_override:
+            f?.tax_gst_rate_override != null ? String(f.tax_gst_rate_override) : "",
         };
       })(),
     });
@@ -1024,11 +1034,23 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <div className="grid sm:grid-cols-3 gap-3" data-testid="bom-builder-flags">
               <div className="space-y-1">
                 <Label className="text-xs">Net content weight (kg)</Label>
-                <Input type="number" min="0" step="0.001" value={draft.net_content_weight_kg} onChange={(e) => setD("net_content_weight_kg", e.target.value)} disabled={submitting} />
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  value={draft.net_content_weight_kg}
+                  onChange={(e) => setD("net_content_weight_kg", e.target.value)}
+                  disabled={submitting}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Must be premade</Label>
-                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.must_be_premade} onChange={(e) => setD("must_be_premade", e.target.value)} disabled={submitting}>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={draft.must_be_premade}
+                  onChange={(e) => setD("must_be_premade", e.target.value)}
+                  disabled={submitting}
+                >
                   <option value="">Keep current</option>
                   <option value="true">Yes</option>
                   <option value="false">No</option>
@@ -1036,7 +1058,12 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Primary food pack (5% GST default)</Label>
-                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.is_primary_food_pack} onChange={(e) => setD("is_primary_food_pack", e.target.value)} disabled={submitting}>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={draft.is_primary_food_pack}
+                  onChange={(e) => setD("is_primary_food_pack", e.target.value)}
+                  disabled={submitting}
+                >
                   <option value="">Keep current</option>
                   <option value="true">Yes</option>
                   <option value="false">No</option>
@@ -1044,23 +1071,41 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Export material</Label>
-                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.export_material_flag} onChange={(e) => setD("export_material_flag", e.target.value)} disabled={submitting}>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={draft.export_material_flag}
+                  onChange={(e) => setD("export_material_flag", e.target.value)}
+                  disabled={submitting}
+                >
                   <option value="">Keep current</option>
                   {EXPORT_MATERIAL_FLAGS.map((f) => (
-                    <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+                    <option key={f} value={f}>
+                      {f.replace(/_/g, " ")}
+                    </option>
                   ))}
                 </select>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">HSN override</Label>
-                <Input value={draft.tax_hsn_override} onChange={(e) => setD("tax_hsn_override", e.target.value)} disabled={submitting} />
+                <Input
+                  value={draft.tax_hsn_override}
+                  onChange={(e) => setD("tax_hsn_override", e.target.value)}
+                  disabled={submitting}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">GST override (%)</Label>
-                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.tax_gst_rate_override} onChange={(e) => setD("tax_gst_rate_override", e.target.value)} disabled={submitting}>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={draft.tax_gst_rate_override}
+                  onChange={(e) => setD("tax_gst_rate_override", e.target.value)}
+                  disabled={submitting}
+                >
                   <option value="">Use component rate</option>
                   {BOM_GST_RATES.map((r) => (
-                    <option key={r} value={String(r)}>{r}%</option>
+                    <option key={r} value={String(r)}>
+                      {r}%
+                    </option>
                   ))}
                 </select>
               </div>

@@ -1,6 +1,3 @@
-import { archetypeForCategoryKey, cascadeDefaults } from "@/features/productBuilder/archetypes";
-import type { ProductBuilderForm } from "@/features/productBuilder/contract";
-import { ProductBuilderPanel } from "@/features/productBuilder/ProductBuilderPanel";
 import { ArrowRight, Loader2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -61,6 +58,9 @@ import {
   SALE_TYPES,
   type SaleType,
 } from "@/features/productAuthority/saleType";
+import { archetypeForCategoryKey, cascadeDefaults } from "@/features/productBuilder/archetypes";
+import type { ProductBuilderForm } from "@/features/productBuilder/contract";
+import { ProductBuilderPanel } from "@/features/productBuilder/ProductBuilderPanel";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { CATEGORY_PREFEED_DISCLAIMER } from "@/features/productDefaults/categoryPrefeed";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,9 +86,12 @@ const FastCreateProduct = () => {
     setBuilderForm((prev) => {
       const patch = cascadeDefaults(builderArchetype, null, prev as Record<string, unknown>);
       const next: ProductBuilderForm = { ...prev };
-      if (typeof patch.dietary_type === "string") next.dietary_type = patch.dietary_type as ProductBuilderForm["dietary_type"];
-      if (typeof patch.usage_scope === "string") next.usage_scope = patch.usage_scope as ProductBuilderForm["usage_scope"];
-      if (Array.isArray(patch.storage_modes)) next.storage_modes = patch.storage_modes as ProductBuilderForm["storage_modes"];
+      if (typeof patch.dietary_type === "string")
+        next.dietary_type = patch.dietary_type as ProductBuilderForm["dietary_type"];
+      if (typeof patch.usage_scope === "string")
+        next.usage_scope = patch.usage_scope as ProductBuilderForm["usage_scope"];
+      if (Array.isArray(patch.storage_modes))
+        next.storage_modes = patch.storage_modes as ProductBuilderForm["storage_modes"];
       return next;
     });
   }, [builderArchetype]);
@@ -655,7 +658,9 @@ const FastCreateProduct = () => {
           <AutoFilledNote categoryKey={draft.categoryKey} />
 
           <details className="rounded-md border p-3" data-testid="fast-create-product-builder">
-            <summary className="cursor-pointer text-sm font-medium">Product Builder details (optional)</summary>
+            <summary className="cursor-pointer text-sm font-medium">
+              Product Builder details (optional)
+            </summary>
             <div className="pt-3">
               <ProductBuilderPanel
                 archetype={builderArchetype}

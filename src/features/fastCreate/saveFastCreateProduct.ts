@@ -1,5 +1,3 @@
-import { withProductBuilder } from "@/features/productBuilder/buildProductBuilderPayload";
-import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
 import {
   readIntakeBarcode,
@@ -17,6 +15,8 @@ import {
   assertStructuredSkuForSave,
   skuPackagingSegment,
 } from "@/features/productAuthority/skuGuard";
+import { withProductBuilder } from "@/features/productBuilder/buildProductBuilderPayload";
+import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { assertNoBlockingProductCollisions } from "@/features/productGovernance/productDuplicateContract";
 import { factualCompositionDraftPayload } from "@/features/productTruth/productFactualCompositionCanonical";
