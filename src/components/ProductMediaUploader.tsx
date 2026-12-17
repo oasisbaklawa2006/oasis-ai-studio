@@ -1321,7 +1321,12 @@ export function ProductMediaUploader({
                   <MediaAudienceSelector
                     mediaId={m.id}
                     value={(m as { audience?: unknown }).audience}
-                    canEdit={canMutate}
+                    canEdit={writeMode === "direct"}
+                    onChanged={(audience) => {
+                      setMedia((prev) =>
+                        prev.map((row) => (row.id === m.id ? { ...row, audience } : row)),
+                      );
+                    }}
                   />
                 )}
               </div>

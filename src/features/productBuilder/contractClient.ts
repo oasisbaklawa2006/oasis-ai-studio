@@ -120,7 +120,10 @@ export async function listActiveFitments(): Promise<ContractResult<CartonFitment
  * Cheap availability probe: the taxonomy RPC exists only once Core applies the contract.
  * "unavailable" keeps the new builder controls closed (fail-closed) instead of half-working.
  */
-export async function probeProductBuilderContract(): Promise<"available" | "unavailable"> {
+export async function probeProductBuilderContract(): Promise<
+  "available" | "unavailable" | "error"
+> {
   const r = await listActiveTaxonomy("pack_code");
-  return r.ok || r.code === "forbidden" ? "available" : "unavailable";
+  if (r.ok || r.code === "forbidden") return "available";
+  return r.code === "unavailable" ? "unavailable" : "error";
 }

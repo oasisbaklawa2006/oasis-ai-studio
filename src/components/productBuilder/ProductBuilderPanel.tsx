@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,9 @@ import {
 } from "@/features/productBuilder/archetypes";
 import {
   type BuilderFields,
+  type BuilderGroup,
   buildProductColumnsPayload,
+  loadBuilderFields,
   saveBuilderColumns,
 } from "@/features/productBuilder/builderPersistence";
 import {
@@ -67,7 +69,7 @@ export function ProductBuilderPanel(props: Props) {
 }
 
 function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
-  const contract = useProductBuilderContract();
+  const { state: contract, retry } = useProductBuilderContract();
   const archetype = archetypeFromFamily(familyKey);
 
   const [usageScope, setUsageScope] = useState<"sellable" | "internal_only">("sellable");
@@ -95,13 +97,68 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
   const [billing, setBilling] = useState<BillingMode>("itemized_by_gst");
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const [touched, setTouched] = useState<ReadonlySet<BuilderGroup>>(new Set());
+  const [hydrated, setHydrated] = useState(productId === null);
+  const [hydrateError, setHydrateError] = useState<string | null>(null);
+  const touch = (g: BuilderGroup) => {
+    setTouched((t) => new Set(t).add(g));
+  };
 
   const cascade = useMemo(
     () => (archetype ? resolveCascade({ archetype, overridden, overrides }) : null),
     [archetype, overridden, overrides],
   );
 
+  // Start from the stored row so an untouched field is never overwritten with a default.
+  useEffect(() => {
+    if (contract !== "available" || productId === null) return;
+    let live = true;
+    void loadBuilderFields(productId).then((r) => {
+      if (!live) return;
+      if (!r.ok) {
+        setHydrateError(r.message);
+        return;
+      }
+      const f = r.data;
+      setUsageScope(f.usageScope);
+      setOrder({ value: f.orderMoqValue, uom: f.orderMoqUom });
+      setDispatch({ value: f.dispatchMinQty, uom: f.dispatchMinUom });
+      setKgPack(f.kgPerPrimaryPack);
+      setGrossPack(f.grossWeightPerPackKg);
+      setGrossCarton(f.grossCartonWeightKg);
+      setGrossOverridden(f.grossCartonOverridden);
+      setModes(f.storageModes);
+      setFitmentId(f.cartonFitmentId);
+      setBilling(f.hamperBillingMode);
+      if (f.dietaryType !== null) {
+        setOverridden((o) => new Set(o).add("dietary_type"));
+        setOverrides((o) => new Map(o).set("dietary_type", f.dietaryType));
+      }
+      setHydrateError(null);
+      setHydrated(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [contract, productId]);
+
   if (contract === "checking") return null;
+  if (contract === "error") {
+    return (
+      <section
+        role="alert"
+        className="type-meta status-error flex items-center gap-3 rounded-lg border p-4"
+      >
+        <span>
+          The Product Builder contract could not be checked. This is not the same as it being
+          missing.
+        </span>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
+          Retry
+        </Button>
+      </section>
+    );
+  }
   if (contract === "unavailable") {
     return (
       <section
@@ -138,6 +195,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
   const unlock = (k: SoftLockedKey, initial: string | null) => {
     setOverridden((s) => new Set(s).add(k));
     setOverrides((o) => new Map(o).set(k, initial));
+    if (k === "dietary_type") touch("dietary_type");
   };
   const lockedField = (
     k: SoftLockedKey,
@@ -180,6 +238,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
             value={overrides.get(k) ?? ""}
             onChange={(e) => {
               setOverrides((o) => new Map(o).set(k, e.target.value || null));
+              if (k === "dietary_type") touch("dietary_type");
             }}
           >
             <option value="">Choose…</option>
@@ -195,14 +254,21 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
   };
 
   const cartonsForPack = cartonCountForPack(archetype, primaryPack);
+  const num = (raw: string): number | null => {
+    const t = raw.trim();
+    if (!t) return null;
+    const v = Number(t);
+    return Number.isFinite(v) ? v : null;
+  };
   const grossPreview = previewGrossCartonWeightKg({
-    packsPerMasterCarton: packsPerCarton.trim() ? Number(packsPerCarton) : (cartonsForPack ?? null),
-    grossWeightPerPackKg: grossPack.trim() ? Number(grossPack) : null,
+    packsPerMasterCarton: packsPerCarton.trim() ? num(packsPerCarton) : (cartonsForPack ?? null),
+    grossWeightPerPackKg: num(grossPack),
     emptyCartonWeightKg: fitment?.empty_carton_weight_kg ?? 0,
-    overrideKg: grossOverridden && grossCarton.trim() ? Number(grossCarton) : null,
+    overrideKg: grossOverridden ? num(grossCarton) : null,
   });
 
   const toggleMode = (m: string) => {
+    touch("storage_modes");
     setModes((cur) => {
       if (m === "ambient" && !d.multi_storage_modes) return cur;
       const next = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
@@ -226,7 +292,11 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       cartonFitmentId: fitmentId,
       hamperBillingMode: billing,
     };
-    const built = buildProductColumnsPayload(fields);
+    if (touched.size === 0) {
+      toast.info("No builder changes to save.");
+      return;
+    }
+    const built = buildProductColumnsPayload(fields, touched);
     if (!built.ok) {
       setErrors(built.errors);
       return;
@@ -246,7 +316,10 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     const r = await saveBuilderColumns(productId, built.payload);
     setSaving(false);
     if (!r.ok) setErrors([r.message]);
-    else toast.success("Builder fields saved.");
+    else {
+      setTouched(new Set());
+      toast.success(`Saved: ${[...touched].join(", ").replace(/_/g, " ")}.`);
+    }
   };
 
   return (
@@ -266,6 +339,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 checked={usageScope === s}
                 onChange={() => {
                   setUsageScope(s);
+                  touch("usage_scope");
                 }}
               />
               {s === "sellable" ? "Sellable" : "Internal only"}
@@ -281,12 +355,15 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       </Section>
 
       <Section title="Defaults for this family">
-        {lockedField("main_department", "Store", storeLabel(cascade.values.main_department), [
-          ...STORE_LABELS.keys(),
-        ])}
+        {lockedField(
+          "main_department",
+          "Store (form only — not saved here)",
+          storeLabel(cascade.values.main_department),
+          [...STORE_LABELS.keys()],
+        )}
         {d.gst_chips ? (
           <fieldset className="space-y-1">
-            <legend className="type-meta">GST rate</legend>
+            <legend className="type-meta">GST rate (form only — not saved here)</legend>
             <div className="flex gap-2">
               {d.gst_chips.map((r) => (
                 <label
@@ -311,7 +388,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
           d.gst_rate !== null &&
           lockedField(
             "gst_rate",
-            "GST rate",
+            "GST rate (form only — not saved here)",
             cascade.values.gst_rate ? `${cascade.values.gst_rate}%` : "",
             ["0", "5", "12", "18", "28"],
           )
@@ -323,7 +400,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       <Section title="Pack">
         <TaxonomySelect
           id="pb-primary-pack"
-          label="Primary pack"
+          label="Primary pack (form only — not saved here)"
           kind="primary_pack_type"
           value={primaryPack}
           onChange={setPrimaryPack}
@@ -342,13 +419,14 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
             onChange={(f) => {
               setFitment(f);
               setFitmentId(f?.id ?? null);
+              touch("carton_fitment");
             }}
           />
         )}
         {show("pack_code") && (
           <TaxonomySelect
             id="pb-pack-code"
-            label="Pack code"
+            label="Pack code (form only — not saved here)"
             kind="pack_code"
             value={packCode}
             onChange={setPackCode}
@@ -367,7 +445,8 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 className="tabular-nums"
                 value={order.value}
                 onChange={(e) => {
-                  setOrder({ ...order, value: e.target.value });
+                  setOrder((o) => ({ ...o, value: e.target.value }));
+                  touch("order_moq");
                 }}
               />
               <TaxonomySelect
@@ -376,7 +455,8 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 kind="pack_uom"
                 value={order.uom}
                 onChange={(uom) => {
-                  setOrder({ ...order, uom });
+                  setOrder((o) => ({ ...o, uom }));
+                  touch("order_moq");
                 }}
                 presets={["kg", "pcs", "box", "carton"]}
               />
@@ -391,7 +471,8 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 className="tabular-nums"
                 value={dispatch.value}
                 onChange={(e) => {
-                  setDispatch({ ...dispatch, value: e.target.value });
+                  setDispatch((d0) => ({ ...d0, value: e.target.value }));
+                  touch("dispatch_min");
                 }}
               />
               <TaxonomySelect
@@ -400,7 +481,8 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 kind="pack_uom"
                 value={dispatch.uom}
                 onChange={(uom) => {
-                  setDispatch({ ...dispatch, uom });
+                  setDispatch((d0) => ({ ...d0, uom }));
+                  touch("dispatch_min");
                 }}
                 presets={["kg", "pcs", "box", "carton"]}
               />
@@ -420,6 +502,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 value={kgPack}
                 onChange={(e) => {
                   setKgPack(e.target.value);
+                  touch("kg_per_primary_pack");
                 }}
               />
             </Field>
@@ -432,10 +515,11 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               value={grossPack}
               onChange={(e) => {
                 setGrossPack(e.target.value);
+                touch("gross_weight_per_pack");
               }}
             />
           </Field>
-          <Field id="pb-packs-carton" label="Packs per master carton">
+          <Field id="pb-packs-carton" label="Packs per master carton (form only — not saved here)">
             <Input
               id="pb-packs-carton"
               inputMode="numeric"
@@ -458,6 +542,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               value={grossOverridden ? grossCarton : (grossPreview?.toString() ?? "")}
               onChange={(e) => {
                 setGrossCarton(e.target.value);
+                touch("gross_carton");
               }}
             />
             <label className="type-caption flex items-center gap-2">
@@ -466,6 +551,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 checked={grossOverridden}
                 onChange={(e) => {
                   setGrossOverridden(e.target.checked);
+                  touch("gross_carton");
                 }}
               />
               Override calculated value
@@ -598,7 +684,10 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
             components={bom}
             onChange={setBom}
             billingMode={billing}
-            onBillingModeChange={setBilling}
+            onBillingModeChange={(m) => {
+              setBilling(m);
+              touch("hamper_billing_mode");
+            }}
           />
         </Section>
       )}
@@ -611,12 +700,19 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
         </ul>
       )}
       <div className="flex items-center gap-3">
-        <Button type="button" onClick={() => void save()} disabled={saving}>
+        <Button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving || !hydrated || touched.size === 0}
+        >
           Save builder fields
         </Button>
         <span className="type-caption text-muted-foreground">
-          Hamper MRP, contents, BOM rows, quotation cost and GST chip are not persisted here yet;
-          see the build notes.
+          {hydrateError
+            ? `Could not load the saved values (${hydrateError}); saving is disabled.`
+            : !hydrated
+              ? "Loading saved values…"
+              : "Saves only the fields you changed. Controls marked “form only”, plus hamper MRP, contents, BOM rows and quotation cost, have no write path yet and are not saved here."}
         </span>
       </div>
     </div>

@@ -235,6 +235,7 @@ describe("carton fitment", () => {
     expect(validateFitmentDraft(base)).toEqual({ ok: true });
     const bad = validateFitmentDraft({ ...base, length_cm: 0, pack_code: "bad code" });
     expect(bad.ok).toBe(false);
+    expect(validateFitmentDraft({ ...base, empty_carton_weight_kg: Number.NaN }).ok).toBe(false);
   });
 
   it("previews gross carton weight with and without an override", () => {
@@ -247,6 +248,7 @@ describe("carton fitment", () => {
     expect(previewGrossCartonWeightKg(i)).toBe(3.8);
     expect(previewGrossCartonWeightKg({ ...i, overrideKg: 4 })).toBe(4);
     expect(previewGrossCartonWeightKg({ ...i, packsPerMasterCarton: null })).toBeNull();
+    expect(previewGrossCartonWeightKg({ ...i, packsPerMasterCarton: Number.NaN })).toBeNull();
   });
 });
 

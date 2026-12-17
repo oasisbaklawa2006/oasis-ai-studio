@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -8,10 +8,11 @@ import {
   previewHamperBilling,
 } from "@/features/productBuilder/hamperGst";
 import { supabase } from "@/integrations/supabase/client";
+import { DecimalInput } from "./DecimalInput";
 
 type Props = {
   components: BomComponent[];
-  onChange: (next: BomComponent[]) => void;
+  onChange: (updater: (prev: BomComponent[]) => BomComponent[]) => void;
   billingMode: BillingMode;
   onBillingModeChange: (m: BillingMode) => void;
 };
@@ -61,24 +62,41 @@ const blank = (): BomComponent => ({
   hsn: null,
 });
 
-const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
-
 /** Level 2 nested BOM with the Core-contract component columns and an Option B GST summary. */
 export function HamperBomTable({ components, onChange, billingMode, onBillingModeChange }: Props) {
   const [linkMsg, setLinkMsg] = useState<Record<string, string>>({});
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const patch = (key: string, p: Partial<BomComponent>) => {
-    onChange(components.map((c) => (c.key === key ? { ...c, ...p } : c)));
+    onChange((prev) => prev.map((c) => (c.key === key ? { ...c, ...p } : c)));
+  };
+  const remove = (key: string) => {
+    onChange((prev) => prev.filter((c) => c.key !== key));
   };
   const preview = previewHamperBilling(components, billingMode);
 
   const link = async (c: BomComponent) => {
-    const row = await lookupSku(c.childSku.trim());
+    const requested = c.childSku.trim();
+    const row = await lookupSku(requested);
+    if (!mounted.current) return;
     if (!row) {
       setLinkMsg((m) => ({ ...m, [c.key]: "No product with this SKU." }));
       return;
     }
     setLinkMsg((m) => ({ ...m, [c.key]: "Linked." }));
-    patch(c.key, { childSku: row.sku, childGstRate: row.gst_rate, hsn: row.hsn_code });
+    // Merge into the latest rows, and only if the row still holds the SKU that was looked up.
+    onChange((prev) =>
+      prev.map((x) =>
+        x.key === c.key && x.childSku.trim() === requested
+          ? { ...x, childSku: row.sku, childGstRate: row.gst_rate, hsn: row.hsn_code }
+          : x,
+      ),
+    );
   };
 
   return (
@@ -95,6 +113,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
               <th className="p-2">Primary food pack (5%)</th>
               <th className="p-2">Must be pre-made</th>
               <th className="p-2">Export flag</th>
+              <th className="p-2">
+                <span className="sr-only">Remove</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -137,35 +158,32 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                   </p>
                 </td>
                 <td className="p-2">
-                  <Input
-                    aria-label="Cost"
-                    inputMode="decimal"
+                  <DecimalInput
+                    label="Cost"
                     className="w-24 tabular-nums"
-                    value={c.cost ?? ""}
-                    onChange={(e) => {
-                      patch(c.key, { cost: numOrNull(e.target.value) });
+                    value={c.cost}
+                    onValue={(v) => {
+                      patch(c.key, { cost: v !== null && Number.isFinite(v) ? v : null });
                     }}
                   />
                 </td>
                 <td className="p-2">
-                  <Input
-                    aria-label="Component MRP"
-                    inputMode="decimal"
+                  <DecimalInput
+                    label="Component MRP"
                     className="w-24 tabular-nums"
-                    value={c.componentMrp ?? ""}
-                    onChange={(e) => {
-                      patch(c.key, { componentMrp: numOrNull(e.target.value) });
+                    value={c.componentMrp}
+                    onValue={(v) => {
+                      patch(c.key, { componentMrp: v !== null && Number.isFinite(v) ? v : null });
                     }}
                   />
                 </td>
                 <td className="p-2">
-                  <Input
-                    aria-label="Quantity"
-                    inputMode="decimal"
+                  <DecimalInput
+                    label="Quantity"
                     className="w-20 tabular-nums"
                     value={c.qty}
-                    onChange={(e) => {
-                      patch(c.key, { qty: Number(e.target.value) || 0 });
+                    onValue={(v) => {
+                      patch(c.key, { qty: v !== null && Number.isFinite(v) ? v : 0 });
                     }}
                   />
                 </td>
@@ -205,6 +223,19 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     ))}
                   </select>
                 </td>
+                <td className="p-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove component ${c.childSku || "(blank)"}`}
+                    onClick={() => {
+                      remove(c.key);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -215,7 +246,7 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
         variant="outline"
         size="sm"
         onClick={() => {
-          onChange([...components, blank()]);
+          onChange((prev) => [...prev, blank()]);
         }}
       >
         + Add component

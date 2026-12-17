@@ -73,3 +73,42 @@ describe("buildProductColumnsPayload", () => {
     expect(buildProductColumnsPayload({ ...base, storageModes: [] }).ok).toBe(false);
   });
 });
+
+describe("touched-only payloads (never overwrite stored values)", () => {
+  it("sends only the touched groups", () => {
+    const r = buildProductColumnsPayload(
+      { ...base, orderMoqValue: "10", orderMoqUom: "kg" },
+      new Set(["order_moq"]),
+    );
+    expect(r.ok && Object.keys(r.payload).sort()).toEqual(["order_moq_uom", "order_moq_value"]);
+  });
+
+  it("sends nothing for untouched usage scope, storage modes, fitment and diet", () => {
+    const r = buildProductColumnsPayload(base, new Set(["kg_per_primary_pack"]));
+    expect(r.ok && Object.keys(r.payload)).toEqual(["kg_per_primary_pack"]);
+  });
+});
+
+describe("strict numeric validation", () => {
+  it("rejects a blank or non-numeric gross carton weight while override is on", () => {
+    for (const bad of ["", "abc"]) {
+      const r = buildProductColumnsPayload({
+        ...base,
+        grossCartonOverridden: true,
+        grossCartonWeightKg: bad,
+      });
+      expect(r.ok).toBe(false);
+    }
+  });
+
+  it("rejects non-numeric text instead of treating it as blank", () => {
+    const r = buildProductColumnsPayload({
+      ...base,
+      kgPerPrimaryPack: "12x",
+      orderMoqValue: "abc",
+      orderMoqUom: "kg",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.length).toBe(2);
+  });
+});

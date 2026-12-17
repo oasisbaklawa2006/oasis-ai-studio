@@ -1,22 +1,33 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { probeProductBuilderContract } from "./contractClient";
 
-type ContractState = "checking" | "available" | "unavailable";
+export type ContractState = "checking" | "available" | "unavailable" | "error";
 
-let cached: Promise<"available" | "unavailable"> | null = null;
+let cached: Promise<"available" | "unavailable" | "error"> | null = null;
 
-/** One probe per page load; builder controls stay closed unless Core's contract is applied. */
-export function useProductBuilderContract(): ContractState {
+/**
+ * One probe per page load. Only a confirmed answer ("available" / "unavailable") is cached;
+ * a transient failure ("error") is retried on the next mount or via `retry`.
+ */
+export function useProductBuilderContract(): { state: ContractState; retry: () => void } {
   const [state, setState] = useState<ContractState>("checking");
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the probe on retry
   useEffect(() => {
     let live = true;
     cached ??= probeProductBuilderContract();
-    void cached.then((s) => {
+    const probe = cached;
+    void probe.then((s) => {
+      if (s === "error" && cached === probe) cached = null;
       if (live) setState(s);
     });
     return () => {
       live = false;
     };
+  }, [attempt]);
+  const retry = useCallback(() => {
+    setState("checking");
+    setAttempt((n) => n + 1);
   }, []);
-  return state;
+  return { state, retry };
 }

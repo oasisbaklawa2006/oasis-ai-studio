@@ -77,7 +77,8 @@ export function validateFitmentDraft(d: FitmentDraft): FitmentValidation {
   ] as const) {
     if (!(v > 0)) errors.push(`${name} must be greater than 0.`);
   }
-  if (d.empty_carton_weight_kg < 0) errors.push("Empty carton weight cannot be negative.");
+  if (!Number.isFinite(d.empty_carton_weight_kg) || d.empty_carton_weight_kg < 0)
+    errors.push("Empty carton weight must be a number, 0 or greater.");
   if (d.cartons_per_pallet !== null && !(d.cartons_per_pallet > 0))
     errors.push("Cartons per pallet must be greater than 0.");
   if (!/^[A-Z0-9_]{1,12}$/.test(d.pack_code)) errors.push("Pack code must be 1–12 of A–Z, 0–9, _.");
@@ -91,8 +92,10 @@ export function previewGrossCartonWeightKg(input: {
   emptyCartonWeightKg: number;
   overrideKg: number | null;
 }): number | null {
-  if (input.overrideKg !== null) return input.overrideKg;
-  if (input.packsPerMasterCarton === null || input.grossWeightPerPackKg === null) return null;
+  const ok = (v: number | null): v is number => v !== null && Number.isFinite(v);
+  if (ok(input.overrideKg)) return input.overrideKg;
+  if (!ok(input.packsPerMasterCarton) || !ok(input.grossWeightPerPackKg)) return null;
+  if (!Number.isFinite(input.emptyCartonWeightKg)) return null;
   return +(
     input.packsPerMasterCarton * input.grossWeightPerPackKg +
     input.emptyCartonWeightKg

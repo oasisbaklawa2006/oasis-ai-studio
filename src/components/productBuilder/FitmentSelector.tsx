@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,10 +10,15 @@ import {
   validateFitmentDraft,
 } from "@/features/productBuilder/cartonFitment";
 import { listActiveFitments, proposeCartonFitment } from "@/features/productBuilder/contractClient";
+import { DecimalInput } from "./DecimalInput";
 
 type Props = { value: string | null; onChange: (fitment: CartonFitment | null) => void };
 
-const NUM = (v: string): number => (v.trim() === "" ? Number.NaN : Number(v));
+type LoadState =
+  | { kind: "loading" }
+  | { kind: "ok" }
+  | { kind: "unavailable" }
+  | { kind: "failed"; message: string };
 
 function NumberField(props: {
   id: string;
@@ -26,12 +31,12 @@ function NumberField(props: {
       <label htmlFor={props.id} className="block">
         {props.label}
       </label>
-      <Input
+      <DecimalInput
         id={props.id}
-        inputMode="decimal"
-        value={Number.isNaN(props.value) ? "" : String(props.value)}
-        onChange={(e) => {
-          props.onChange(NUM(e.target.value));
+        label={props.label}
+        value={Number.isNaN(props.value) ? null : props.value}
+        onValue={(v) => {
+          props.onChange(v === null ? Number.NaN : v);
         }}
       />
     </div>
@@ -40,53 +45,75 @@ function NumberField(props: {
 
 export function FitmentSelector({ value, onChange }: Props) {
   const [fitments, setFitments] = useState<CartonFitment[]>([]);
-  const [status, setStatus] = useState<"loading" | "ok" | "unavailable">("loading");
+  const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [draft, setDraft] = useState<FitmentDraft | null>(null);
   const [pendingFor, setPendingFor] = useState<string | null>(null);
+  const [proposing, setProposing] = useState(false);
+  // Bumped whenever the operator switches fitment or edits a different draft.
+  const generation = useRef(0);
   const selected = fitments.find((f) => f.id === value) ?? null;
 
-  useEffect(() => {
-    let live = true;
+  const reload = useCallback(() => {
+    setLoad({ kind: "loading" });
     void listActiveFitments().then((r) => {
-      if (!live) return;
       if (r.ok) {
         setFitments(r.data);
-        setStatus("ok");
-      } else setStatus("unavailable");
+        setLoad({ kind: "ok" });
+      } else if (r.code === "unavailable") setLoad({ kind: "unavailable" });
+      else setLoad({ kind: "failed", message: r.message });
     });
-    return () => {
-      live = false;
-    };
   }, []);
 
-  if (status === "unavailable") {
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  if (load.kind === "unavailable") {
     return (
       <p role="status" className="type-meta status-warning rounded p-2">
         Carton fitments are unavailable until Core applies the Product Builder contract.
       </p>
     );
   }
+  if (load.kind === "failed") {
+    return (
+      <div role="alert" className="type-meta status-error flex items-center gap-3 rounded p-2">
+        <span>Could not load carton fitments: {load.message}</span>
+        <Button type="button" variant="outline" size="sm" onClick={reload}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
 
   const propose = async () => {
-    if (!draft || !selected) return;
+    if (!draft || !selected || proposing) return;
     const v = validateFitmentDraft(draft);
     if (!v.ok) {
       toast.error(v.errors.join(" "));
       return;
     }
-    const r = await proposeCartonFitment(draft);
-    if (!r.ok) {
-      toast.error(r.message);
-      return;
+    const mine = ++generation.current;
+    setProposing(true);
+    try {
+      const r = await proposeCartonFitment(draft);
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      setPendingFor(selected.fitment_code);
+      // Clear only if the operator has not moved on to another draft meanwhile.
+      if (generation.current === mine) setDraft(null);
+      toast.success(
+        "New fitment version submitted for approval. This product keeps its current fitment.",
+      );
+    } finally {
+      setProposing(false);
     }
-    setPendingFor(selected.fitment_code);
-    setDraft(null);
-    toast.success(
-      "New fitment version submitted for approval. This product keeps its current fitment.",
-    );
   };
 
   const set = (patch: Partial<FitmentDraft>) => {
+    generation.current += 1;
     setDraft((d) => (d ? { ...d, ...patch } : d));
   };
 
@@ -99,8 +126,9 @@ export function FitmentSelector({ value, onChange }: Props) {
         id="carton-fitment"
         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
         value={value ?? ""}
-        disabled={status === "loading"}
+        disabled={load.kind === "loading"}
         onChange={(e) => {
+          generation.current += 1;
           setDraft(null);
           onChange(fitments.find((f) => f.id === e.target.value) ?? null);
         }}
@@ -140,6 +168,7 @@ export function FitmentSelector({ value, onChange }: Props) {
           variant="outline"
           size="sm"
           onClick={() => {
+            generation.current += 1;
             setDraft(toDraft(selected));
           }}
         >
@@ -185,15 +214,12 @@ export function FitmentSelector({ value, onChange }: Props) {
               <label htmlFor="fit-pallet" className="block">
                 cartons per pallet
               </label>
-              <Input
+              <DecimalInput
                 id="fit-pallet"
-                inputMode="numeric"
-                value={draft.cartons_per_pallet === null ? "" : String(draft.cartons_per_pallet)}
-                onChange={(e) => {
-                  set({
-                    cartons_per_pallet:
-                      e.target.value.trim() === "" ? null : Number(e.target.value),
-                  });
+                label="cartons per pallet"
+                value={draft.cartons_per_pallet}
+                onValue={(v) => {
+                  set({ cartons_per_pallet: v });
                 }}
               />
             </div>
@@ -218,16 +244,20 @@ export function FitmentSelector({ value, onChange }: Props) {
             <Button
               type="button"
               size="sm"
-              disabled={!fitmentChanged(toDraft(selected), draft)}
-              onClick={() => void propose()}
+              disabled={proposing || !fitmentChanged(toDraft(selected), draft)}
+              onClick={() => {
+                void propose();
+              }}
             >
-              Propose change
+              {proposing ? "Submitting…" : "Propose change"}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              disabled={proposing}
               onClick={() => {
+                generation.current += 1;
                 setDraft(null);
               }}
             >

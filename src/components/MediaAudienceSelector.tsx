@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   audienceInfo,
@@ -9,39 +9,66 @@ import {
 import { useProductBuilderContract } from "@/features/productBuilder/useContract";
 import { supabase } from "@/integrations/supabase/client";
 
-type Props = { mediaId: string; value: unknown; canEdit: boolean };
+type Props = {
+  mediaId: string;
+  /** Authoritative stored audience for this asset. */
+  value: unknown;
+  /** True only for roles that write product media directly (never draft contributors). */
+  canEdit: boolean;
+  /** Called with the confirmed audience after a successful write. */
+  onChanged?: (audience: MediaAudience) => void;
+};
+
+type UpdateClient = {
+  from: (t: string) => {
+    update: (v: Record<string, unknown>) => {
+      eq: (
+        k: string,
+        v: string,
+      ) => {
+        select: (c: string) => PromiseLike<{
+          data: unknown[] | null;
+          error: { message: string } | null;
+        }>;
+      };
+    };
+  };
+};
 
 /**
  * Per-asset audience (Core `product_media.audience`). Only renders once Core's contract is
- * applied; a refused write (RLS) is reported and the previous value is kept.
+ * applied. A write that errors, or matches no row (policy refusal), keeps the previous value.
  */
-export function MediaAudienceSelector({ mediaId, value, canEdit }: Props) {
-  const contract = useProductBuilderContract();
-  const [audience, setAudience] = useState<MediaAudience | "">(isMediaAudience(value) ? value : "");
+export function MediaAudienceSelector({ mediaId, value, canEdit, onChanged }: Props) {
+  const { state } = useProductBuilderContract();
+  const authoritative: MediaAudience | "" = isMediaAudience(value) ? value : "";
+  const [audience, setAudience] = useState<MediaAudience | "">(authoritative);
   const [saving, setSaving] = useState(false);
-  if (contract !== "available") return null;
+
+  // Follow authoritative changes whenever no edit is in flight.
+  useEffect(() => {
+    if (!saving) setAudience(authoritative);
+  }, [authoritative, saving]);
+
+  if (state !== "available") return null;
 
   const change = async (next: MediaAudience) => {
+    if (saving) return;
     const previous = audience;
     setAudience(next);
     setSaving(true);
-    const { error } = await (
-      supabase as unknown as {
-        from: (t: string) => {
-          update: (v: Record<string, unknown>) => {
-            eq: (k: string, v: string) => PromiseLike<{ error: { message: string } | null }>;
-          };
-        };
-      }
-    )
+    const { data, error } = await (supabase as unknown as UpdateClient)
       .from("product_media")
       .update({ audience: next })
-      .eq("id", mediaId);
+      .eq("id", mediaId)
+      .select("id");
     setSaving(false);
-    if (error) {
+    if (error || !data || data.length === 0) {
       setAudience(previous);
       toast.error("Audience was not changed. Your role may not allow editing media audience.");
+      return;
     }
+    onChanged?.(next);
   };
 
   const info = audience ? audienceInfo(audience) : null;
@@ -55,7 +82,9 @@ export function MediaAudienceSelector({ mediaId, value, canEdit }: Props) {
         className="w-full h-8 px-2 rounded-md border bg-background type-meta"
         value={audience}
         disabled={!canEdit || saving}
-        onChange={(e) => void change(e.target.value as MediaAudience)}
+        onChange={(e) => {
+          void change(e.target.value as MediaAudience);
+        }}
       >
         {audience === "" && <option value="">Choose audience</option>}
         {MEDIA_AUDIENCES.map((a) => (
