@@ -10,8 +10,8 @@ import {
   Video,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MediaAudienceSelector } from "@/components/MediaAudienceSelector";
 import { toast } from "sonner";
+import { MediaAudienceSelector } from "@/components/MediaAudienceSelector";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { MediaPreviewVideo } from "@/components/MediaPreviewVideo";
 import { Badge } from "@/components/ui/badge";
