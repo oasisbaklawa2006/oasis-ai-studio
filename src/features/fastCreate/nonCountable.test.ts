@@ -15,9 +15,9 @@ describe("non-countable Fast Create products", () => {
     );
     expect(fastCreateFormPatchFromDraft(draft)).not.toHaveProperty("pcs_per_pack");
     const weighted = { ...draft, packContentUnit: "g" as const };
-    expect(fastCreateReadinessCategories(weighted).find((c) => c.key === "qty_per_pack")?.state).toBe(
-      "pass",
-    );
+    expect(
+      fastCreateReadinessCategories(weighted).find((c) => c.key === "qty_per_pack")?.state,
+    ).toBe("pass");
     expect(fastCreateFormPatchFromDraft(weighted)).toMatchObject({
       qty_per_pack: "500",
       qty_content_uom: "g",
