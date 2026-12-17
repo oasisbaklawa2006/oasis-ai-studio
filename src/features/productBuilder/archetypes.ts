@@ -146,5 +146,5 @@ export function resolveCascade({ archetype, overridden, overrides }: CascadeInpu
 export function cartonCountForPack(archetype: ProductArchetype, pack: string): number | null {
   const mapping = archetypeDefaults(archetype).carton_mapping;
   if (!mapping) return null;
-  return Object.hasOwn(mapping, pack) ? mapping[pack] : null;
+  return new Map(Object.entries(mapping)).get(pack) ?? null;
 }

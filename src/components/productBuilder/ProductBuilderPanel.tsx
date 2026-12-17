@@ -516,7 +516,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                   <input
                     type="checkbox"
                     checked={modes.includes(m)}
-                    onChange={() => toggleMode(m)}
+                    onChange={() => {
+                      toggleMode(m);
+                    }}
                   />
                   {m}
                 </label>
