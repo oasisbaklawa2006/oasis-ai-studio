@@ -315,13 +315,21 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
         setErrors(["These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder."]);
         return;
       }
+      const draftFields = { ...built.payload };
+      if ("gross_carton_weight_overridden" in draftFields) {
+        if (!draftFields.gross_carton_weight_overridden) {
+          setErrors(["Removing a carton-weight override requires a master-write role."]);
+          return;
+        }
+        delete draftFields.gross_carton_weight_overridden;
+      }
       setSaving(true);
       try {
         const result = await submitCatalogueDraft({
           draftType: "product",
           operation: "update",
           targetRecordId: productId,
-          payload: { product_builder: built.payload },
+          payload: { product_builder: draftFields },
         });
         if (!result.ok) {
           setErrors([result.message]);
