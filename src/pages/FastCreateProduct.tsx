@@ -58,7 +58,10 @@ import {
   SALE_TYPES,
   type SaleType,
 } from "@/features/productAuthority/saleType";
-import { archetypeForCategoryKey, cascadeDefaults } from "@/features/productBuilder/archetypes";
+import {
+  archetypeForCategoryKey,
+  cascadeDefaults,
+} from "@/features/productBuilder/archetypeCascade";
 import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import { ProductBuilderPanel } from "@/features/productBuilder/ProductBuilderPanel";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";

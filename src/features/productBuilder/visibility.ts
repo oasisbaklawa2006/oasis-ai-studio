@@ -1,4 +1,4 @@
-import type { ProductArchetype } from "./archetypes";
+import type { ProductArchetype } from "./archetypeCascade";
 
 export type BuilderFieldKey =
   | "usage_scope"

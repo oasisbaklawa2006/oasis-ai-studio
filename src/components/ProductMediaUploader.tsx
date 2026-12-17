@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { MediaAudienceSelector } from "@/components/MediaAudienceSelector";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { MediaPreviewVideo } from "@/components/MediaPreviewVideo";
 import { Badge } from "@/components/ui/badge";
@@ -1372,6 +1373,18 @@ export function ProductMediaUploader({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                )}
+                {m.id && (
+                  <MediaAudienceSelector
+                    mediaId={m.id}
+                    value={(m as { audience?: unknown }).audience}
+                    canEdit={writeMode === "direct"}
+                    onChanged={(audience) => {
+                      setMedia((prev) =>
+                        prev.map((row) => (row.id === m.id ? { ...row, audience } : row)),
+                      );
+                    }}
+                  />
                 )}
               </div>
             );

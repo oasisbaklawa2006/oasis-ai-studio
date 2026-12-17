@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ProductArchetype } from "./archetypes";
+import type { ProductArchetype } from "./archetypeCascade";
 import {
   DIETARY_TYPES,
   HAMPER_BILLING_MODES,

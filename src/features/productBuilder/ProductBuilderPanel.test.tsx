@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ProductArchetype } from "./archetypes";
+import type { ProductArchetype } from "./archetypeCascade";
 import type { ProductBuilderForm } from "./contract";
 import { HamperBillingPreviewCard } from "./HamperBillingPreviewCard";
 import { previewHamperBilling } from "./hamperBilling";
