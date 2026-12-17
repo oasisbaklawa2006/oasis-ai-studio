@@ -59,6 +59,9 @@ export type ProductMediaInsertInput = {
   angle?: string | null;
   alt_text?: string | null;
   status?: string;
+  /** Only sent when chosen; the column exists once Core #726 is deployed. */
+  audience?: string;
+  slot_type?: string;
 };
 
 export async function insertProductMediaRow(input: ProductMediaInsertInput, signal?: AbortSignal) {
@@ -71,7 +74,9 @@ export async function insertProductMediaRow(input: ProductMediaInsertInput, sign
       angle: input.angle ?? null,
       alt_text: input.alt_text ?? null,
       status: input.status ?? "raw",
-    })
+      ...(input.audience ? { audience: input.audience } : {}),
+      ...(input.slot_type ? { slot_type: input.slot_type } : {}),
+    } as never)
     .select("*");
   if (signal) query.abortSignal(signal);
   const { data, error } = await query.single();

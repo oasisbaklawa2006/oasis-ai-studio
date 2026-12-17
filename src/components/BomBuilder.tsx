@@ -12,6 +12,13 @@ import {
   probeBomTables,
 } from "@/features/productAuthority/bomTableContract";
 import { useBomWriteMode } from "@/features/productAuthority/bomWriteMode";
+import { buildBomBuilderColumns } from "@/features/productBuilder/buildProductBuilderPayload";
+import { BOM_GST_RATES, EXPORT_MATERIAL_FLAGS } from "@/features/productBuilder/contract";
+import { HamperBillingPreviewCard } from "@/features/productBuilder/HamperBillingPreviewCard";
+import {
+  previewHamperBilling,
+  type HamperComponent,
+} from "@/features/productBuilder/hamperBilling";
 import { supabase } from "@/integrations/supabase/client";
 
 type BomType = "internal_bom" | "hamper_bom";
@@ -90,7 +97,41 @@ const emptyDraft = () => ({
   component_name: "",
   quantity_per_unit: "1",
   source_department: "",
+  // Product Builder v1 flags (Core #726); written only on the direct product_bom path.
+  net_content_weight_kg: "",
+  must_be_premade: "",
+  is_primary_food_pack: "",
+  export_material_flag: "",
+  tax_hsn_override: "",
+  tax_gst_rate_override: "",
 });
+
+type BuilderFlagRow = {
+  id: string;
+  net_content_weight_kg: number | null;
+  must_be_premade: boolean | null;
+  is_primary_food_pack: boolean | null;
+  export_material_flag: string | null;
+  tax_hsn_override: string | null;
+  tax_gst_rate_override: number | null;
+};
+type ComponentTaxRow = {
+  id: string;
+  mrp: number | null;
+  gst_rate: number | null;
+  gst_percentage: number | null;
+  hsn_code: string | null;
+};
+// Best-effort reads: the new columns exist only once Core #726 is deployed, so any error hides
+// the flag UI instead of breaking the existing BOM list.
+type LooseTable = {
+  select(cols: string): {
+    eq(col: string, v: string): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    in(col: string, v: string[]): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+};
+const looseTable = (name: string): LooseTable =>
+  (supabase as unknown as { from(t: string): LooseTable }).from(name);
 
 const Select = ({
   value,
@@ -181,6 +222,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
     defaultBomTypeForClass(productClass),
   );
   const [supportsBomType, setSupportsBomType] = useState<boolean | null>(null);
+  const [builderFlags, setBuilderFlags] = useState<Record<string, BuilderFlagRow> | null>(null);
+  const [componentTax, setComponentTax] = useState<Record<string, ComponentTaxRow>>({});
+  const [hamperBillingMode, setHamperBillingMode] = useState<"itemized_by_gst" | "combined_single_line">("itemized_by_gst");
   const [bomTableUnavailable, setBomTableUnavailable] = useState<string | null>(null);
 
   const [productSearch, setProductSearch] = useState("");
@@ -258,9 +302,79 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
     setLoading(false);
   }, [parentId]);
 
+  const loadBuilderExtras = useCallback(async () => {
+    if (!parentId) return;
+    const flags = await looseTable("product_bom")
+      .select(
+        "id, net_content_weight_kg, must_be_premade, is_primary_food_pack, export_material_flag, tax_hsn_override, tax_gst_rate_override",
+      )
+      .eq("product_id", parentId);
+    if (flags.error) {
+      setBuilderFlags(null);
+    } else {
+      setBuilderFlags(
+        Object.fromEntries(((flags.data ?? []) as BuilderFlagRow[]).map((r) => [r.id, r])),
+      );
+    }
+    const mode = await looseTable("products").select("hamper_billing_mode").eq("id", parentId);
+    const row = Array.isArray(mode.data) ? (mode.data[0] as { hamper_billing_mode?: string } | undefined) : undefined;
+    if (!mode.error && row?.hamper_billing_mode === "combined_single_line") {
+      setHamperBillingMode("combined_single_line");
+    } else {
+      setHamperBillingMode("itemized_by_gst");
+    }
+  }, [parentId]);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadBuilderExtras();
+  }, [load, loadBuilderExtras]);
+
+  useEffect(() => {
+    const ids = [...new Set(items.map((i) => i.component_product_id).filter((v): v is string => !!v))];
+    if (!ids.length) {
+      setComponentTax({});
+      return;
+    }
+    let cancelled = false;
+    void looseTable("products")
+      .select("id, mrp, gst_rate, gst_percentage, hsn_code")
+      .in("id", ids)
+      .then((res) => {
+        if (cancelled || res.error) return;
+        setComponentTax(
+          Object.fromEntries(((res.data ?? []) as ComponentTaxRow[]).map((r) => [r.id, r])),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
+
+  const hamperComponents = useMemo<HamperComponent[]>(
+    () =>
+      items
+        .filter((i) => (i.bom_type ?? "internal_bom") === "hamper_bom")
+        .map((i) => {
+          const tax = i.component_product_id ? componentTax[i.component_product_id] : undefined;
+          const flags = builderFlags?.[i.id];
+          return {
+            name: i.component_name ?? i.component_product_id ?? "Component",
+            quantity: Number(i.quantity_per_unit ?? 1),
+            mrp: tax?.mrp ?? null,
+            gst_rate: tax?.gst_rate ?? tax?.gst_percentage ?? null,
+            hsn_code: tax?.hsn_code ?? null,
+            is_primary_food_pack: flags?.is_primary_food_pack ?? false,
+            tax_gst_rate_override: flags?.tax_gst_rate_override ?? null,
+            tax_hsn_override: flags?.tax_hsn_override ?? null,
+          };
+        }),
+    [items, componentTax, builderFlags],
+  );
+  const hamperPreview = useMemo(
+    () => (hamperComponents.length ? previewHamperBilling(hamperBillingMode, hamperComponents) : null),
+    [hamperComponents, hamperBillingMode],
+  );
 
   const searchProducts = async () => {
     if (submitting) return;
@@ -334,6 +448,17 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
           ? "1"
           : String(item.quantity_per_unit),
       source_department: item.source_department ?? "",
+      ...(() => {
+        const f = builderFlags?.[item.id];
+        return {
+          net_content_weight_kg: f?.net_content_weight_kg != null ? String(f.net_content_weight_kg) : "",
+          must_be_premade: f?.must_be_premade == null ? "" : String(f.must_be_premade),
+          is_primary_food_pack: f?.is_primary_food_pack == null ? "" : String(f.is_primary_food_pack),
+          export_material_flag: f?.export_material_flag ?? "",
+          tax_hsn_override: f?.tax_hsn_override ?? "",
+          tax_gst_rate_override: f?.tax_gst_rate_override != null ? String(f.tax_gst_rate_override) : "",
+        };
+      })(),
     });
     setEditingId(item.id);
     setShowAdd(true);
@@ -378,6 +503,22 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
       payload.bom_type = selectedBomType;
     }
 
+    // Product Builder v1 flags are only offered (and written) once Core exposes the columns.
+    if (builderFlags !== null) {
+      const toBool = (v: string) => (v === "true" ? true : v === "false" ? false : undefined);
+      Object.assign(
+        payload,
+        buildBomBuilderColumns({
+          net_content_weight_kg: draft.net_content_weight_kg,
+          must_be_premade: toBool(draft.must_be_premade),
+          is_primary_food_pack: toBool(draft.is_primary_food_pack),
+          export_material_flag: draft.export_material_flag as never,
+          tax_hsn_override: draft.tax_hsn_override,
+          tax_gst_rate_override: draft.tax_gst_rate_override,
+        }),
+      );
+    }
+
     return payload;
   };
 
@@ -416,6 +557,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
         toast.success(editingId ? "BOM component updated" : "BOM component added");
         cancel();
         await load();
+        await loadBuilderExtras();
         return;
       }
 
@@ -443,6 +585,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
           : "BOM line submitted for approval. Approved BOM changes will appear here after review.",
       );
       cancel();
+    } catch (error) {
+      // Builder flag validation (HSN/GST/weights) fails closed before any write.
+      toast.error(error instanceof Error ? error.message : "BOM line could not be saved.");
     } finally {
       setSubmitting(false);
     }
@@ -735,6 +880,8 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
         </Button>
       )}
 
+      {hamperPreview && <HamperBillingPreviewCard preview={hamperPreview} />}
+
       {showAdd && canMutate && (
         <div className="card-elevated p-5 space-y-4 border-primary/30">
           <div className="flex items-center justify-between">
@@ -872,6 +1019,53 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               />
             </div>
           </div>
+
+          {builderFlags !== null && writeMode === "direct" && (
+            <div className="grid sm:grid-cols-3 gap-3" data-testid="bom-builder-flags">
+              <div className="space-y-1">
+                <Label className="text-xs">Net content weight (kg)</Label>
+                <Input type="number" min="0" step="0.001" value={draft.net_content_weight_kg} onChange={(e) => setD("net_content_weight_kg", e.target.value)} disabled={submitting} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Must be premade</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.must_be_premade} onChange={(e) => setD("must_be_premade", e.target.value)} disabled={submitting}>
+                  <option value="">Keep current</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Primary food pack (5% GST default)</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.is_primary_food_pack} onChange={(e) => setD("is_primary_food_pack", e.target.value)} disabled={submitting}>
+                  <option value="">Keep current</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Export material</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.export_material_flag} onChange={(e) => setD("export_material_flag", e.target.value)} disabled={submitting}>
+                  <option value="">Keep current</option>
+                  {EXPORT_MATERIAL_FLAGS.map((f) => (
+                    <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">HSN override</Label>
+                <Input value={draft.tax_hsn_override} onChange={(e) => setD("tax_hsn_override", e.target.value)} disabled={submitting} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">GST override (%)</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.tax_gst_rate_override} onChange={(e) => setD("tax_gst_rate_override", e.target.value)} disabled={submitting}>
+                  <option value="">Use component rate</option>
+                  {BOM_GST_RATES.map((r) => (
+                    <option key={r} value={String(r)}>{r}%</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-2 justify-end">
             <Button variant="outline" onClick={cancel} disabled={submitting}>

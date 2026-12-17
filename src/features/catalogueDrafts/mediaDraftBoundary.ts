@@ -1,3 +1,4 @@
+import { buildMediaAudiencePayload } from "@/features/productBuilder/buildProductBuilderPayload";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "@/lib/permissions";
@@ -36,6 +37,9 @@ export type MediaDraftPayloadInput = {
   status?: string | null;
   source?: string | null;
   requestedHero?: boolean;
+  /** Product Builder v1 (Core #727): omitted unless the operator chose one. */
+  audience?: string | null;
+  slotType?: string | null;
 };
 
 export const sanitizeMediaFileName = (fileName: string) =>
@@ -63,6 +67,10 @@ const buildMediaDraftPayload = (input: MediaDraftPayloadInput) => ({
   status: input.status ?? "raw",
   source: input.source ?? null,
   requested_hero: input.requestedHero ?? false,
+  ...buildMediaAudiencePayload({
+    audience: input.audience ?? undefined,
+    slot_type: input.slotType ?? undefined,
+  }),
 });
 
 const mapIntentToDraftOperation = (

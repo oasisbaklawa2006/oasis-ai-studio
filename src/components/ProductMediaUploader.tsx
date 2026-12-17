@@ -1,3 +1,4 @@
+import { MEDIA_AUDIENCES, MEDIA_SLOT_TYPES } from "@/features/productBuilder/contract";
 import {
   AlertTriangle,
   Camera,
@@ -133,6 +134,9 @@ export function ProductMediaUploader({
   const [media, setMedia] = useState<ProductMediaRow[]>([]);
   const [uploading, setUploading] = useState(false);
   const [type, setType] = useState<MediaType>("hero_image");
+  // Product Builder v1: blank keeps Core's default (consumer catalogue).
+  const [audience, setAudience] = useState<string>("");
+  const [slotType, setSlotType] = useState<string>("");
   const [urlInput, setUrlInput] = useState("");
   const [pendingNotices, setPendingNotices] = useState<{ id: string; text: string }[]>([]);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -313,6 +317,8 @@ export function ProductMediaUploader({
         status: fields.status,
         source: fields.source,
         requestedHero: fields.requestedHero,
+        audience: audience || null,
+        slotType: slotType || null,
       },
       targetRecordId,
     );
@@ -333,6 +339,8 @@ export function ProductMediaUploader({
       angle: mediaType.includes("angle") || mediaType === "closeup" ? mediaType : null,
       alt_text: file.name,
       status: directApproved ? "approved" : status,
+      ...(audience ? { audience } : {}),
+      ...(slotType ? { slot_type: slotType } : {}),
     });
     if (!insertRes.ok) {
       toast.error(insertRes.message);
@@ -1116,6 +1124,46 @@ export function ProductMediaUploader({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="media-audience-controls">
+            <div>
+              <Label className="text-xs">Audience</Label>
+              <select
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
+                value={audience}
+                disabled={uploading}
+                onChange={(e) => setAudience(e.target.value)}
+              >
+                <option value="">Default (consumer catalogue)</option>
+                {MEDIA_AUDIENCES.map((a) => (
+                  <option key={a} value={a}>
+                    {a.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs">Slot</Label>
+              <select
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
+                value={slotType}
+                disabled={uploading}
+                onChange={(e) => setSlotType(e.target.value)}
+              >
+                <option value="">No slot</option>
+                {MEDIA_SLOT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {audience === "internal_only" || slotType === "label_proof" || slotType === "vendor_quote" ? (
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
+                Internal media is never shown on the public catalogue or to buyers.
+              </p>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
