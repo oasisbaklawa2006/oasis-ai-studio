@@ -1,0 +1,579 @@
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { ProductFamilyKey } from "@/features/productAuthority/productFamilies";
+import {
+  ARCHETYPE_DEFAULTS,
+  archetypeFromFamily,
+  cartonCountForPack,
+  resolveCascade,
+  type SoftLockedKey,
+} from "@/features/productBuilder/archetypes";
+import {
+  type BuilderFields,
+  buildProductColumnsPayload,
+  saveBuilderColumns,
+} from "@/features/productBuilder/builderPersistence";
+import {
+  type CartonFitment,
+  previewGrossCartonWeightKg,
+} from "@/features/productBuilder/cartonFitment";
+import { isFieldVisible, type VisibilityContext } from "@/features/productBuilder/fieldVisibility";
+import type { BillingMode, BomComponent } from "@/features/productBuilder/hamperGst";
+import { useProductBuilderContract } from "@/features/productBuilder/useContract";
+import { FitmentSelector } from "./FitmentSelector";
+import { HamperBomTable } from "./HamperBomTable";
+import { TaxonomySelect } from "./TaxonomySelect";
+
+type Props = {
+  productId: string | null;
+  familyKey: ProductFamilyKey | "";
+  /** True only for roles that may write the product master directly. */
+  canWriteMaster: boolean;
+};
+
+const STORE_LABEL: Record<string, string> = {
+  ready_goods_store: "Ready Goods Store (RGS)",
+  packing_assembly: "Packing & Assembly Store",
+};
+const DIET = ["vegetarian", "vegan", "contains_egg", "non_vegetarian"] as const;
+const MODES = ["ambient", "chilled", "frozen"] as const;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-lg border bg-card p-4">
+      <h3 className="type-eyebrow text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="type-meta block">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Re-keyed by archetype so soft-locked defaults restart when the family changes. */
+export function ProductBuilderPanel(props: Props) {
+  return <PanelBody key={archetypeFromFamily(props.familyKey) ?? "none"} {...props} />;
+}
+
+function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
+  const contract = useProductBuilderContract();
+  const archetype = archetypeFromFamily(familyKey);
+
+  const [usageScope, setUsageScope] = useState<"sellable" | "internal_only">("sellable");
+  const [overridden, setOverridden] = useState<Set<SoftLockedKey>>(new Set());
+  const [overrides, setOverrides] = useState<Partial<Record<SoftLockedKey, string | null>>>({});
+  const [primaryPack, setPrimaryPack] = useState("");
+  const [packCode, setPackCode] = useState("");
+  const [fitment, setFitment] = useState<CartonFitment | null>(null);
+  const [fitmentId, setFitmentId] = useState<string | null>(null);
+  const [order, setOrder] = useState({ value: "", uom: "" });
+  const [dispatch, setDispatch] = useState({ value: "", uom: "" });
+  const [kgPack, setKgPack] = useState("");
+  const [grossPack, setGrossPack] = useState("");
+  const [packsPerCarton, setPacksPerCarton] = useState("");
+  const [grossCarton, setGrossCarton] = useState("");
+  const [grossOverridden, setGrossOverridden] = useState(false);
+  const [modes, setModes] = useState<string[]>(["ambient"]);
+  const [showAlt, setShowAlt] = useState(false);
+  const [exportEnabled, setExportEnabled] = useState(false);
+  const [gstChip, setGstChip] = useState<number | null>(null);
+  const [quotationCost, setQuotationCost] = useState("");
+  const [hamperMrp, setHamperMrp] = useState("");
+  const [hamperContents, setHamperContents] = useState("");
+  const [bom, setBom] = useState<BomComponent[]>([]);
+  const [billing, setBilling] = useState<BillingMode>("itemized_by_gst");
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const cascade = useMemo(
+    () => (archetype ? resolveCascade({ archetype, overridden, overrides }) : null),
+    [archetype, overridden, overrides],
+  );
+
+  if (contract === "checking") return null;
+  if (contract === "unavailable") {
+    return (
+      <section
+        data-testid="builder-contract-unavailable"
+        role="status"
+        className="rounded-lg border p-4 type-meta status-warning"
+      >
+        <p className="type-eyebrow">Product Builder · unavailable</p>
+        <p className="mt-1">
+          The new builder controls open once Core applies the Product Builder contract (Core PR
+          #726) on this backend. Existing editor fields are unaffected.
+        </p>
+      </section>
+    );
+  }
+  if (!archetype || !cascade) {
+    return (
+      <section className="rounded-lg border p-4 type-meta">
+        <p className="type-eyebrow text-muted-foreground">Product Builder</p>
+        <p className="mt-1">Choose a product family to see the fields that apply.</p>
+      </section>
+    );
+  }
+
+  const d = ARCHETYPE_DEFAULTS[archetype];
+  const vis: VisibilityContext = {
+    archetype,
+    storageModes: modes,
+    showAltStorage: showAlt,
+    exportEnabled,
+  };
+  const show = (k: Parameters<typeof isFieldVisible>[1]) => isFieldVisible(vis, k);
+
+  const unlock = (k: SoftLockedKey, initial: string | null) => {
+    setOverridden((s) => new Set(s).add(k));
+    setOverrides((o) => ({ ...o, [k]: initial }));
+  };
+  const lockedField = (
+    k: SoftLockedKey,
+    label: string,
+    shown: string,
+    options: readonly string[],
+  ) => (
+    <Field id={`pb-${k}`} label={label}>
+      {cascade.locked.has(k) ? (
+        <div className="flex items-center gap-2">
+          <span
+            id={`pb-${k}`}
+            className="rounded-md border bg-muted px-3 py-2 type-control tabular-nums"
+          >
+            {shown || "—"}
+          </span>
+          <span className="type-caption status-warning rounded px-2 py-0.5">Default</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => unlock(k, cascade.values[k as "gst_rate"] ?? null)}
+          >
+            Override
+          </Button>
+        </div>
+      ) : (
+        <select
+          id={`pb-${k}`}
+          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+          value={overrides[k] ?? ""}
+          onChange={(e) => setOverrides((o) => ({ ...o, [k]: e.target.value || null }))}
+        >
+          <option value="">Choose…</option>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {STORE_LABEL[o] ?? o}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+
+  const cartonsForPack = cartonCountForPack(archetype, primaryPack);
+  const grossPreview = previewGrossCartonWeightKg({
+    packsPerMasterCarton: packsPerCarton.trim() ? Number(packsPerCarton) : (cartonsForPack ?? null),
+    grossWeightPerPackKg: grossPack.trim() ? Number(grossPack) : null,
+    emptyCartonWeightKg: fitment?.empty_carton_weight_kg ?? 0,
+    overrideKg: grossOverridden && grossCarton.trim() ? Number(grossCarton) : null,
+  });
+
+  const toggleMode = (m: string) =>
+    setModes((cur) => {
+      if (m === "ambient" && !d.multi_storage_modes) return cur;
+      const next = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
+      return next.length ? next : cur;
+    });
+
+  const save = async () => {
+    const fields: BuilderFields = {
+      usageScope,
+      orderMoqValue: order.value,
+      orderMoqUom: order.uom,
+      dispatchMinQty: dispatch.value,
+      dispatchMinUom: dispatch.uom,
+      kgPerPrimaryPack: kgPack,
+      grossWeightPerPackKg: grossPack,
+      grossCartonWeightKg: grossCarton,
+      grossCartonOverridden: grossOverridden,
+      storageModes: modes,
+      dietaryType: cascade.values.dietary_type,
+      cartonFitmentId: fitmentId,
+      hamperBillingMode: billing,
+    };
+    const built = buildProductColumnsPayload(fields);
+    if (!built.ok) {
+      setErrors(built.errors);
+      return;
+    }
+    setErrors([]);
+    if (!productId) {
+      toast.info("Save the product first; builder fields attach to the saved product.");
+      return;
+    }
+    if (!canWriteMaster) {
+      setErrors([
+        "These fields cannot be submitted as a draft yet: Core's draft-approval mapping for them is pending. A master-write role must save them.",
+      ]);
+      return;
+    }
+    setSaving(true);
+    const r = await saveBuilderColumns(productId, built.payload);
+    setSaving(false);
+    if (!r.ok) setErrors([r.message]);
+    else toast.success("Builder fields saved.");
+  };
+
+  return (
+    <div data-testid="product-builder-panel" data-archetype={archetype} className="space-y-4">
+      <p className="type-eyebrow text-muted-foreground">
+        Product Builder · {archetype.replace(/_/g, " ")}
+      </p>
+
+      <Section title="Usage">
+        <fieldset className="flex gap-4 type-control">
+          <legend className="sr-only">Usage scope</legend>
+          {(["sellable", "internal_only"] as const).map((s) => (
+            <label key={s} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="usage-scope"
+                checked={usageScope === s}
+                onChange={() => setUsageScope(s)}
+              />
+              {s === "sellable" ? "Sellable" : "Internal only"}
+            </label>
+          ))}
+        </fieldset>
+        {usageScope === "internal_only" && (
+          <p className="type-caption text-muted-foreground">
+            Internal-only items are hidden from every catalogue and storefront. They can still be
+            used as BOM components.
+          </p>
+        )}
+      </Section>
+
+      <Section title="Defaults for this family">
+        {lockedField(
+          "main_department",
+          "Store",
+          STORE_LABEL[cascade.values.main_department] ?? cascade.values.main_department,
+          Object.keys(STORE_LABEL),
+        )}
+        {d.gst_chips ? (
+          <fieldset className="space-y-1">
+            <legend className="type-meta">GST rate</legend>
+            <div className="flex gap-2">
+              {d.gst_chips.map((r) => (
+                <label
+                  key={r}
+                  className={`cursor-pointer rounded-full border px-4 py-1 type-control tabular-nums focus-within:outline ${gstChip === r ? "bg-primary text-primary-foreground" : "bg-background"}`}
+                >
+                  <input
+                    type="radio"
+                    name="gst-chip"
+                    className="sr-only"
+                    checked={gstChip === r}
+                    onChange={() => setGstChip(r)}
+                  />
+                  {r}%
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          d.gst_rate !== null &&
+          lockedField(
+            "gst_rate",
+            "GST rate",
+            cascade.values.gst_rate ? `${cascade.values.gst_rate}%` : "",
+            ["0", "5", "12", "18", "28"],
+          )
+        )}
+        {show("dietary_type") &&
+          lockedField("dietary_type", "Dietary type", cascade.values.dietary_type ?? "", DIET)}
+      </Section>
+
+      <Section title="Pack">
+        <TaxonomySelect
+          id="pb-primary-pack"
+          label="Primary pack"
+          kind="primary_pack_type"
+          value={primaryPack}
+          onChange={setPrimaryPack}
+          presets={d.primary_pack_presets}
+        />
+        {show("carton_mapping") && primaryPack && (
+          <p className="type-meta tabular-nums">
+            {cartonsForPack !== null
+              ? `${cartonsForPack} per carton (fixed for pack ${primaryPack})`
+              : "Choose 111, 666 or 888 for the fixed carton mapping."}
+          </p>
+        )}
+        {show("carton_fitment") && (
+          <FitmentSelector
+            value={fitmentId}
+            onChange={(f) => {
+              setFitment(f);
+              setFitmentId(f?.id ?? null);
+            }}
+          />
+        )}
+        {show("pack_code") && (
+          <TaxonomySelect
+            id="pb-pack-code"
+            label="Pack code"
+            kind="pack_code"
+            value={packCode}
+            onChange={setPackCode}
+          />
+        )}
+      </Section>
+
+      <Section title="Minimums">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="type-meta">Order MOQ</p>
+            <div className="flex gap-2">
+              <Input
+                aria-label="Order MOQ quantity"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={order.value}
+                onChange={(e) => setOrder({ ...order, value: e.target.value })}
+              />
+              <TaxonomySelect
+                id="pb-order-uom"
+                label="UOM"
+                kind="pack_uom"
+                value={order.uom}
+                onChange={(uom) => setOrder({ ...order, uom })}
+                presets={["kg", "pcs", "box", "carton"]}
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <p className="type-meta">Dispatch / Shipping Minimum</p>
+            <div className="flex gap-2">
+              <Input
+                aria-label="Dispatch minimum quantity"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={dispatch.value}
+                onChange={(e) => setDispatch({ ...dispatch, value: e.target.value })}
+              />
+              <TaxonomySelect
+                id="pb-dispatch-uom"
+                label="UOM"
+                kind="pack_uom"
+                value={dispatch.uom}
+                onChange={(uom) => setDispatch({ ...dispatch, uom })}
+                presets={["kg", "pcs", "box", "carton"]}
+              />
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Weights">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {show("kg_per_primary_pack") && (
+            <Field id="pb-kg-pack" label="Net weight per primary pack (kg)">
+              <Input
+                id="pb-kg-pack"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={kgPack}
+                onChange={(e) => setKgPack(e.target.value)}
+              />
+            </Field>
+          )}
+          <Field id="pb-gross-pack" label="Gross weight per pack (kg)">
+            <Input
+              id="pb-gross-pack"
+              inputMode="decimal"
+              className="tabular-nums"
+              value={grossPack}
+              onChange={(e) => setGrossPack(e.target.value)}
+            />
+          </Field>
+          <Field id="pb-packs-carton" label="Packs per master carton">
+            <Input
+              id="pb-packs-carton"
+              inputMode="numeric"
+              className="tabular-nums"
+              value={packsPerCarton}
+              placeholder={cartonsForPack !== null ? String(cartonsForPack) : ""}
+              onChange={(e) => setPacksPerCarton(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field id="pb-gross-carton" label="Gross carton weight (kg)">
+          <div className="flex items-center gap-3">
+            <Input
+              id="pb-gross-carton"
+              inputMode="decimal"
+              className="w-32 tabular-nums"
+              disabled={!grossOverridden}
+              value={grossOverridden ? grossCarton : (grossPreview?.toString() ?? "")}
+              onChange={(e) => setGrossCarton(e.target.value)}
+            />
+            <label className="type-caption flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={grossOverridden}
+                onChange={(e) => setGrossOverridden(e.target.checked)}
+              />
+              Override calculated value
+            </label>
+          </div>
+          <p className="type-caption text-muted-foreground">
+            Calculated as packs per carton × gross pack weight + empty carton weight.
+          </p>
+        </Field>
+      </Section>
+
+      {(show("storage_modes") || modes.length > 0) && !d.non_edible && (
+        <Section title="Storage">
+          {show("storage_modes") ? (
+            <fieldset className="flex gap-4 type-control">
+              <legend className="sr-only">Storage modes</legend>
+              {MODES.map((m) => (
+                <label key={m} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={modes.includes(m)}
+                    onChange={() => toggleMode(m)}
+                  />
+                  {m}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowAlt((s) => !s);
+                if (showAlt) setModes(["ambient"]);
+              }}
+            >
+              {showAlt ? "Remove chilled / frozen" : "Add chilled or frozen storage"}
+            </Button>
+          )}
+          {!show("storage_modes") && showAlt && (
+            <fieldset className="flex gap-4 type-control">
+              <legend className="sr-only">Additional storage modes</legend>
+              {(["chilled", "frozen"] as const).map((m) => (
+                <label key={m} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={modes.includes(m)}
+                    onChange={() => toggleMode(m)}
+                  />
+                  {m}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {show("chilled_spec") && (
+            <p className="type-meta">Chilled: set shelf life and temperature range.</p>
+          )}
+          {show("frozen_spec") && (
+            <p className="type-meta">Frozen: set shelf life and temperature range.</p>
+          )}
+        </Section>
+      )}
+
+      <Section title="Export">
+        <label className="type-control flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={exportEnabled}
+            onChange={(e) => setExportEnabled(e.target.checked)}
+          />
+          Export enabled
+        </label>
+        {show("pallet") && (
+          <p className="type-meta tabular-nums" data-testid="pallet-fields">
+            Cartons per pallet: {fitment?.cartons_per_pallet ?? "from the carton fitment"}
+          </p>
+        )}
+      </Section>
+
+      {show("quotation_cost") && (
+        <Section title="Quotation-based selling">
+          <Field id="pb-quote-cost" label="Cost (excl. GST)">
+            <Input
+              id="pb-quote-cost"
+              inputMode="decimal"
+              className="w-40 tabular-nums"
+              value={quotationCost}
+              onChange={(e) => setQuotationCost(e.target.value)}
+            />
+          </Field>
+          <p className="type-caption text-muted-foreground">
+            Cost and GST are recorded separately; the selling price is quoted per request.
+          </p>
+        </Section>
+      )}
+
+      {show("hamper_bom") && (
+        <Section title="Hamper">
+          <Field id="pb-hamper-mrp" label="Hamper MRP">
+            <Input
+              id="pb-hamper-mrp"
+              inputMode="decimal"
+              className="w-40 tabular-nums"
+              value={hamperMrp}
+              onChange={(e) => setHamperMrp(e.target.value)}
+            />
+          </Field>
+          <Field id="pb-hamper-contents" label="Contents list">
+            <textarea
+              id="pb-hamper-contents"
+              className="min-h-20 w-full rounded-md border bg-background p-2 text-sm"
+              value={hamperContents}
+              onChange={(e) => setHamperContents(e.target.value)}
+            />
+          </Field>
+          <HamperBomTable
+            components={bom}
+            onChange={setBom}
+            billingMode={billing}
+            onBillingModeChange={setBilling}
+          />
+        </Section>
+      )}
+
+      {errors.length > 0 && (
+        <ul role="alert" className="type-meta status-error rounded p-3">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-center gap-3">
+        <Button type="button" onClick={() => void save()} disabled={saving}>
+          Save builder fields
+        </Button>
+        <span className="type-caption text-muted-foreground">
+          Hamper MRP, contents, BOM rows, quotation cost and GST chip are not persisted here yet;
+          see the build notes.
+        </span>
+      </div>
+    </div>
+  );
+}

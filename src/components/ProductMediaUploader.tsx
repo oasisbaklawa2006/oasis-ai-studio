@@ -10,6 +10,7 @@ import {
   Video,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MediaAudienceSelector } from "@/components/MediaAudienceSelector";
 import { toast } from "sonner";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { MediaPreviewVideo } from "@/components/MediaPreviewVideo";
@@ -1315,6 +1316,13 @@ export function ProductMediaUploader({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                )}
+                {m.id && (
+                  <MediaAudienceSelector
+                    mediaId={m.id}
+                    value={(m as { audience?: unknown }).audience}
+                    canEdit={canMutate}
+                  />
                 )}
               </div>
             );

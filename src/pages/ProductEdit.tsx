@@ -23,6 +23,7 @@ import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
 import { ProductReadinessStrip } from "@/components/ProductReadinessStrip";
+import { ProductBuilderPanel } from "@/components/productBuilder/ProductBuilderPanel";
 import { ReadinessBar } from "@/components/ReadinessBar";
 import { SkuBuilder } from "@/components/SkuBuilder";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,7 @@ import {
   applyFamilyChoice,
   familyByKey,
   familyOptions,
+  type ProductFamilyKey,
   resolveDisplayFamilyKey,
 } from "@/features/productAuthority/productFamilies";
 import { subscribeToProductMediaAuthority } from "@/features/productAuthority/productMediaMutationAuthority";
@@ -2688,6 +2690,16 @@ const ProductEdit = () => {
                   onAliasesChange={() => setLanguageTermsRefreshKey((n) => n + 1)}
                 />
               )}
+
+              <ProductBuilderPanel
+                productId={isNew ? null : (id ?? null)}
+                familyKey={
+                  resolveDisplayFamilyKey(form) === "service_or_customization"
+                    ? ""
+                    : (resolveDisplayFamilyKey(form) as ProductFamilyKey | "")
+                }
+                canWriteMaster={!isContributorMode && !isNew}
+              />
             </TabsContent>
 
             <TabsContent value="uom" className="space-y-6">
