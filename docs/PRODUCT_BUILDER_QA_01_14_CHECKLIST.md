@@ -3,7 +3,7 @@
 Proposed QA-01–QA-14 evidence matrix. Execute only against the verified isolated Core staging ref `uetglyqkgwuotonemdgc` after Core confirms migration and security checks. Never run write tests against Production or Genie QA.
 
 | ID | Scenario | Expected evidence |
-|---|---|---|
+| --- | --- | --- |
 | QA-01 | Fast Create loose/countable | 111/666/888 mapping 4/6/10 and reload |
 | QA-02 | Full Editor loose/countable | Same mapping and persisted values |
 | QA-03 | Nuts and mixes | Non-countable fields omitted |
