@@ -58,6 +58,12 @@ import {
   SALE_TYPES,
   type SaleType,
 } from "@/features/productAuthority/saleType";
+import {
+  archetypeForCategoryKey,
+  cascadeDefaults,
+} from "@/features/productBuilder/archetypeCascade";
+import type { ProductBuilderForm } from "@/features/productBuilder/contract";
+import { ProductBuilderPanel } from "@/features/productBuilder/ProductBuilderPanel";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { CATEGORY_PREFEED_DISCLAIMER } from "@/features/productDefaults/categoryPrefeed";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,6 +82,22 @@ const FastCreateProduct = () => {
   draftRef.current = draft;
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [builderForm, setBuilderForm] = useState<ProductBuilderForm>({});
+  const builderArchetype = archetypeForCategoryKey(draft.categoryKey);
+  useEffect(() => {
+    // Archetype cascade fills only still-empty builder fields; operator input always wins.
+    setBuilderForm((prev) => {
+      const patch = cascadeDefaults(builderArchetype, null, prev as Record<string, unknown>);
+      const next: ProductBuilderForm = { ...prev };
+      if (typeof patch.dietary_type === "string")
+        next.dietary_type = patch.dietary_type as ProductBuilderForm["dietary_type"];
+      if (typeof patch.usage_scope === "string")
+        next.usage_scope = patch.usage_scope as ProductBuilderForm["usage_scope"];
+      if (Array.isArray(patch.storage_modes))
+        next.storage_modes = patch.storage_modes as ProductBuilderForm["storage_modes"];
+      return next;
+    });
+  }, [builderArchetype]);
   // Which in-flight save (if any) still owns the active draft. Invalidated on discard,
   // draft replacement and unmount so a stale save can never clear or leave a new draft.
   const [saveOwnership] = useState(createDraftSaveOwnership);
@@ -350,6 +372,7 @@ const FastCreateProduct = () => {
         resolvedSku: skuResult.sku,
         extraFormPatch: fastCreateFormPatchFromDraft(draft),
         saleType: draft.saleType,
+        productBuilder: builderForm,
       });
 
       const receipt = resolveFastCreateSubmitReceipt(result, requirements.requiresHeroImage);
@@ -636,6 +659,20 @@ const FastCreateProduct = () => {
           </div>
 
           <AutoFilledNote categoryKey={draft.categoryKey} />
+
+          <details className="rounded-md border p-3" data-testid="fast-create-product-builder">
+            <summary className="cursor-pointer text-sm font-medium">
+              Product Builder details (optional)
+            </summary>
+            <div className="pt-3">
+              <ProductBuilderPanel
+                archetype={builderArchetype}
+                value={builderForm}
+                onChange={setBuilderForm}
+                disabled={saving}
+              />
+            </div>
+          </details>
 
           {requirements.requiresPackaging && (
             <div className="space-y-2">

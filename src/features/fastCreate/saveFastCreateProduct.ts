@@ -15,6 +15,8 @@ import {
   assertStructuredSkuForSave,
   skuPackagingSegment,
 } from "@/features/productAuthority/skuGuard";
+import { withProductBuilder } from "@/features/productBuilder/buildProductBuilderPayload";
+import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { assertNoBlockingProductCollisions } from "@/features/productGovernance/productDuplicateContract";
 import { factualCompositionDraftPayload } from "@/features/productTruth/productFactualCompositionCanonical";
@@ -76,6 +78,8 @@ export type FastCreateSaveInput = {
   resolvedSku?: string | null;
   extraFormPatch?: Record<string, unknown>;
   saleType?: SaleType;
+  /** Optional Product Builder v1 fields sent as `product_builder` in the draft payload (Core #726/#727). */
+  productBuilder?: ProductBuilderForm | null;
 };
 
 export type FastCreateSaveResult =
@@ -311,15 +315,18 @@ export async function saveFastCreateProduct(
     barcode: intakeBarcode,
   });
 
-  const groupedPayload = withReviewedIntakeBarcode(
-    buildFastCreateGroupedDraftPayload(
-      safeForm,
-      null,
-      input.suggestions,
-      skuResult,
-      contentQuantity,
+  const groupedPayload = withProductBuilder(
+    withReviewedIntakeBarcode(
+      buildFastCreateGroupedDraftPayload(
+        safeForm,
+        null,
+        input.suggestions,
+        skuResult,
+        contentQuantity,
+      ),
+      intakeBarcode,
     ),
-    intakeBarcode,
+    input.productBuilder,
   );
 
   try {
