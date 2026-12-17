@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProductFamilyKey } from "@/features/productAuthority/productFamilies";
 import {
-  ARCHETYPE_DEFAULTS,
+  archetypeDefaults,
   archetypeFromFamily,
   cartonCountForPack,
   resolveCascade,
@@ -33,10 +33,11 @@ type Props = {
   canWriteMaster: boolean;
 };
 
-const STORE_LABEL: Record<string, string> = {
-  ready_goods_store: "Ready Goods Store (RGS)",
-  packing_assembly: "Packing & Assembly Store",
-};
+const STORE_LABELS = new Map<string, string>([
+  ["ready_goods_store", "Ready Goods Store (RGS)"],
+  ["packing_assembly", "Packing & Assembly Store"],
+]);
+const storeLabel = (v: string): string => STORE_LABELS.get(v) ?? v;
 const DIET = ["vegetarian", "vegan", "contains_egg", "non_vegetarian"] as const;
 const MODES = ["ambient", "chilled", "frozen"] as const;
 
@@ -71,7 +72,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
 
   const [usageScope, setUsageScope] = useState<"sellable" | "internal_only">("sellable");
   const [overridden, setOverridden] = useState<Set<SoftLockedKey>>(new Set());
-  const [overrides, setOverrides] = useState<Partial<Record<SoftLockedKey, string | null>>>({});
+  const [overrides, setOverrides] = useState<ReadonlyMap<SoftLockedKey, string | null>>(new Map());
   const [primaryPack, setPrimaryPack] = useState("");
   const [packCode, setPackCode] = useState("");
   const [fitment, setFitment] = useState<CartonFitment | null>(null);
@@ -125,7 +126,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     );
   }
 
-  const d = ARCHETYPE_DEFAULTS[archetype];
+  const d = archetypeDefaults(archetype);
   const vis: VisibilityContext = {
     archetype,
     storageModes: modes,
@@ -136,50 +137,62 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
 
   const unlock = (k: SoftLockedKey, initial: string | null) => {
     setOverridden((s) => new Set(s).add(k));
-    setOverrides((o) => ({ ...o, [k]: initial }));
+    setOverrides((o) => new Map(o).set(k, initial));
   };
   const lockedField = (
     k: SoftLockedKey,
     label: string,
     shown: string,
     options: readonly string[],
-  ) => (
-    <Field id={`pb-${k}`} label={label}>
-      {cascade.locked.has(k) ? (
-        <div className="flex items-center gap-2">
-          <span
+  ) => {
+    const currentValue =
+      k === "main_department"
+        ? cascade.values.main_department
+        : k === "gst_rate"
+          ? cascade.values.gst_rate
+          : cascade.values.dietary_type;
+    return (
+      <Field id={`pb-${k}`} label={label}>
+        {cascade.locked.has(k) ? (
+          <div className="flex items-center gap-2">
+            <span
+              id={`pb-${k}`}
+              className="rounded-md border bg-muted px-3 py-2 type-control tabular-nums"
+            >
+              {shown || "—"}
+            </span>
+            <span className="type-caption status-warning rounded px-2 py-0.5">Default</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                unlock(k, currentValue);
+              }}
+            >
+              Override
+            </Button>
+          </div>
+        ) : (
+          <select
             id={`pb-${k}`}
-            className="rounded-md border bg-muted px-3 py-2 type-control tabular-nums"
+            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+            value={overrides.get(k) ?? ""}
+            onChange={(e) => {
+              setOverrides((o) => new Map(o).set(k, e.target.value || null));
+            }}
           >
-            {shown || "—"}
-          </span>
-          <span className="type-caption status-warning rounded px-2 py-0.5">Default</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => unlock(k, cascade.values[k as "gst_rate"] ?? null)}
-          >
-            Override
-          </Button>
-        </div>
-      ) : (
-        <select
-          id={`pb-${k}`}
-          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-          value={overrides[k] ?? ""}
-          onChange={(e) => setOverrides((o) => ({ ...o, [k]: e.target.value || null }))}
-        >
-          <option value="">Choose…</option>
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {STORE_LABEL[o] ?? o}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
+            <option value="">Choose…</option>
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {storeLabel(o)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    );
+  };
 
   const cartonsForPack = cartonCountForPack(archetype, primaryPack);
   const grossPreview = previewGrossCartonWeightKg({
@@ -189,12 +202,13 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     overrideKg: grossOverridden && grossCarton.trim() ? Number(grossCarton) : null,
   });
 
-  const toggleMode = (m: string) =>
+  const toggleMode = (m: string) => {
     setModes((cur) => {
       if (m === "ambient" && !d.multi_storage_modes) return cur;
       const next = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
       return next.length ? next : cur;
     });
+  };
 
   const save = async () => {
     const fields: BuilderFields = {
@@ -250,7 +264,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 type="radio"
                 name="usage-scope"
                 checked={usageScope === s}
-                onChange={() => setUsageScope(s)}
+                onChange={() => {
+                  setUsageScope(s);
+                }}
               />
               {s === "sellable" ? "Sellable" : "Internal only"}
             </label>
@@ -265,12 +281,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       </Section>
 
       <Section title="Defaults for this family">
-        {lockedField(
-          "main_department",
-          "Store",
-          STORE_LABEL[cascade.values.main_department] ?? cascade.values.main_department,
-          Object.keys(STORE_LABEL),
-        )}
+        {lockedField("main_department", "Store", storeLabel(cascade.values.main_department), [
+          ...STORE_LABELS.keys(),
+        ])}
         {d.gst_chips ? (
           <fieldset className="space-y-1">
             <legend className="type-meta">GST rate</legend>
@@ -285,7 +298,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                     name="gst-chip"
                     className="sr-only"
                     checked={gstChip === r}
-                    onChange={() => setGstChip(r)}
+                    onChange={() => {
+                      setGstChip(r);
+                    }}
                   />
                   {r}%
                 </label>
@@ -351,14 +366,18 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 inputMode="decimal"
                 className="tabular-nums"
                 value={order.value}
-                onChange={(e) => setOrder({ ...order, value: e.target.value })}
+                onChange={(e) => {
+                  setOrder({ ...order, value: e.target.value });
+                }}
               />
               <TaxonomySelect
                 id="pb-order-uom"
                 label="UOM"
                 kind="pack_uom"
                 value={order.uom}
-                onChange={(uom) => setOrder({ ...order, uom })}
+                onChange={(uom) => {
+                  setOrder({ ...order, uom });
+                }}
                 presets={["kg", "pcs", "box", "carton"]}
               />
             </div>
@@ -371,14 +390,18 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 inputMode="decimal"
                 className="tabular-nums"
                 value={dispatch.value}
-                onChange={(e) => setDispatch({ ...dispatch, value: e.target.value })}
+                onChange={(e) => {
+                  setDispatch({ ...dispatch, value: e.target.value });
+                }}
               />
               <TaxonomySelect
                 id="pb-dispatch-uom"
                 label="UOM"
                 kind="pack_uom"
                 value={dispatch.uom}
-                onChange={(uom) => setDispatch({ ...dispatch, uom })}
+                onChange={(uom) => {
+                  setDispatch({ ...dispatch, uom });
+                }}
                 presets={["kg", "pcs", "box", "carton"]}
               />
             </div>
@@ -395,7 +418,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                 inputMode="decimal"
                 className="tabular-nums"
                 value={kgPack}
-                onChange={(e) => setKgPack(e.target.value)}
+                onChange={(e) => {
+                  setKgPack(e.target.value);
+                }}
               />
             </Field>
           )}
@@ -405,7 +430,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               inputMode="decimal"
               className="tabular-nums"
               value={grossPack}
-              onChange={(e) => setGrossPack(e.target.value)}
+              onChange={(e) => {
+                setGrossPack(e.target.value);
+              }}
             />
           </Field>
           <Field id="pb-packs-carton" label="Packs per master carton">
@@ -415,7 +442,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               className="tabular-nums"
               value={packsPerCarton}
               placeholder={cartonsForPack !== null ? String(cartonsForPack) : ""}
-              onChange={(e) => setPacksPerCarton(e.target.value)}
+              onChange={(e) => {
+                setPacksPerCarton(e.target.value);
+              }}
             />
           </Field>
         </div>
@@ -427,13 +456,17 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               className="w-32 tabular-nums"
               disabled={!grossOverridden}
               value={grossOverridden ? grossCarton : (grossPreview?.toString() ?? "")}
-              onChange={(e) => setGrossCarton(e.target.value)}
+              onChange={(e) => {
+                setGrossCarton(e.target.value);
+              }}
             />
             <label className="type-caption flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={grossOverridden}
-                onChange={(e) => setGrossOverridden(e.target.checked)}
+                onChange={(e) => {
+                  setGrossOverridden(e.target.checked);
+                }}
               />
               Override calculated value
             </label>
@@ -454,7 +487,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
                   <input
                     type="checkbox"
                     checked={modes.includes(m)}
-                    onChange={() => toggleMode(m)}
+                    onChange={() => {
+                      toggleMode(m);
+                    }}
                   />
                   {m}
                 </label>
@@ -502,7 +537,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
           <input
             type="checkbox"
             checked={exportEnabled}
-            onChange={(e) => setExportEnabled(e.target.checked)}
+            onChange={(e) => {
+              setExportEnabled(e.target.checked);
+            }}
           />
           Export enabled
         </label>
@@ -521,7 +558,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               inputMode="decimal"
               className="w-40 tabular-nums"
               value={quotationCost}
-              onChange={(e) => setQuotationCost(e.target.value)}
+              onChange={(e) => {
+                setQuotationCost(e.target.value);
+              }}
             />
           </Field>
           <p className="type-caption text-muted-foreground">
@@ -538,7 +577,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               inputMode="decimal"
               className="w-40 tabular-nums"
               value={hamperMrp}
-              onChange={(e) => setHamperMrp(e.target.value)}
+              onChange={(e) => {
+                setHamperMrp(e.target.value);
+              }}
             />
           </Field>
           <Field id="pb-hamper-contents" label="Contents list">
@@ -546,7 +587,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               id="pb-hamper-contents"
               className="min-h-20 w-full rounded-md border bg-background p-2 text-sm"
               value={hamperContents}
-              onChange={(e) => setHamperContents(e.target.value)}
+              onChange={(e) => {
+                setHamperContents(e.target.value);
+              }}
             />
           </Field>
           <HamperBomTable

@@ -73,7 +73,9 @@ export function TaxonomySelect({ id, label, kind, value, onChange, presets = [] 
           id={id}
           className="h-10 flex-1 rounded-md border bg-background px-3 text-sm"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
         >
           <option value="">Choose…</option>
           {all.map((o) => (
@@ -82,7 +84,14 @@ export function TaxonomySelect({ id, label, kind, value, onChange, presets = [] 
             </option>
           ))}
         </select>
-        <Button type="button" variant="outline" size="sm" onClick={() => setAdding((a) => !a)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setAdding((a) => !a);
+          }}
+        >
           + Add New
         </Button>
       </div>
@@ -92,7 +101,9 @@ export function TaxonomySelect({ id, label, kind, value, onChange, presets = [] 
             aria-label={`New ${label}`}
             value={draft}
             maxLength={120}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+            }}
           />
           <Button
             type="button"

@@ -1,4 +1,4 @@
-import { ARCHETYPE_DEFAULTS, type ProductArchetype } from "./archetypes";
+import { archetypeDefaults, type ProductArchetype } from "./archetypes";
 
 /** Every field/section the Product Builder can show. Inapplicable ones are NOT rendered at all. */
 export type BuilderFieldKey =
@@ -56,7 +56,7 @@ const NON_COUNTABLE: ReadonlySet<ProductArchetype> = new Set<ProductArchetype>([
  * false and must be omitted from the tree (never disabled, never shown as "N/A").
  */
 export function isFieldVisible(ctx: VisibilityContext, key: BuilderFieldKey): boolean {
-  const d = ARCHETYPE_DEFAULTS[ctx.archetype];
+  const d = archetypeDefaults(ctx.archetype);
   if (d.non_edible && FOOD_ONLY.includes(key)) return false;
   if (d.non_edible && (key === "dietary_type" || key === "pieces_per_primary_pack")) return false;
 
@@ -99,7 +99,7 @@ export function isFieldVisible(ctx: VisibilityContext, key: BuilderFieldKey): bo
 
 /** Optional chilled/frozen sub-sections for single-state ambient items, shown only on toggle. */
 export function altStorageSpecsVisible(ctx: VisibilityContext): boolean {
-  const d = ARCHETYPE_DEFAULTS[ctx.archetype];
+  const d = archetypeDefaults(ctx.archetype);
   if (d.non_edible || d.multi_storage_modes) return false;
   const onlyAmbient = ctx.storageModes.length === 1 && ctx.storageModes[0] === "ambient";
   return !onlyAmbient || ctx.showAltStorage;

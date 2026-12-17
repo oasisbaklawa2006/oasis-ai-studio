@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import {
   type BillingMode,
   type BomComponent,
-  HAMPER_WARNING_COPY,
+  hamperWarningCopy,
   previewHamperBilling,
 } from "@/features/productBuilder/hamperGst";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,8 +66,9 @@ const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 /** Level 2 nested BOM with the Core-contract component columns and an Option B GST summary. */
 export function HamperBomTable({ components, onChange, billingMode, onBillingModeChange }: Props) {
   const [linkMsg, setLinkMsg] = useState<Record<string, string>>({});
-  const patch = (key: string, p: Partial<BomComponent>) =>
+  const patch = (key: string, p: Partial<BomComponent>) => {
     onChange(components.map((c) => (c.key === key ? { ...c, ...p } : c)));
+  };
   const preview = previewHamperBilling(components, billingMode);
 
   const link = async (c: BomComponent) => {
@@ -112,9 +113,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     <Input
                       aria-label="Child SKU"
                       value={c.childSku}
-                      onChange={(e) =>
-                        patch(c.key, { childSku: e.target.value, childGstRate: null, hsn: null })
-                      }
+                      onChange={(e) => {
+                        patch(c.key, { childSku: e.target.value, childGstRate: null, hsn: null });
+                      }}
                     />
                     <Button
                       type="button"
@@ -141,7 +142,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     inputMode="decimal"
                     className="w-24 tabular-nums"
                     value={c.cost ?? ""}
-                    onChange={(e) => patch(c.key, { cost: numOrNull(e.target.value) })}
+                    onChange={(e) => {
+                      patch(c.key, { cost: numOrNull(e.target.value) });
+                    }}
                   />
                 </td>
                 <td className="p-2">
@@ -150,7 +153,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     inputMode="decimal"
                     className="w-24 tabular-nums"
                     value={c.componentMrp ?? ""}
-                    onChange={(e) => patch(c.key, { componentMrp: numOrNull(e.target.value) })}
+                    onChange={(e) => {
+                      patch(c.key, { componentMrp: numOrNull(e.target.value) });
+                    }}
                   />
                 </td>
                 <td className="p-2">
@@ -159,7 +164,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     inputMode="decimal"
                     className="w-20 tabular-nums"
                     value={c.qty}
-                    onChange={(e) => patch(c.key, { qty: Number(e.target.value) || 0 })}
+                    onChange={(e) => {
+                      patch(c.key, { qty: Number(e.target.value) || 0 });
+                    }}
                   />
                 </td>
                 <td className="p-2">
@@ -167,7 +174,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     type="checkbox"
                     aria-label="Primary food pack"
                     checked={c.isPrimaryFoodPack}
-                    onChange={(e) => patch(c.key, { isPrimaryFoodPack: e.target.checked })}
+                    onChange={(e) => {
+                      patch(c.key, { isPrimaryFoodPack: e.target.checked });
+                    }}
                   />
                 </td>
                 <td className="p-2">
@@ -175,7 +184,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     type="checkbox"
                     aria-label="Must be pre-made"
                     checked={c.mustBePremade}
-                    onChange={(e) => patch(c.key, { mustBePremade: e.target.checked })}
+                    onChange={(e) => {
+                      patch(c.key, { mustBePremade: e.target.checked });
+                    }}
                   />
                 </td>
                 <td className="p-2">
@@ -183,9 +194,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                     aria-label="Export flag"
                     className="h-9 rounded-md border bg-background px-2"
                     value={c.exportFlag}
-                    onChange={(e) =>
-                      patch(c.key, { exportFlag: e.target.value as BomComponent["exportFlag"] })
-                    }
+                    onChange={(e) => {
+                      patch(c.key, { exportFlag: e.target.value as BomComponent["exportFlag"] });
+                    }}
                   >
                     {EXPORT_FLAGS.map((f) => (
                       <option key={f.v} value={f.v}>
@@ -203,7 +214,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => onChange([...components, blank()])}
+        onClick={() => {
+          onChange([...components, blank()]);
+        }}
       >
         + Add component
       </Button>
@@ -222,7 +235,9 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
                 type="radio"
                 name="hamper-billing"
                 checked={billingMode === v}
-                onChange={() => onBillingModeChange(v)}
+                onChange={() => {
+                  onBillingModeChange(v);
+                }}
               />
               {label}
             </label>
@@ -245,7 +260,7 @@ export function HamperBomTable({ components, onChange, billingMode, onBillingMod
             <p key={w} className="type-meta status-warning rounded px-2 py-1" data-warning={w}>
               {w === "COMBINED_SINGLE_LINE_APPLIES_HIGHEST_GST" && preview.combinedRate !== null
                 ? `Combined single line bills the whole hamper at ${preview.combinedRate}%, the highest component rate.`
-                : HAMPER_WARNING_COPY[w]}
+                : hamperWarningCopy(w)}
             </p>
           ))}
         </div>

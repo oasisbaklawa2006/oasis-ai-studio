@@ -15,6 +15,29 @@ type Props = { value: string | null; onChange: (fitment: CartonFitment | null) =
 
 const NUM = (v: string): number => (v.trim() === "" ? Number.NaN : Number(v));
 
+function NumberField(props: {
+  id: string;
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="type-caption">
+      <label htmlFor={props.id} className="block">
+        {props.label}
+      </label>
+      <Input
+        id={props.id}
+        inputMode="decimal"
+        value={Number.isNaN(props.value) ? "" : String(props.value)}
+        onChange={(e) => {
+          props.onChange(NUM(e.target.value));
+        }}
+      />
+    </div>
+  );
+}
+
 export function FitmentSelector({ value, onChange }: Props) {
   const [fitments, setFitments] = useState<CartonFitment[]>([]);
   const [status, setStatus] = useState<"loading" | "ok" | "unavailable">("loading");
@@ -63,7 +86,9 @@ export function FitmentSelector({ value, onChange }: Props) {
     );
   };
 
-  const set = (patch: Partial<FitmentDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const set = (patch: Partial<FitmentDraft>) => {
+    setDraft((d) => (d ? { ...d, ...patch } : d));
+  };
 
   return (
     <div className="space-y-2">
@@ -114,7 +139,9 @@ export function FitmentSelector({ value, onChange }: Props) {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setDraft(toDraft(selected))}
+          onClick={() => {
+            setDraft(toDraft(selected));
+          }}
         >
           Edit (creates a pending version)
         </Button>
@@ -122,21 +149,38 @@ export function FitmentSelector({ value, onChange }: Props) {
       {selected && draft && (
         <div className="space-y-2 rounded-md border p-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(["length_cm", "width_cm", "height_cm", "empty_carton_weight_kg"] as const).map(
-              (k) => (
-                <div key={k} className="type-caption">
-                  <label htmlFor={`fit-${k}`} className="block">
-                    {k.replace(/_/g, " ")}
-                  </label>
-                  <Input
-                    id={`fit-${k}`}
-                    inputMode="decimal"
-                    value={Number.isNaN(draft[k]) ? "" : String(draft[k])}
-                    onChange={(e) => set({ [k]: NUM(e.target.value) })}
-                  />
-                </div>
-              ),
-            )}
+            <NumberField
+              id="fit-length"
+              label="length cm"
+              value={draft.length_cm}
+              onChange={(v) => {
+                set({ length_cm: v });
+              }}
+            />
+            <NumberField
+              id="fit-width"
+              label="width cm"
+              value={draft.width_cm}
+              onChange={(v) => {
+                set({ width_cm: v });
+              }}
+            />
+            <NumberField
+              id="fit-height"
+              label="height cm"
+              value={draft.height_cm}
+              onChange={(v) => {
+                set({ height_cm: v });
+              }}
+            />
+            <NumberField
+              id="fit-empty"
+              label="empty carton weight kg"
+              value={draft.empty_carton_weight_kg}
+              onChange={(v) => {
+                set({ empty_carton_weight_kg: v });
+              }}
+            />
             <div className="type-caption">
               <label htmlFor="fit-pallet" className="block">
                 cartons per pallet
@@ -145,12 +189,12 @@ export function FitmentSelector({ value, onChange }: Props) {
                 id="fit-pallet"
                 inputMode="numeric"
                 value={draft.cartons_per_pallet === null ? "" : String(draft.cartons_per_pallet)}
-                onChange={(e) =>
+                onChange={(e) => {
                   set({
                     cartons_per_pallet:
                       e.target.value.trim() === "" ? null : Number(e.target.value),
-                  })
-                }
+                  });
+                }}
               />
             </div>
             <div className="type-caption">
@@ -160,7 +204,9 @@ export function FitmentSelector({ value, onChange }: Props) {
               <Input
                 id="fit-pack-code"
                 value={draft.pack_code}
-                onChange={(e) => set({ pack_code: e.target.value.toUpperCase() })}
+                onChange={(e) => {
+                  set({ pack_code: e.target.value.toUpperCase() });
+                }}
               />
             </div>
           </div>
@@ -177,7 +223,14 @@ export function FitmentSelector({ value, onChange }: Props) {
             >
               Propose change
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDraft(null);
+              }}
+            >
               Cancel
             </Button>
           </div>

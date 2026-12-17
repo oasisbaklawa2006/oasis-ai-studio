@@ -12,20 +12,22 @@ export type ProductArchetype =
   | "packaging_decoration"
   | "luxury_gifting";
 
-const FAMILY_TO_ARCHETYPE: Record<ProductFamilyKey, ProductArchetype> = {
-  countable_bulk_sweets: "loose_countable",
-  non_countable_bulk: "nuts_dragees_mixes",
-  ready_to_sell_branded_packs: "retail_ready",
-  gift_boxes: "luxury_gifting",
-  premium_hampers_lifestyle: "luxury_gifting",
-  semi_processed_frozen: "semi_processed",
-  packaging_decorative_materials: "packaging_decoration",
-};
+const FAMILY_TO_ARCHETYPE = new Map<ProductFamilyKey, ProductArchetype>(
+  Object.entries({
+    countable_bulk_sweets: "loose_countable",
+    non_countable_bulk: "nuts_dragees_mixes",
+    ready_to_sell_branded_packs: "retail_ready",
+    gift_boxes: "luxury_gifting",
+    premium_hampers_lifestyle: "luxury_gifting",
+    semi_processed_frozen: "semi_processed",
+    packaging_decorative_materials: "packaging_decoration",
+  } as Record<ProductFamilyKey, ProductArchetype>) as [ProductFamilyKey, ProductArchetype][],
+);
 
 export function archetypeFromFamily(
   family: ProductFamilyKey | "" | null | undefined,
 ): ProductArchetype | null {
-  return family ? (FAMILY_TO_ARCHETYPE[family] ?? null) : null;
+  return family ? (FAMILY_TO_ARCHETYPE.get(family) ?? null) : null;
 }
 
 /** Stored `main_department` values (existing Studio vocabulary). */
@@ -72,44 +74,50 @@ const BASE: ArchetypeDefaults = {
   non_edible: false,
 };
 
-export const ARCHETYPE_DEFAULTS: Record<ProductArchetype, ArchetypeDefaults> = {
-  loose_countable: {
-    ...BASE,
-    dietary_type: "vegetarian",
-    primary_pack_presets: ["111", "666", "888"],
-    carton_mapping: { "111": 4, "666": 6, "888": 10 },
-  },
-  nuts_dragees_mixes: {
-    ...BASE,
-    primary_pack_presets: ["Jar", "Pouch", "Tub", "Packet"],
-    carton_fitment_selector: true,
-  },
-  retail_ready: {
-    ...BASE,
-    primary_pack_presets: ["Crystal Box", "Box", "Jar", "Pouch", "Maapet Container"],
-  },
-  semi_processed: { ...BASE, gst_rate: null, multi_storage_modes: true },
-  packaging_decoration: {
-    ...BASE,
-    main_department: STORE_PACKING_ASSEMBLY,
-    gst_rate: null,
-    gst_chips: [5, 18, 40],
-    non_edible: true,
-  },
-  luxury_gifting: {
-    ...BASE,
-    main_department: STORE_PACKING_ASSEMBLY,
-    gst_rate: null,
-    hamper_authoring: true,
-  },
-};
+const DEFAULTS_BY_ARCHETYPE = new Map<ProductArchetype, ArchetypeDefaults>(
+  Object.entries({
+    loose_countable: {
+      ...BASE,
+      dietary_type: "vegetarian",
+      primary_pack_presets: ["111", "666", "888"],
+      carton_mapping: { "111": 4, "666": 6, "888": 10 },
+    },
+    nuts_dragees_mixes: {
+      ...BASE,
+      primary_pack_presets: ["Jar", "Pouch", "Tub", "Packet"],
+      carton_fitment_selector: true,
+    },
+    retail_ready: {
+      ...BASE,
+      primary_pack_presets: ["Crystal Box", "Box", "Jar", "Pouch", "Maapet Container"],
+    },
+    semi_processed: { ...BASE, gst_rate: null, multi_storage_modes: true },
+    packaging_decoration: {
+      ...BASE,
+      main_department: STORE_PACKING_ASSEMBLY,
+      gst_rate: null,
+      gst_chips: [5, 18, 40],
+      non_edible: true,
+    },
+    luxury_gifting: {
+      ...BASE,
+      main_department: STORE_PACKING_ASSEMBLY,
+      gst_rate: null,
+      hamper_authoring: true,
+    },
+  } as Record<ProductArchetype, ArchetypeDefaults>) as [ProductArchetype, ArchetypeDefaults][],
+);
+
+export function archetypeDefaults(archetype: ProductArchetype): ArchetypeDefaults {
+  return DEFAULTS_BY_ARCHETYPE.get(archetype) ?? BASE;
+}
 
 export type CascadeInput = {
   archetype: ProductArchetype;
   /** Keys the operator has explicitly unlocked and overridden. */
   overridden: ReadonlySet<SoftLockedKey>;
   /** Values the operator typed for overridden keys. */
-  overrides: Partial<Record<SoftLockedKey, string | null>>;
+  overrides: ReadonlyMap<SoftLockedKey, string | null>;
 };
 
 export type CascadeResult = {
@@ -120,9 +128,9 @@ export type CascadeResult = {
 
 /** Soft-locked defaults + override: a default stays until the operator explicitly overrides it. */
 export function resolveCascade({ archetype, overridden, overrides }: CascadeInput): CascadeResult {
-  const d = ARCHETYPE_DEFAULTS[archetype];
+  const d = archetypeDefaults(archetype);
   const pick = (key: SoftLockedKey, fallback: string | null) =>
-    overridden.has(key) ? (overrides[key] ?? null) : fallback;
+    overridden.has(key) ? (overrides.get(key) ?? null) : fallback;
   const lockable: SoftLockedKey[] = ["main_department", "gst_rate", "dietary_type"];
   return {
     values: {
@@ -136,7 +144,7 @@ export function resolveCascade({ archetype, overridden, overrides }: CascadeInpu
 
 /** Cartons per pack for the fixed loose/countable mapping; null when no fixed mapping applies. */
 export function cartonCountForPack(archetype: ProductArchetype, pack: string): number | null {
-  const mapping = ARCHETYPE_DEFAULTS[archetype].carton_mapping;
+  const mapping = archetypeDefaults(archetype).carton_mapping;
   if (!mapping) return null;
   return Object.hasOwn(mapping, pack) ? mapping[pack] : null;
 }

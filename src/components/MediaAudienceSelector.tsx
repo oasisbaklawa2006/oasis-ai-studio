@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  audienceInfo,
   isMediaAudience,
-  MEDIA_AUDIENCE_LABEL,
   MEDIA_AUDIENCES,
   type MediaAudience,
 } from "@/features/productBuilder/mediaAudience";
@@ -44,7 +44,7 @@ export function MediaAudienceSelector({ mediaId, value, canEdit }: Props) {
     }
   };
 
-  const info = audience ? MEDIA_AUDIENCE_LABEL[audience] : null;
+  const info = audience ? audienceInfo(audience) : null;
   return (
     <div className="p-2 space-y-1 bg-card border-t">
       <label className="type-eyebrow text-muted-foreground block" htmlFor={`audience-${mediaId}`}>
@@ -60,7 +60,7 @@ export function MediaAudienceSelector({ mediaId, value, canEdit }: Props) {
         {audience === "" && <option value="">Choose audience</option>}
         {MEDIA_AUDIENCES.map((a) => (
           <option key={a} value={a}>
-            {MEDIA_AUDIENCE_LABEL[a].label}
+            {audienceInfo(a).label}
           </option>
         ))}
       </select>

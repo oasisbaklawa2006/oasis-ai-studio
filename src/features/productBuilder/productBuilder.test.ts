@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHETYPE_DEFAULTS,
+  archetypeDefaults,
   archetypeFromFamily,
   cartonCountForPack,
   resolveCascade,
@@ -36,7 +36,7 @@ describe("archetype cascades", () => {
   });
 
   it("loose/countable defaults: RGS, 5%, vegetarian, 111/666/888 → 4/6/10", () => {
-    const d = ARCHETYPE_DEFAULTS.loose_countable;
+    const d = archetypeDefaults("loose_countable");
     expect([d.main_department, d.gst_rate, d.dietary_type]).toEqual([STORE_RGS, "5", "vegetarian"]);
     expect(d.primary_pack_presets).toEqual(["111", "666", "888"]);
     expect(cartonCountForPack("loose_countable", "111")).toBe(4);
@@ -47,25 +47,25 @@ describe("archetype cascades", () => {
   });
 
   it("nuts/retail/packaging/hamper presets and stores", () => {
-    expect(ARCHETYPE_DEFAULTS.nuts_dragees_mixes.primary_pack_presets).toEqual([
+    expect(archetypeDefaults("nuts_dragees_mixes").primary_pack_presets).toEqual([
       "Jar",
       "Pouch",
       "Tub",
       "Packet",
     ]);
-    expect(ARCHETYPE_DEFAULTS.nuts_dragees_mixes.carton_fitment_selector).toBe(true);
-    expect(ARCHETYPE_DEFAULTS.retail_ready.primary_pack_presets).toContain("Maapet Container");
-    expect(ARCHETYPE_DEFAULTS.packaging_decoration.main_department).toBe(STORE_PACKING_ASSEMBLY);
-    expect(ARCHETYPE_DEFAULTS.packaging_decoration.gst_chips).toEqual([5, 18, 40]);
-    expect(ARCHETYPE_DEFAULTS.luxury_gifting.main_department).toBe(STORE_PACKING_ASSEMBLY);
-    expect(ARCHETYPE_DEFAULTS.semi_processed.multi_storage_modes).toBe(true);
+    expect(archetypeDefaults("nuts_dragees_mixes").carton_fitment_selector).toBe(true);
+    expect(archetypeDefaults("retail_ready").primary_pack_presets).toContain("Maapet Container");
+    expect(archetypeDefaults("packaging_decoration").main_department).toBe(STORE_PACKING_ASSEMBLY);
+    expect(archetypeDefaults("packaging_decoration").gst_chips).toEqual([5, 18, 40]);
+    expect(archetypeDefaults("luxury_gifting").main_department).toBe(STORE_PACKING_ASSEMBLY);
+    expect(archetypeDefaults("semi_processed").multi_storage_modes).toBe(true);
   });
 
   it("keeps defaults soft-locked until explicitly overridden", () => {
     const base = {
       archetype: "loose_countable" as const,
       overridden: new Set<never>(),
-      overrides: {},
+      overrides: new Map(),
     };
     const locked = resolveCascade(base);
     expect(locked.values.gst_rate).toBe("5");
@@ -73,7 +73,7 @@ describe("archetype cascades", () => {
     const over = resolveCascade({
       archetype: "loose_countable",
       overridden: new Set(["gst_rate"]),
-      overrides: { gst_rate: "18" },
+      overrides: new Map([["gst_rate", "18"]]),
     });
     expect(over.values.gst_rate).toBe("18");
     expect(over.locked.has("gst_rate")).toBe(false);

@@ -35,12 +35,18 @@ export type HamperWarning =
   | "INCOMPLETE_COMPONENT_GST_RATE"
   | "COMBINED_SINGLE_LINE_APPLIES_HIGHEST_GST";
 
-export const HAMPER_WARNING_COPY: Record<HamperWarning, string> = {
-  INCOMPLETE_COMPONENT_GST_RATE:
-    "At least one component has no GST rate. Set a rate or an override before billing this hamper.",
-  COMBINED_SINGLE_LINE_APPLIES_HIGHEST_GST:
-    "Combined single line bills the whole hamper at the highest component rate (18% when the outer box is 18%).",
-};
+const WARNING_COPY = new Map<HamperWarning, string>(
+  Object.entries({
+    INCOMPLETE_COMPONENT_GST_RATE:
+      "At least one component has no GST rate. Set a rate or an override before billing this hamper.",
+    COMBINED_SINGLE_LINE_APPLIES_HIGHEST_GST:
+      "Combined single line bills the whole hamper at the highest component rate (18% when the outer box is 18%).",
+  } as Record<HamperWarning, string>) as [HamperWarning, string][],
+);
+
+export function hamperWarningCopy(w: HamperWarning): string {
+  return WARNING_COPY.get(w) ?? w;
+}
 
 export function effectiveComponentRate(c: BomComponent): number | null {
   if (c.gstOverride !== null) return c.gstOverride;
