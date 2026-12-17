@@ -1,3 +1,4 @@
+import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -307,9 +308,32 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       return;
     }
     if (!canWriteMaster) {
-      setErrors([
-        "These fields cannot be submitted as a draft yet: Core's draft-approval mapping for them is pending. A master-write role must save them.",
-      ]);
+      // Core #727 maps product_builder fields, but does not clear values or map
+      // kg_per_primary_pack through that section. Keep unsupported edits gated.
+      if (Object.hasOwn(built.payload, "kg_per_primary_pack") ||
+          Object.values(built.payload).some((value) => value === null)) {
+        setErrors(["These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder."]);
+        return;
+      }
+      setSaving(true);
+      try {
+        const result = await submitCatalogueDraft({
+          draftType: "product",
+          operation: "update",
+          targetRecordId: productId,
+          payload: { product_builder: built.payload },
+        });
+        if (!result.ok) {
+          setErrors([result.message]);
+          return;
+        }
+        setTouched(new Set());
+        toast.success("Product Builder changes submitted for approval.");
+      } catch {
+        setErrors(["Could not submit the draft. Please retry."]);
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     setSaving(true);
