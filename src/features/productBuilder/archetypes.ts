@@ -1,11 +1,11 @@
 import type { DietaryType, StorageMode, UsageScope } from "./contract";
 
 /** Primary pack codes that imply a fixed piece count per pack (111 → 4, 666 → 6, 888 → 10). */
-export const PACK_TYPE_PIECES: Readonly<Record<string, number>> = {
-  "111": 4,
-  "666": 6,
-  "888": 10,
-};
+const PACK_TYPE_PIECES: ReadonlyMap<string, number> = new Map([
+  ["111", 4],
+  ["666", 6],
+  ["888", 10],
+]);
 
 export type ProductArchetype = "rgs_edible" | "packaging_material" | "hamper" | "other";
 
@@ -36,8 +36,7 @@ export function archetypeDefaults(archetype: ProductArchetype): ArchetypeDefault
 }
 
 export function piecesForPackType(packType: string | null | undefined): number | null {
-  const key = (packType ?? "").trim();
-  return Object.hasOwn(PACK_TYPE_PIECES, key) ? PACK_TYPE_PIECES[key] : null;
+  return PACK_TYPE_PIECES.get((packType ?? "").trim()) ?? null;
 }
 
 /**
@@ -49,24 +48,25 @@ export function cascadeDefaults(
   packType: string | null | undefined,
   current: Record<string, unknown>,
 ): Record<string, string | string[]> {
-  const patch: Record<string, string | string[]> = {};
-  const defaults = archetypeDefaults(archetype);
-  for (const [key, value] of Object.entries(defaults)) {
-    const existing = current[key];
+  const currentValues = new Map(Object.entries(current));
+  const patch = new Map<string, string | string[]>();
+  for (const [key, value] of Object.entries(archetypeDefaults(archetype))) {
+    const existing = currentValues.get(key);
     const empty =
       existing === undefined ||
       existing === null ||
       existing === "" ||
       (Array.isArray(existing) && existing.length === 0);
-    if (empty && value !== undefined) patch[key] = value as string | string[];
+    if (empty) patch.set(key, value);
   }
   const pieces = piecesForPackType(packType);
   if (pieces !== null) {
-    const existing = current.pcs_per_pack;
-    if (existing === undefined || existing === null || existing === "")
-      patch.pcs_per_pack = String(pieces);
+    const existing = currentValues.get("pcs_per_pack");
+    if (existing === undefined || existing === null || existing === "") {
+      patch.set("pcs_per_pack", String(pieces));
+    }
   }
-  return patch;
+  return Object.fromEntries(patch);
 }
 
 /** Fast Create product line → builder archetype (unknown lines get no food/hamper assumptions). */

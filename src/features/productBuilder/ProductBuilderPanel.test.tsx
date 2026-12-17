@@ -74,7 +74,7 @@ describe("ProductBuilderPanel", () => {
       ),
     );
     const frozen = [...el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((i) =>
-      i.parentElement?.textContent?.includes("frozen"),
+      (i.parentElement?.textContent ?? "").includes("frozen"),
     );
     await act(async () => frozen?.click());
     expect(onChange).toHaveBeenCalledWith(

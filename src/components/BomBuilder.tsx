@@ -1039,7 +1039,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                   min="0"
                   step="0.001"
                   value={draft.net_content_weight_kg}
-                  onChange={(e) => setD("net_content_weight_kg", e.target.value)}
+                  onChange={(e) => {
+                    setD("net_content_weight_kg", e.target.value);
+                  }}
                   disabled={submitting}
                 />
               </div>
@@ -1048,7 +1050,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.must_be_premade}
-                  onChange={(e) => setD("must_be_premade", e.target.value)}
+                  onChange={(e) => {
+                    setD("must_be_premade", e.target.value);
+                  }}
                   disabled={submitting}
                 >
                   <option value="">Keep current</option>
@@ -1061,7 +1065,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.is_primary_food_pack}
-                  onChange={(e) => setD("is_primary_food_pack", e.target.value)}
+                  onChange={(e) => {
+                    setD("is_primary_food_pack", e.target.value);
+                  }}
                   disabled={submitting}
                 >
                   <option value="">Keep current</option>
@@ -1074,7 +1080,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.export_material_flag}
-                  onChange={(e) => setD("export_material_flag", e.target.value)}
+                  onChange={(e) => {
+                    setD("export_material_flag", e.target.value);
+                  }}
                   disabled={submitting}
                 >
                   <option value="">Keep current</option>
@@ -1089,7 +1097,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <Label className="text-xs">HSN override</Label>
                 <Input
                   value={draft.tax_hsn_override}
-                  onChange={(e) => setD("tax_hsn_override", e.target.value)}
+                  onChange={(e) => {
+                    setD("tax_hsn_override", e.target.value);
+                  }}
                   disabled={submitting}
                 />
               </div>
@@ -1098,7 +1108,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.tax_gst_rate_override}
-                  onChange={(e) => setD("tax_gst_rate_override", e.target.value)}
+                  onChange={(e) => {
+                    setD("tax_gst_rate_override", e.target.value);
+                  }}
                   disabled={submitting}
                 >
                   <option value="">Use component rate</option>

@@ -46,9 +46,9 @@ export function AddNewTaxonomyOption({ kind, label }: { kind: TaxonomyKind; labe
     try {
       const row = await addTaxonomyOption(kind, value.trim());
       setMessage(
-        row?.status === "pending_approval"
+        row.status === "pending_approval"
           ? `"${row.value}" was saved as pending approval and will not appear in dropdowns until an admin approves it.`
-          : `"${row?.value ?? value.trim()}" was added.`,
+          : `"${row.value}" was added.`,
       );
       setValue("");
     } catch (error) {
@@ -64,7 +64,9 @@ export function AddNewTaxonomyOption({ kind, label }: { kind: TaxonomyKind; labe
           aria-label={`New ${label}`}
           placeholder={`+ Add new ${label}`}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+          }}
         />
         <Button
           type="button"
@@ -92,18 +94,22 @@ export function ProductBuilderPanel({
   const [fitmentError, setFitmentError] = useState<string | null>(null);
   const show = (field: Parameters<typeof isFieldVisible>[1]) => isFieldVisible(archetype, field);
   const wantsFitment = isFieldVisible(archetype, "carton_fitment");
-  const set = (patch: Partial<ProductBuilderForm>) => onChange({ ...value, ...patch });
+  const set = (patch: Partial<ProductBuilderForm>) => {
+    onChange({ ...value, ...patch });
+  };
 
   useEffect(() => {
     if (!wantsFitment) return;
     let cancelled = false;
     fetchActiveCartonFitments()
-      .then((rows) => !cancelled && setFitments(rows))
-      .catch(
-        (e) =>
-          !cancelled &&
-          setFitmentError(e instanceof Error ? e.message : "Could not load fitments."),
-      );
+      .then((rows) => {
+        if (!cancelled) setFitments(rows);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setFitmentError(e instanceof Error ? e.message : "Could not load fitments.");
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -154,7 +160,9 @@ export function ProductBuilderPanel({
             id="pb-usage-scope"
             checked={value.usage_scope === "internal_only"}
             disabled={disabled}
-            onCheckedChange={(on) => set({ usage_scope: on ? "internal_only" : "sellable" })}
+            onCheckedChange={(on) => {
+              set({ usage_scope: on ? "internal_only" : "sellable" });
+            }}
           />
         </div>
       )}
@@ -172,7 +180,9 @@ export function ProductBuilderPanel({
                     type="checkbox"
                     checked={on}
                     disabled={disabled}
-                    onChange={(e) => toggleMode(mode, e.target.checked)}
+                    onChange={(e) => {
+                      toggleMode(mode, e.target.checked);
+                    }}
                   />
                   {mode}
                 </label>
@@ -183,27 +193,35 @@ export function ProductBuilderPanel({
                       placeholder="Shelf life (days)"
                       inputMode="numeric"
                       value={spec?.shelf_life_days ?? ""}
-                      onChange={(e) => patchSpec(mode, { shelf_life_days: e.target.value })}
+                      onChange={(e) => {
+                        patchSpec(mode, { shelf_life_days: e.target.value });
+                      }}
                     />
                     <Input
                       aria-label={`${mode} min temp`}
                       placeholder="Min °C"
                       inputMode="decimal"
                       value={spec?.temp_min_c ?? ""}
-                      onChange={(e) => patchSpec(mode, { temp_min_c: e.target.value })}
+                      onChange={(e) => {
+                        patchSpec(mode, { temp_min_c: e.target.value });
+                      }}
                     />
                     <Input
                       aria-label={`${mode} max temp`}
                       placeholder="Max °C"
                       inputMode="decimal"
                       value={spec?.temp_max_c ?? ""}
-                      onChange={(e) => patchSpec(mode, { temp_max_c: e.target.value })}
+                      onChange={(e) => {
+                        patchSpec(mode, { temp_max_c: e.target.value });
+                      }}
                     />
                     <Input
                       aria-label={`${mode} handling`}
                       placeholder="Handling"
                       value={spec?.handling_instructions ?? ""}
-                      onChange={(e) => patchSpec(mode, { handling_instructions: e.target.value })}
+                      onChange={(e) => {
+                        patchSpec(mode, { handling_instructions: e.target.value });
+                      }}
                     />
                   </div>
                 )}
@@ -221,9 +239,9 @@ export function ProductBuilderPanel({
             className={selectClass}
             disabled={disabled}
             value={value.dietary_type ?? ""}
-            onChange={(e) =>
-              set({ dietary_type: e.target.value as ProductBuilderForm["dietary_type"] })
-            }
+            onChange={(e) => {
+              set({ dietary_type: e.target.value as ProductBuilderForm["dietary_type"] });
+            }}
           >
             <option value="">Select…</option>
             {DIETARY_TYPES.map((d) => (
@@ -244,13 +262,17 @@ export function ProductBuilderPanel({
                 id="pb-moq"
                 inputMode="decimal"
                 value={value.order_moq_value ?? ""}
-                onChange={(e) => set({ order_moq_value: e.target.value })}
+                onChange={(e) => {
+                  set({ order_moq_value: e.target.value });
+                }}
               />
               <Input
                 aria-label="Order MOQ unit"
                 placeholder="unit"
                 value={value.order_moq_uom ?? ""}
-                onChange={(e) => set({ order_moq_uom: e.target.value })}
+                onChange={(e) => {
+                  set({ order_moq_uom: e.target.value });
+                }}
               />
             </div>
           </div>
@@ -262,13 +284,17 @@ export function ProductBuilderPanel({
                   id="pb-dispatch"
                   inputMode="decimal"
                   value={value.dispatch_min_qty ?? ""}
-                  onChange={(e) => set({ dispatch_min_qty: e.target.value })}
+                  onChange={(e) => {
+                    set({ dispatch_min_qty: e.target.value });
+                  }}
                 />
                 <Input
                   aria-label="Dispatch minimum unit"
                   placeholder="unit"
                   value={value.dispatch_min_uom ?? ""}
-                  onChange={(e) => set({ dispatch_min_uom: e.target.value })}
+                  onChange={(e) => {
+                    set({ dispatch_min_uom: e.target.value });
+                  }}
                 />
               </div>
             </div>
@@ -284,7 +310,9 @@ export function ProductBuilderPanel({
             className={selectClass}
             disabled={disabled}
             value={value.carton_fitment_id ?? ""}
-            onChange={(e) => set({ carton_fitment_id: e.target.value, carton_fitment_code: "" })}
+            onChange={(e) => {
+              set({ carton_fitment_id: e.target.value, carton_fitment_code: "" });
+            }}
           >
             <option value="">Select active fitment…</option>
             {fitments.map((f) => (
@@ -313,7 +341,9 @@ export function ProductBuilderPanel({
                 id="pb-gwp"
                 inputMode="decimal"
                 value={value.gross_weight_per_pack_kg ?? ""}
-                onChange={(e) => set({ gross_weight_per_pack_kg: e.target.value })}
+                onChange={(e) => {
+                  set({ gross_weight_per_pack_kg: e.target.value });
+                }}
               />
             </div>
           )}
@@ -325,7 +355,9 @@ export function ProductBuilderPanel({
                 inputMode="decimal"
                 placeholder={gross !== null ? `Computed ${gross}` : "Computed by Core"}
                 value={value.gross_carton_weight_kg ?? ""}
-                onChange={(e) => set({ gross_carton_weight_kg: e.target.value })}
+                onChange={(e) => {
+                  set({ gross_carton_weight_kg: e.target.value });
+                }}
               />
             </div>
           )}
@@ -342,7 +374,9 @@ export function ProductBuilderPanel({
                 name="pb-hamper-billing"
                 checked={(value.hamper_billing_mode || "itemized_by_gst") === mode}
                 disabled={disabled}
-                onChange={() => set({ hamper_billing_mode: mode })}
+                onChange={() => {
+                  set({ hamper_billing_mode: mode });
+                }}
               />
               {mode === "itemized_by_gst"
                 ? "Itemized by GST rate (default)"

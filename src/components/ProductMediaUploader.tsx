@@ -1136,7 +1136,9 @@ export function ProductMediaUploader({
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
                 value={audience}
                 disabled={uploading}
-                onChange={(e) => setAudience(e.target.value)}
+                onChange={(e) => {
+                  setAudience(e.target.value);
+                }}
               >
                 <option value="">Default (consumer catalogue)</option>
                 {MEDIA_AUDIENCES.map((a) => (
@@ -1152,7 +1154,9 @@ export function ProductMediaUploader({
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
                 value={slotType}
                 disabled={uploading}
-                onChange={(e) => setSlotType(e.target.value)}
+                onChange={(e) => {
+                  setSlotType(e.target.value);
+                }}
               >
                 <option value="">No slot</option>
                 {MEDIA_SLOT_TYPES.map((t) => (
