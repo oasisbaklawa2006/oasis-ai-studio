@@ -224,7 +224,7 @@ export function fastCreateReadinessCategories(
           ? "Choose grams or kilograms for nuts and dragees."
           : draft.packContentUnit === "pcs"
             ? "Enter a positive whole number of pieces per pack."
-          : "Enter the pack weight as a positive number (e.g. 500).",
+            : "Enter the pack weight as a positive number (e.g. 500).",
     });
   }
 
