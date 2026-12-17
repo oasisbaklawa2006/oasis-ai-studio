@@ -1,8 +1,8 @@
-import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import type { ProductFamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   archetypeDefaults,
@@ -310,9 +310,13 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     if (!canWriteMaster) {
       // Core #727 maps product_builder fields, but does not clear values or map
       // kg_per_primary_pack through that section. Keep unsupported edits gated.
-      if (Object.prototype.hasOwnProperty.call(built.payload, "kg_per_primary_pack") ||
-          Object.values(built.payload).some((value) => value === null)) {
-        setErrors(["These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder."]);
+      if (
+        Object.hasOwn(built.payload, "kg_per_primary_pack") ||
+        Object.values(built.payload).some((value) => value === null)
+      ) {
+        setErrors([
+          "These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder.",
+        ]);
         return;
       }
       const draftFields = { ...built.payload };
