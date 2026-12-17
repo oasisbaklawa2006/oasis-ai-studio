@@ -310,7 +310,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     if (!canWriteMaster) {
       // Core #727 maps product_builder fields, but does not clear values or map
       // kg_per_primary_pack through that section. Keep unsupported edits gated.
-      if (Object.hasOwn(built.payload, "kg_per_primary_pack") ||
+      if (Object.prototype.hasOwnProperty.call(built.payload, "kg_per_primary_pack") ||
           Object.values(built.payload).some((value) => value === null)) {
         setErrors(["These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder."]);
         return;
