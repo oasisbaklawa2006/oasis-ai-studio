@@ -35,6 +35,7 @@ import {
   fastCreateReadinessCategories,
   fastCreateReadinessScore,
   loadFastCreateDraft,
+  isWeightBasedFastCreateCategory,
   PACK_CONTENT_UNITS,
   type PackContentUnit,
   saveFastCreateDraft,
@@ -642,6 +643,9 @@ const FastCreateProduct = () => {
               onChange={(e) =>
                 patchDraft({
                   categoryKey: e.target.value as FastCreateCategoryKey,
+                  ...(isWeightBasedFastCreateCategory(e.target.value) && draft.packContentUnit === "pcs"
+                    ? { packContentUnit: "g" as const, qtyPerPack: "" }
+                    : {}),
                   suggestions: null,
                   resolvedSku: null,
                 })
@@ -751,7 +755,10 @@ const FastCreateProduct = () => {
                     patchDraft({ packContentUnit: e.target.value as PackContentUnit });
                   }}
                 >
-                  {PACK_CONTENT_UNITS.map((u) => (
+                  {isWeightBasedFastCreateCategory(draft.categoryKey) && draft.packContentUnit === "pcs" && (
+                    <option value="pcs" disabled>Pieces (choose a weight unit)</option>
+                  )}
+                  {PACK_CONTENT_UNITS.filter((u) => !isWeightBasedFastCreateCategory(draft.categoryKey) || u.key !== "pcs").map((u) => (
                     <option key={u.key} value={u.key}>
                       {u.label}
                     </option>
