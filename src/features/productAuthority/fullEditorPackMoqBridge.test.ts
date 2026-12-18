@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   builderOrderMoqFromForm,
   getPrimaryPackPreview,
+  migrateMoqUomOnPackChange,
+  patchMoqUomsOnPackUomChange,
   shouldDefaultMoqUomToPack,
   syncMoqIncrementUomPatch,
   validateMoqAgainstPrimaryPacking,
@@ -65,6 +67,24 @@ describe("fullEditorPackMoqBridge", () => {
       moq_uom: "kg",
     });
     expect(r.ok).toBe(false);
+  });
+
+  it("does not re-default pack UOMs from retained primary_uom when packing is NA", () => {
+    expect(
+      syncMoqIncrementUomPatch({
+        primary_pack_type: "NA",
+        primary_uom: "box",
+        moq_uom: "",
+        increment_uom: "",
+      }),
+    ).toEqual({});
+  });
+
+  it("migrates aligned MOQ UOM when pack UOM changes box to jar", () => {
+    expect(patchMoqUomsOnPackUomChange({ moq_uom: "box", increment_uom: "box" }, "box", "jar")).toEqual(
+      { moq_uom: "jar", increment_uom: "jar" },
+    );
+    expect(migrateMoqUomOnPackChange("box", "jar", "pcs")).toBeUndefined();
   });
 
   it("prefers form MOQ over builder kg default for packed product", () => {

@@ -116,6 +116,10 @@ function PanelBody({
   const [hydrated, setHydrated] = useState(productId === null);
   const [hydrateError, setHydrateError] = useState<string | null>(null);
   const editVersions = useRef(new Map<BuilderGroup, number>());
+  const touchedRef = useRef(touched);
+  const formPackMoqBridgeRef = useRef(formPackMoqBridge);
+  touchedRef.current = touched;
+  formPackMoqBridgeRef.current = formPackMoqBridge;
   const touch = (g: BuilderGroup) => {
     editVersions.current.set(g, (editVersions.current.get(g) ?? 0) + 1);
     setTouched((t) => new Set(t).add(g));
@@ -164,24 +168,29 @@ function PanelBody({
         return;
       }
       const f = r.data;
+      const bridge = formPackMoqBridgeRef.current;
       setUsageScope(f.usageScope);
-      const orderFromForm = formPackMoqBridge
-        ? builderOrderMoqFromForm(
-            {
-              moq_value: formPackMoqBridge.moqValue,
-              moq_uom: formPackMoqBridge.moqUom,
-              primary_pack_type: formPackMoqBridge.primaryPackType,
-              primary_pack_uom: formPackMoqBridge.primaryPackUom,
-              primary_uom: formPackMoqBridge.primaryUom,
-            },
-            { value: f.orderMoqValue, uom: f.orderMoqUom },
-          )
-        : { value: f.orderMoqValue, uom: f.orderMoqUom };
-      setOrder(orderFromForm);
-      setDispatch({
-        value: formPackMoqBridge?.dispatchMinValue ?? f.dispatchMinQty,
-        uom: formPackMoqBridge?.dispatchMinUom ?? f.dispatchMinUom,
-      });
+      if (!touchedRef.current.has("order_moq")) {
+        const orderFromForm = bridge
+          ? builderOrderMoqFromForm(
+              {
+                moq_value: bridge.moqValue,
+                moq_uom: bridge.moqUom,
+                primary_pack_type: bridge.primaryPackType,
+                primary_pack_uom: bridge.primaryPackUom,
+                primary_uom: bridge.primaryUom,
+              },
+              { value: f.orderMoqValue, uom: f.orderMoqUom },
+            )
+          : { value: f.orderMoqValue, uom: f.orderMoqUom };
+        setOrder(orderFromForm);
+      }
+      if (!touchedRef.current.has("dispatch_min")) {
+        setDispatch({
+          value: bridge?.dispatchMinValue ?? f.dispatchMinQty,
+          uom: bridge?.dispatchMinUom ?? f.dispatchMinUom,
+        });
+      }
       setKgPack(f.kgPerPrimaryPack);
       setGrossPack(f.grossWeightPerPackKg);
       setGrossCarton(f.grossCartonWeightKg);
@@ -199,27 +208,29 @@ function PanelBody({
     return () => {
       live = false;
     };
-  }, [contract, productId, formPackMoqBridge]);
+  }, [contract, productId]);
 
-  const packMoqFollowsForm = !!formPackMoqBridge?.followsForm;
+  const syncFromForm = !!formPackMoqBridge?.syncFromForm;
+  const lockOrderMoq = !!formPackMoqBridge?.lockBuilderOrderMoq;
+  const lockDispatch = !!formPackMoqBridge?.lockBuilderDispatch;
 
   useLayoutEffect(() => {
-    if (!formPackMoqBridge?.followsForm) return;
-    setOrder({ value: formPackMoqBridge.moqValue, uom: formPackMoqBridge.moqUom });
-    setDispatch({
-      value: formPackMoqBridge.dispatchMinValue,
-      uom: formPackMoqBridge.dispatchMinUom,
-    });
-    if (formPackMoqBridge.packsPerMasterCarton) {
-      setPacksPerCarton(formPackMoqBridge.packsPerMasterCarton);
+    if (!formPackMoqBridge?.syncFromForm) return;
+    if (formPackMoqBridge.lockBuilderOrderMoq) {
+      setOrder({ value: formPackMoqBridge.moqValue, uom: formPackMoqBridge.moqUom });
     }
+    if (formPackMoqBridge.lockBuilderDispatch) {
+      setDispatch({
+        value: formPackMoqBridge.dispatchMinValue,
+        uom: formPackMoqBridge.dispatchMinUom,
+      });
+    }
+    setPacksPerCarton(formPackMoqBridge.packsPerMasterCarton);
   }, [formPackMoqBridge]);
 
   const defaultCartonCount = archetype ? cartonCountForPack(archetype, primaryPack) : null;
-  const draftCartonCount = packMoqFollowsForm
-    ? formPackMoqBridge?.packsPerMasterCarton.trim() ||
-      packsPerCarton.trim() ||
-      (defaultCartonCount?.toString() ?? "")
+  const draftCartonCount = syncFromForm
+    ? formPackMoqBridge?.packsPerMasterCarton.trim() || (defaultCartonCount?.toString() ?? "")
     : packsPerCarton.trim() || (defaultCartonCount?.toString() ?? "");
   const draftStorageModes = productId === null || touched.has("storage_modes") ? modes : undefined;
   useLayoutEffect(() => {
@@ -461,7 +472,7 @@ function PanelBody({
         Product Builder · {archetype.replace(/_/g, " ")}
       </p>
 
-      {(packMoqFollowsForm || productId === null) && (
+      {(syncFromForm || productId === null) && (
         <Alert data-testid="builder-pack-moq-form-bridge-hint">
           <AlertDescription className="text-xs">
             {productId === null
@@ -541,7 +552,7 @@ function PanelBody({
       </Section>
 
       <Section title="Pack">
-        {packMoqFollowsForm ? (
+        {syncFromForm ? (
           <p
             className="type-meta text-muted-foreground"
             data-testid="builder-primary-pack-readonly"
@@ -600,10 +611,10 @@ function PanelBody({
                 aria-label="Order MOQ quantity"
                 inputMode="decimal"
                 className="tabular-nums"
-                disabled={packMoqFollowsForm}
-                value={packMoqFollowsForm ? (formPackMoqBridge?.moqValue ?? "") : order.value}
+                disabled={lockOrderMoq}
+                value={lockOrderMoq ? (formPackMoqBridge?.moqValue ?? "") : order.value}
                 onChange={(e) => {
-                  if (packMoqFollowsForm) {
+                  if (lockOrderMoq) {
                     formPackMoqBridge?.onChange({ moqValue: e.target.value });
                     return;
                   }
@@ -611,7 +622,7 @@ function PanelBody({
                   touch("order_moq");
                 }}
               />
-              {packMoqFollowsForm ? (
+              {lockOrderMoq ? (
                 <Input
                   aria-label="MOQ UOM"
                   className="max-w-[8rem]"
@@ -640,12 +651,10 @@ function PanelBody({
                 aria-label="Dispatch minimum quantity"
                 inputMode="decimal"
                 className="tabular-nums"
-                disabled={packMoqFollowsForm}
-                value={
-                  packMoqFollowsForm ? (formPackMoqBridge?.dispatchMinValue ?? "") : dispatch.value
-                }
+                disabled={lockDispatch}
+                value={lockDispatch ? (formPackMoqBridge?.dispatchMinValue ?? "") : dispatch.value}
                 onChange={(e) => {
-                  if (packMoqFollowsForm) {
+                  if (lockDispatch) {
                     formPackMoqBridge?.onChange({ dispatchMinValue: e.target.value });
                     return;
                   }
@@ -653,7 +662,7 @@ function PanelBody({
                   touch("dispatch_min");
                 }}
               />
-              {packMoqFollowsForm ? (
+              {lockDispatch ? (
                 <Input
                   aria-label="Dispatch minimum UOM"
                   className="max-w-[8rem]"
@@ -718,15 +727,15 @@ function PanelBody({
               id="pb-packs-carton"
               inputMode="numeric"
               className="tabular-nums"
-              disabled={packMoqFollowsForm && productId !== null}
+              disabled={syncFromForm && productId !== null}
               value={
-                packMoqFollowsForm
+                syncFromForm
                   ? (formPackMoqBridge?.packsPerMasterCarton ?? packsPerCarton)
                   : packsPerCarton
               }
               placeholder={cartonsForPack !== null ? String(cartonsForPack) : ""}
               onChange={(e) => {
-                if (packMoqFollowsForm) {
+                if (syncFromForm) {
                   formPackMoqBridge?.onChange({ packsPerMasterCarton: e.target.value });
                 }
                 setPacksPerCarton(e.target.value);

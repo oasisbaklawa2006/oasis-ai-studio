@@ -62,6 +62,7 @@ import {
   formPackMoqBridgeFromForm,
   getPrimaryPackPreview,
   moqIncrementUomMismatch,
+  patchMoqUomsOnPackUomChange,
   primaryPackUomMismatchWarning,
   syncMoqIncrementUomPatch,
   validateMoqAgainstPrimaryPacking,
@@ -1030,7 +1031,11 @@ const ProductEdit = () => {
           setForm((f: Record<string, unknown>) => ({ ...f, ...patch }));
           setDirty(true);
         },
-        isNew || isContributorMode,
+        {
+          syncFromForm: isNew || isContributorMode,
+          lockBuilderOrderMoq: isNew || isContributorMode,
+          lockBuilderDispatch: isNew,
+        },
       ),
     [form, isNew, isContributorMode],
   );
@@ -3025,19 +3030,18 @@ const ProductEdit = () => {
                           const effectiveUom = String(filled[uomKey] ?? form[uomKey] ?? "").trim();
                           if (basisBlank && effectiveUom) filled[basisKey] = `per ${effectiveUom}`;
                         }
-                        const nextForm = {
-                          ...form,
-                          ...filled,
-                          primary_pack_type: v,
-                          primary_pack_uom: mappedUom || form.primary_pack_uom || "",
-                        };
+                        const nextPackUom = mappedUom || form.primary_pack_uom || "";
                         patch({
                           ...filled,
                           primary_pack_type: v,
-                          primary_pack_uom: mappedUom || form.primary_pack_uom || "",
+                          primary_pack_uom: nextPackUom,
                           moq_uom: form.moq_uom || mappedUom,
                           increment_uom: form.increment_uom || mappedUom,
-                          ...syncMoqIncrementUomPatch(nextForm),
+                          ...patchMoqUomsOnPackUomChange(
+                            form,
+                            String(form.primary_pack_uom ?? ""),
+                            nextPackUom,
+                          ),
                         });
                       }}
                       options={PRIMARY_PACK_TYPES}
@@ -3051,7 +3055,11 @@ const ProductEdit = () => {
                       onPick={(v: string) =>
                         patch({
                           primary_pack_uom: v,
-                          ...syncMoqIncrementUomPatch({ ...form, primary_pack_uom: v }),
+                          ...patchMoqUomsOnPackUomChange(
+                            form,
+                            String(form.primary_pack_uom ?? ""),
+                            v,
+                          ),
                         })
                       }
                       options={PACK_UOM_OPTIONS}
@@ -3210,6 +3218,24 @@ const ProductEdit = () => {
                       ariaLabel="Increment UOM"
                       value={form.increment_uom}
                       onPick={(v: string) => set("increment_uom", v)}
+                      options={PACK_UOM_OPTIONS}
+                      normalize={normaliseUomLabel}
+                    />
+                  </Field>
+                  <Field label="Dispatch minimum value">
+                    <Input
+                      aria-label="Dispatch minimum value"
+                      type="number"
+                      value={form.dispatch_min_qty ?? ""}
+                      onChange={(e) => set("dispatch_min_qty", e.target.value)}
+                      placeholder="1"
+                    />
+                  </Field>
+                  <Field label="Dispatch minimum UOM">
+                    <GovSelect
+                      ariaLabel="Dispatch minimum UOM"
+                      value={form.dispatch_min_uom}
+                      onPick={(v: string) => set("dispatch_min_uom", v)}
                       options={PACK_UOM_OPTIONS}
                       normalize={normaliseUomLabel}
                     />

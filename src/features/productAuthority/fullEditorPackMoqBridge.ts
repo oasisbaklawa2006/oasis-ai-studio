@@ -25,7 +25,11 @@ export function getPrimaryPackPreview(form: Record<string, unknown>): string {
 export function effectiveSellableMoqUom(form: Record<string, unknown>): string {
   const pack = String(form.primary_pack_uom ?? "").trim();
   if (pack && !primaryPackTypeIsNa(form.primary_pack_type)) return pack;
-  return String(form.primary_uom ?? "").trim();
+  const primary = String(form.primary_uom ?? "").trim();
+  if (primaryPackTypeIsNa(form.primary_pack_type)) {
+    return primary && !PACK_UNIT_UOMS.has(primary) ? primary : "";
+  }
+  return primary;
 }
 
 export function shouldDefaultMoqUomToPack(moqUom: unknown, targetPackUom: string): boolean {
@@ -44,6 +48,35 @@ export function syncMoqIncrementUomPatch(form: Record<string, unknown>): Record<
   const patch: Record<string, string> = {};
   if (shouldDefaultMoqUomToPack(form.moq_uom, target)) patch.moq_uom = target;
   if (shouldDefaultMoqUomToPack(form.increment_uom, target)) patch.increment_uom = target;
+  return patch;
+}
+
+/** When Pack UOM changes, migrate MOQ/increment UOMs that still matched the previous pack. */
+export function migrateMoqUomOnPackChange(
+  previousPackUom: string,
+  nextPackUom: string,
+  currentUom: unknown,
+): string | undefined {
+  const prev = previousPackUom.trim();
+  const next = nextPackUom.trim();
+  const current = String(currentUom ?? "").trim();
+  if (!next) return undefined;
+  if (!current || current === prev || current === "kg") return next;
+  return undefined;
+}
+
+export function patchMoqUomsOnPackUomChange(
+  form: Record<string, unknown>,
+  previousPackUom: string,
+  nextPackUom: string,
+): Record<string, string> {
+  const patch: Record<string, string> = {
+    ...syncMoqIncrementUomPatch({ ...form, primary_pack_uom: nextPackUom }),
+  };
+  const moq = migrateMoqUomOnPackChange(previousPackUom, nextPackUom, form.moq_uom);
+  if (moq) patch.moq_uom = moq;
+  const inc = migrateMoqUomOnPackChange(previousPackUom, nextPackUom, form.increment_uom);
+  if (inc) patch.increment_uom = inc;
   return patch;
 }
 
@@ -105,9 +138,17 @@ export function moqIncrementUomMismatch(form: Record<string, unknown>): boolean 
   return !!moq && !!inc && moq !== inc;
 }
 
+export type FormPackMoqBridgeMode = {
+  /** Mirror Tab 2 values into builder display and draft serialization. */
+  syncFromForm: boolean;
+  lockBuilderOrderMoq: boolean;
+  lockBuilderDispatch: boolean;
+};
+
 export type FormPackMoqBridge = {
-  /** Unsaved draft — builder pack/MOQ controls follow Tab 2 form instead of local state. */
-  followsForm: boolean;
+  syncFromForm: boolean;
+  lockBuilderOrderMoq: boolean;
+  lockBuilderDispatch: boolean;
   moqValue: string;
   moqUom: string;
   incrementValue: string;
@@ -136,10 +177,10 @@ export type FormPackMoqBridgeFields = Pick<
 export function formPackMoqBridgeFromForm(
   form: Record<string, unknown>,
   onPatch: (patch: Record<string, unknown>) => void,
-  followsForm: boolean,
+  mode: FormPackMoqBridgeMode,
 ): FormPackMoqBridge {
   return {
-    followsForm,
+    ...mode,
     moqValue: String(form.moq_value ?? ""),
     moqUom: String(form.moq_uom ?? ""),
     incrementValue: String(form.increment_value ?? ""),
