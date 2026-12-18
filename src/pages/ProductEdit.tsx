@@ -35,7 +35,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
 import { loadProductDraftPayload, submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
-import { readBuilderDraft, serializeBuilderDraft, type BuilderDraftInputs } from "@/features/productBuilder/draftPacking";
+import { cartonCountForPack } from "@/features/productBuilder/archetypes";
+import {
+  type BuilderDraftInputs,
+  readBuilderDraft,
+  serializeBuilderDraft,
+} from "@/features/productBuilder/draftPacking";
 import {
   clearFastCreateDraft,
   fastCreateFormPatchFromDraft,
@@ -2166,9 +2171,14 @@ const ProductEdit = () => {
       const builderInputs = builderDraftInputs.current;
       const matchesEditor = builderInputs?.editorId === id &&
         builderInputs?.family === resolveDisplayFamilyKey(form);
-      const builderDraft = serializeBuilderDraft(
-        matchesEditor && builderInputs ? builderInputs.inputs : { cartonCount: "" },
-      );
+      const inputs = matchesEditor ? builderInputs?.inputs : undefined;
+      const mappedCount = typeof payload.packaging_code === "string"
+        ? cartonCountForPack("loose_countable", payload.packaging_code)
+        : null;
+      const builderDraft = serializeBuilderDraft({
+        cartonCount: inputs?.cartonCount || mappedCount?.toString() || "",
+        storageModes: inputs?.storageModes,
+      });
       const groupedPayload = {
         ...(builderDraft.productBuilder.storage_modes
           ? { product_builder: builderDraft.productBuilder }
