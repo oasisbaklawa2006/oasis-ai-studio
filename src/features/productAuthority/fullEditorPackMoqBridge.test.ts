@@ -81,9 +81,9 @@ describe("fullEditorPackMoqBridge", () => {
   });
 
   it("migrates aligned MOQ UOM when pack UOM changes box to jar", () => {
-    expect(patchMoqUomsOnPackUomChange({ moq_uom: "box", increment_uom: "box" }, "box", "jar")).toEqual(
-      { moq_uom: "jar", increment_uom: "jar" },
-    );
+    expect(
+      patchMoqUomsOnPackUomChange({ moq_uom: "box", increment_uom: "box" }, "box", "jar"),
+    ).toEqual({ moq_uom: "jar", increment_uom: "jar" });
     expect(migrateMoqUomOnPackChange("box", "jar", "pcs")).toBeUndefined();
   });
 
