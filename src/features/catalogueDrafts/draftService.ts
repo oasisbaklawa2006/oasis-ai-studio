@@ -97,3 +97,14 @@ export async function submitCatalogueDraft({
     message: "Submitted for approval. SKU and final master data will be reviewed by admin.",
   };
 }
+
+/** Read through the draft table's existing row policies. */
+export async function loadProductDraftPayload(draftId: string) {
+  const { data, error } = await draftDb
+    .from("catalogue_product_drafts")
+    .select("payload")
+    .eq("id", draftId)
+    .maybeSingle();
+  if (error || !data) throw new Error("Product draft is unavailable.");
+  return data.payload;
+}

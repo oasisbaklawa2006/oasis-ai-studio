@@ -1,3 +1,4 @@
+import type { BuilderDraftInputs } from "@/features/productBuilder/draftPacking";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ type Props = {
   familyKey: ProductFamilyKey | "";
   /** True only for roles that may write the product master directly. */
   canWriteMaster: boolean;
+  onDraftInputsChange?: (inputs: BuilderDraftInputs) => void;
 };
 
 const STORE_LABELS = new Map<string, string>([
@@ -70,7 +72,7 @@ export function ProductBuilderPanel(props: Props) {
   return <PanelBody key={key} {...props} />;
 }
 
-function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
+function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }: Props) {
   const { state: contract, retry } = useProductBuilderContract();
   const archetype = archetypeFromFamily(familyKey);
 
@@ -172,6 +174,14 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       live = false;
     };
   }, [contract, productId]);
+
+  const defaultCartonCount = archetype ? cartonCountForPack(archetype, primaryPack) : null;
+  const draftCartonCount = packsPerCarton.trim() || (defaultCartonCount?.toString() ?? "");
+  const draftStorageModes = productId === null || touched.has("storage_modes") ? modes : undefined;
+  useLayoutEffect(() => {
+    if (contract !== "available" || !archetype) return;
+    onDraftInputsChange?.({ cartonCount: draftCartonCount, storageModes: draftStorageModes });
+  }, [archetype, contract, draftCartonCount, draftStorageModes, onDraftInputsChange]);
 
   if (contract === "checking") return null;
   if (contract === "error") {
@@ -592,7 +602,7 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
               }}
             />
           </Field>
-          <Field id="pb-packs-carton" label="Packs per master carton (form only — not saved here)">
+          <Field id="pb-packs-carton" label={onDraftInputsChange ? "Packs per master carton" : "Packs per master carton (form only — not saved here)"}>
             <Input
               id="pb-packs-carton"
               inputMode="numeric"

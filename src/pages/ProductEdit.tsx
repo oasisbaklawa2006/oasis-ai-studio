@@ -34,7 +34,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
-import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
+import { loadProductDraftPayload, submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
+import { readBuilderDraft, serializeBuilderDraft, type BuilderDraftInputs } from "@/features/productBuilder/draftPacking";
 import {
   clearFastCreateDraft,
   fastCreateFormPatchFromDraft,
@@ -793,10 +794,34 @@ const ProductEdit = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const duplicateFrom = searchParams.get("duplicateFrom");
+  const savedBuilderDraftId = searchParams.get("builderDraft");
+  const [savedBuilderDraft, setSavedBuilderDraft] = useState<{
+    id: string;
+    inputs?: BuilderDraftInputs;
+    unavailable?: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!savedBuilderDraftId) return;
+    let current = true;
+    void loadProductDraftPayload(savedBuilderDraftId).then(
+      (payload) => {
+        if (current) setSavedBuilderDraft({ id: savedBuilderDraftId, inputs: readBuilderDraft(payload) });
+      },
+      () => {
+        if (current) setSavedBuilderDraft({ id: savedBuilderDraftId, unavailable: true });
+      },
+    );
+    return () => { current = false; };
+  }, [savedBuilderDraftId]);
   const editorIdentity = resolveFullEditorIdentity(id);
   const isNew = editorIdentity.kind === "create";
   const savedProductId = editorIdentity.kind === "edit" ? editorIdentity.productId : "";
   const nav = useNavigate();
+  const builderDraftInputs = useRef<{
+    editorId: string | undefined;
+    family: string;
+    inputs: BuilderDraftInputs;
+  } | null>(null);
   const { roles } = useAuth();
 
   const canOverride = roles.includes("owner") || roles.includes("admin");
@@ -2138,7 +2163,16 @@ const ProductEdit = () => {
           (!payload.private_label_moq || !payload.private_label_cost_per_unit),
       };
 
+      const builderInputs = builderDraftInputs.current;
+      const matchesEditor = builderInputs?.editorId === id &&
+        builderInputs?.family === resolveDisplayFamilyKey(form);
+      const builderDraft = serializeBuilderDraft(
+        matchesEditor && builderInputs ? builderInputs.inputs : { cartonCount: "" },
+      );
       const groupedPayload = {
+        ...(builderDraft.productBuilder.storage_modes
+          ? { product_builder: builderDraft.productBuilder }
+          : {}),
         identity: {
           product_name: payload.product_name,
           original_name: payload.short_name,
@@ -2177,6 +2211,7 @@ const ProductEdit = () => {
           primary_pack_type: payload.primary_pack_type || payload.packaging_code || "NA",
           pack_uom: payload.primary_pack_uom || payload.carton_uom,
           ...fullEditorDraftContentPacking(contentQuantity.quantity),
+          ...builderDraft.packing,
           pack_preview: packPreview,
           pack_size: payload.pack_size,
           net_weight_g: payload.net_weight_g,
@@ -2282,7 +2317,9 @@ const ProductEdit = () => {
 
       setDirty(false);
       toast.success(draftRes.message);
-      nav("/products");
+      nav(draftRes.draftId
+        ? `${location.pathname}?builderDraft=${encodeURIComponent(draftRes.draftId)}`
+        : "/products");
       return;
     }
   };
@@ -2310,7 +2347,7 @@ const ProductEdit = () => {
   const saveShortcutDisabledRef = useRef(false);
   useLayoutEffect(() => {
     saveShortcutRef.current = handleSave;
-    saveShortcutDisabledRef.current = loading || productFetchPending;
+    saveShortcutDisabledRef.current = loading || productFetchPending || Boolean(savedBuilderDraftId);
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2321,6 +2358,29 @@ const ProductEdit = () => {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  if (savedBuilderDraftId) {
+    const receipt = savedBuilderDraft?.id === savedBuilderDraftId ? savedBuilderDraft : null;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Submitted product draft"
+          subtitle={`Draft ${savedBuilderDraftId}`}
+          actions={<Button onClick={() => nav("/approvals")}>Approval Inbox</Button>}
+        />
+        {receipt?.inputs ? (
+          <dl>
+            <dt>Packs per master carton</dt>
+            <dd>{receipt.inputs.cartonCount || "—"}</dd>
+            <dt>Storage modes</dt>
+            <dd>{receipt.inputs.storageModes?.join(", ") || "—"}</dd>
+          </dl>
+        ) : (
+          <p role="status">{receipt?.unavailable ? "Product draft is unavailable." : "Loading draft…"}</p>
+        )}
+      </div>
+    );
+  }
 
   if (editorIdentity.kind === "invalid") {
     return (
@@ -2699,6 +2759,9 @@ const ProductEdit = () => {
                     : (resolveDisplayFamilyKey(form) as ProductFamilyKey | "")
                 }
                 canWriteMaster={!isContributorMode && !isNew}
+                onDraftInputsChange={isContributorMode || isNew ? (inputs) => {
+                  builderDraftInputs.current = { editorId: id, family: resolveDisplayFamilyKey(form), inputs };
+                } : undefined}
               />
             </TabsContent>
 
