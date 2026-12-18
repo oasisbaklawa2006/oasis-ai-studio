@@ -518,3 +518,34 @@ describe("Fast Create typed content quantity — Core #486 draft evidence", () =
     expect(args?.p_payload).not.toHaveProperty("packing");
   });
 });
+
+describe("Fast Create master carton counts", () => {
+  it.each([
+    ["111", 4],
+    ["666", 6],
+    ["888", 10],
+  ] as const)(
+    "saves the master carton count for %s alongside content quantity",
+    (packagingCode, count) => {
+      const payload = buildFastCreateGroupedDraftPayload(
+        { product_name: "Staging test" },
+        null,
+        minimalSuggestions,
+        {
+          sku: `OAS-AS-BKL-ASS-${packagingCode}-0001`,
+          codes: {
+            division_code: "AS",
+            category_code: "BKL",
+            subcategory_code: "ASS",
+            packaging_code: packagingCode,
+          },
+        },
+        { value: 12, unit: "pcs" },
+      );
+      expect(payload.packing).toEqual({
+        content_quantity: { value: 12, unit: "pcs" },
+        packs_per_master_carton: count,
+      });
+    },
+  );
+});

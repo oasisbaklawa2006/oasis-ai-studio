@@ -34,7 +34,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
-import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
+import {
+  loadProductDraftPayload,
+  submitCatalogueDraft,
+} from "@/features/catalogueDrafts/draftService";
 import {
   clearFastCreateDraft,
   fastCreateFormPatchFromDraft,
@@ -59,6 +62,12 @@ import { computeLabelReadiness } from "@/features/productAuthority/labelReadines
 import { evaluatePackagingLabelReadiness } from "@/features/productAuthority/packagingLabelReadinessCanonical";
 import { resolvePricing } from "@/features/productAuthority/pricingAuthority";
 import { saleTypeFromForm } from "@/features/productAuthority/saleType";
+import { cartonCountForPack } from "@/features/productBuilder/archetypes";
+import {
+  type BuilderDraftInputs,
+  readBuilderDraft,
+  serializeBuilderDraft,
+} from "@/features/productBuilder/draftPacking";
 import { ProductTruthTabSkeleton } from "@/features/productTruth/ProductTruthTabSkeleton";
 import {
   palletMetadataDraftBlockReason,
@@ -793,10 +802,37 @@ const ProductEdit = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const duplicateFrom = searchParams.get("duplicateFrom");
+  const savedBuilderDraftId = searchParams.get("builderDraft");
+  const [savedBuilderDraft, setSavedBuilderDraft] = useState<{
+    id: string;
+    inputs?: BuilderDraftInputs;
+    unavailable?: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!savedBuilderDraftId) return;
+    let current = true;
+    void loadProductDraftPayload(savedBuilderDraftId).then(
+      (payload) => {
+        if (current)
+          setSavedBuilderDraft({ id: savedBuilderDraftId, inputs: readBuilderDraft(payload) });
+      },
+      () => {
+        if (current) setSavedBuilderDraft({ id: savedBuilderDraftId, unavailable: true });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [savedBuilderDraftId]);
   const editorIdentity = resolveFullEditorIdentity(id);
   const isNew = editorIdentity.kind === "create";
   const savedProductId = editorIdentity.kind === "edit" ? editorIdentity.productId : "";
   const nav = useNavigate();
+  const builderDraftInputs = useRef<{
+    editorId: string | undefined;
+    family: string;
+    inputs: BuilderDraftInputs;
+  } | null>(null);
   const { roles } = useAuth();
 
   const canOverride = roles.includes("owner") || roles.includes("admin");
@@ -1993,6 +2029,19 @@ const ProductEdit = () => {
       payload[k] = k === "bom_required" ? isPackingAssembly || !!form[k] : !!form[k];
     });
 
+    const builderInputs = builderDraftInputs.current;
+    const matchesEditor =
+      builderInputs?.editorId === id && builderInputs?.family === resolveDisplayFamilyKey(form);
+    const inputs = matchesEditor ? builderInputs?.inputs : undefined;
+    const mappedCount =
+      typeof payload.packaging_code === "string"
+        ? cartonCountForPack("loose_countable", payload.packaging_code)
+        : null;
+    const serializeDraft = () =>
+      serializeBuilderDraft({
+        cartonCount: inputs?.cartonCount || mappedCount?.toString() || "",
+        storageModes: inputs?.storageModes,
+      });
     if (savePath.kind === "direct_write") {
       const safePayload = stripUnapprovedComplianceFields(
         payload,
@@ -2022,6 +2071,10 @@ const ProductEdit = () => {
       let productRow: Record<string, unknown>;
       try {
         productRow = productEditDirectProductsRow(safePayload);
+        if (isNew && inputs) {
+          const builderDraft = serializeDraft();
+          Object.assign(productRow, builderDraft.packing, builderDraft.productBuilder);
+        }
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Invalid factual composition for products save.";
@@ -2138,7 +2191,11 @@ const ProductEdit = () => {
           (!payload.private_label_moq || !payload.private_label_cost_per_unit),
       };
 
+      const builderDraft = serializeDraft();
       const groupedPayload = {
+        ...(builderDraft.productBuilder.storage_modes
+          ? { product_builder: builderDraft.productBuilder }
+          : {}),
         identity: {
           product_name: payload.product_name,
           original_name: payload.short_name,
@@ -2177,6 +2234,7 @@ const ProductEdit = () => {
           primary_pack_type: payload.primary_pack_type || payload.packaging_code || "NA",
           pack_uom: payload.primary_pack_uom || payload.carton_uom,
           ...fullEditorDraftContentPacking(contentQuantity.quantity),
+          ...builderDraft.packing,
           pack_preview: packPreview,
           pack_size: payload.pack_size,
           net_weight_g: payload.net_weight_g,
@@ -2282,7 +2340,11 @@ const ProductEdit = () => {
 
       setDirty(false);
       toast.success(draftRes.message);
-      nav("/products");
+      nav(
+        draftRes.draftId
+          ? `${location.pathname}?builderDraft=${encodeURIComponent(draftRes.draftId)}`
+          : "/products",
+      );
       return;
     }
   };
@@ -2310,7 +2372,8 @@ const ProductEdit = () => {
   const saveShortcutDisabledRef = useRef(false);
   useLayoutEffect(() => {
     saveShortcutRef.current = handleSave;
-    saveShortcutDisabledRef.current = loading || productFetchPending;
+    saveShortcutDisabledRef.current =
+      loading || productFetchPending || Boolean(savedBuilderDraftId);
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2321,6 +2384,31 @@ const ProductEdit = () => {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  if (savedBuilderDraftId) {
+    const receipt = savedBuilderDraft?.id === savedBuilderDraftId ? savedBuilderDraft : null;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Submitted product draft"
+          subtitle={`Draft ${savedBuilderDraftId}`}
+          actions={<Button onClick={() => nav("/approvals")}>Approval Inbox</Button>}
+        />
+        {receipt?.inputs ? (
+          <dl>
+            <dt>Packs per master carton</dt>
+            <dd>{receipt.inputs.cartonCount || "—"}</dd>
+            <dt>Storage modes</dt>
+            <dd>{receipt.inputs.storageModes?.join(", ") || "—"}</dd>
+          </dl>
+        ) : (
+          <p role="status">
+            {receipt?.unavailable ? "Product draft is unavailable." : "Loading draft…"}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (editorIdentity.kind === "invalid") {
     return (
@@ -2498,7 +2586,11 @@ const ProductEdit = () => {
               </div>
             </div>
 
-            <TabsContent value="identity" className="space-y-6">
+            <TabsContent
+              value="identity"
+              forceMount
+              className="space-y-6 data-[state=inactive]:hidden"
+            >
               <div className="card-elevated p-6 grid sm:grid-cols-2 gap-4">
                 <Field target="product-name" label="Product Name *">
                   <Input
@@ -2699,6 +2791,17 @@ const ProductEdit = () => {
                     : (resolveDisplayFamilyKey(form) as ProductFamilyKey | "")
                 }
                 canWriteMaster={!isContributorMode && !isNew}
+                onDraftInputsChange={
+                  isContributorMode || isNew
+                    ? (inputs) => {
+                        builderDraftInputs.current = {
+                          editorId: id,
+                          family: resolveDisplayFamilyKey(form),
+                          inputs,
+                        };
+                      }
+                    : undefined
+                }
               />
             </TabsContent>
 

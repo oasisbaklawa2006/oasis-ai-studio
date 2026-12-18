@@ -15,6 +15,7 @@ import {
   assertStructuredSkuForSave,
   skuPackagingSegment,
 } from "@/features/productAuthority/skuGuard";
+import { cartonCountForPack } from "@/features/productBuilder/archetypes";
 import { withProductBuilder } from "@/features/productBuilder/buildProductBuilderPayload";
 import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
@@ -178,6 +179,7 @@ export function buildFastCreateGroupedDraftPayload(
   contentQuantity: FastCreateContentQuantity | null = null,
 ): Record<string, unknown> {
   const persistableAliases = getPersistableFastCreateAliases(suggestions);
+  const cartonCount = cartonCountForPack("loose_countable", skuResult.codes.packaging_code);
   return {
     identity: {
       product_name: form.product_name,
@@ -216,7 +218,14 @@ export function buildFastCreateGroupedDraftPayload(
     media: {
       hero_image_url: null,
     },
-    ...(contentQuantity ? { packing: { content_quantity: contentQuantity } } : {}),
+    ...(contentQuantity || cartonCount !== null
+      ? {
+          packing: {
+            ...(contentQuantity ? { content_quantity: contentQuantity } : {}),
+            ...(cartonCount === null ? {} : { packs_per_master_carton: cartonCount }),
+          },
+        }
+      : {}),
     search: {
       suggested_aliases: persistableAliases.aliases.map((a) => a.alias),
       whatsapp_keywords: persistableAliases.whatsappKeywords,
