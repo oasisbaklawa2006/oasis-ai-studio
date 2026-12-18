@@ -67,7 +67,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   host.remove();
 });
 
@@ -100,7 +102,7 @@ function input(selector: string) {
 async function change(selector: string, value: string) {
   await act(async () => {
     const element = input(selector);
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value);
+    element.setRangeText(value, 0, element.value.length, "end");
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
@@ -121,13 +123,17 @@ describe("Full Editor Product Builder submission ownership", () => {
 
     await render("product-a");
     await change(MOQ, "10");
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     expect(saveButton().disabled).toBe(true);
 
     await render("product-b");
     await change(GROSS, "2");
     expect(saveButton().disabled).toBe(false);
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     expect(submitCatalogueDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({
         targetRecordId: "product-b",
@@ -135,12 +141,16 @@ describe("Full Editor Product Builder submission ownership", () => {
       }),
     );
 
-    await act(async () => first.resolve(result));
+    await act(async () => {
+      first.resolve(result);
+    });
     expect(saveButton().disabled).toBe(true);
     expect(host.textContent).not.toContain("A failed");
     expect(toast.success).not.toHaveBeenCalled();
 
-    await act(async () => second.resolve({ ok: true, message: "B saved" }));
+    await act(async () => {
+      second.resolve({ ok: true, message: "B saved" });
+    });
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(saveButton().disabled).toBe(true);
   });
@@ -154,7 +164,9 @@ describe("Full Editor Product Builder submission ownership", () => {
     await render("product-a");
     await change(MOQ, "10");
     await change(GROSS, "2");
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     expect(submitCatalogueDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({
         payload: {
@@ -168,12 +180,16 @@ describe("Full Editor Product Builder submission ownership", () => {
     );
 
     await change(GROSS, "3");
-    await act(async () => first.resolve({ ok: true, message: "Saved" }));
+    await act(async () => {
+      first.resolve({ ok: true, message: "Saved" });
+    });
     expect(input(MOQ).value).toBe("10");
     expect(input(GROSS).value).toBe("3");
     expect(saveButton().disabled).toBe(false);
 
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     expect(submitCatalogueDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({
         payload: { product_builder: { gross_weight_per_pack_kg: 3 } },
@@ -190,12 +206,18 @@ describe("Full Editor Product Builder submission ownership", () => {
 
     await render("product-a");
     await change(MOQ, "10");
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     await change(GROSS, "2");
-    await act(async () => first.resolve({ ok: true, message: "Saved" }));
+    await act(async () => {
+      first.resolve({ ok: true, message: "Saved" });
+    });
     expect(saveButton().disabled).toBe(false);
 
-    await act(async () => saveButton().click());
+    await act(async () => {
+      saveButton().click();
+    });
     expect(submitCatalogueDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({
         payload: { product_builder: { gross_weight_per_pack_kg: 2 } },
