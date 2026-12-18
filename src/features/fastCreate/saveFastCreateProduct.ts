@@ -22,7 +22,11 @@ import { assertNoBlockingProductCollisions } from "@/features/productGovernance/
 import { factualCompositionDraftPayload } from "@/features/productTruth/productFactualCompositionCanonical";
 import { stripUnapprovedComplianceFields } from "@/lib/compliance/aiComplianceSafety";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
-import { validFastCreatePackQuantity, validFastCreatePieceCount } from "./fastCreateDraft";
+import {
+  isWeightBasedFastCreateCategory,
+  validFastCreatePackQuantity,
+  validFastCreatePieceCount,
+} from "./fastCreateDraft";
 import { type FastCreateSkuCodeSet, resolveFastCreateSkuCodes } from "./fastCreateSkuCodes";
 import { type FastCreateSuggestions, generateFastCreateSku } from "./fastCreateSuggestions";
 
@@ -260,6 +264,9 @@ export async function saveFastCreateProduct(
   input: FastCreateSaveInput,
 ): Promise<FastCreateSaveResult> {
   const contentQuantity = verifiedFastCreateContentQuantity(input.saleType, input.extraFormPatch);
+  if (isWeightBasedFastCreateCategory(input.categoryKey) && contentQuantity?.unit === "pcs") {
+    throw new Error("Nuts and dragees require pack content in grams or kilograms.");
+  }
   const form: Record<string, unknown> = {
     ...input.suggestions.formPatch,
     ...(input.extraFormPatch ?? {}),

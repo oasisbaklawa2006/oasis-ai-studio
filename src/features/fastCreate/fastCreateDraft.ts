@@ -30,6 +30,11 @@ export const FAST_CREATE_PRODUCT_LINES = FAST_CREATE_CATEGORIES.filter(
 
 export type PackContentUnit = "pcs" | "g" | "kg";
 
+/** Nuts and dragees use weight in the Full Editor as well. */
+export function isWeightBasedFastCreateCategory(category: string): boolean {
+  return category === "nuts" || category === "dragees";
+}
+
 export const PACK_CONTENT_UNITS: { key: PackContentUnit; label: string }[] = [
   { key: "pcs", label: "Pieces" },
   { key: "g", label: "Grams (g)" },
@@ -205,16 +210,21 @@ export function fastCreateReadinessCategories(
   }
 
   if (req.requiresQtyPerPack) {
-    const valid = validFastCreatePackQuantity(draft.qtyPerPack, draft.packContentUnit);
+    const weightRequired = isWeightBasedFastCreateCategory(draft.categoryKey);
+    const valid =
+      !(weightRequired && draft.packContentUnit === "pcs") &&
+      validFastCreatePackQuantity(draft.qtyPerPack, draft.packContentUnit);
     categories.push({
       key: "qty_per_pack",
       label: "Pack content",
       state: valid ? "pass" : "missing",
       nextAction: valid
         ? null
-        : draft.packContentUnit === "pcs"
-          ? "Enter a positive whole number of pieces per pack."
-          : "Enter the pack weight as a positive number (e.g. 500).",
+        : weightRequired && draft.packContentUnit === "pcs"
+          ? "Choose grams or kilograms for nuts and dragees."
+          : draft.packContentUnit === "pcs"
+            ? "Enter a positive whole number of pieces per pack."
+            : "Enter the pack weight as a positive number (e.g. 500).",
     });
   }
 
@@ -287,7 +297,9 @@ export function fastCreateFormPatchFromDraft(
   const requirements = getSaleTypeRequirements(draft.saleType, { b2bEnabled: draft.b2bEnabled });
   const unit = draft.packContentUnit;
   const hasVisibleContent =
-    requirements.requiresQtyPerPack && validFastCreatePackQuantity(draft.qtyPerPack, unit);
+    requirements.requiresQtyPerPack &&
+    !(isWeightBasedFastCreateCategory(draft.categoryKey) && unit === "pcs") &&
+    validFastCreatePackQuantity(draft.qtyPerPack, unit);
   const hasVisiblePieceCount = hasVisibleContent && unit === "pcs";
   if (productClass) patch.product_class = productClass;
   // Legacy session URLs and suggestion fields are not approved media authority.

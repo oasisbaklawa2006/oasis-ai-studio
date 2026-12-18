@@ -25,11 +25,11 @@ describe("resolveBomWriteMode", () => {
     expect(permissionRpcs.canWriteMasterDirectly).not.toHaveBeenCalled();
   });
 
-  it("requires contributor identity and permission for a BOM draft", async () => {
+  it("keeps contributor BOM drafts read-only until Core maps approval", async () => {
     resetRpcs();
     permissionRpcs.isCatalogueContributor.mockResolvedValueOnce(true);
     permissionRpcs.canSubmitDraft.mockResolvedValueOnce(true);
-    expect(await resolveBomWriteMode(["catalogue_contributor"])).toBe("draft");
+    expect(await resolveBomWriteMode(["catalogue_contributor"])).toBe("readonly");
     expect(permissionRpcs.canSubmitDraft).toHaveBeenCalledWith(expect.any(String));
   });
 

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import type { ProductFamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   archetypeDefaults,
@@ -63,9 +64,10 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
-/** Re-keyed by archetype so soft-locked defaults restart when the family changes. */
+/** Reset form state and pending saves when either the product or archetype changes. */
 export function ProductBuilderPanel(props: Props) {
-  return <PanelBody key={archetypeFromFamily(props.familyKey) ?? "none"} {...props} />;
+  const key = JSON.stringify([props.productId, archetypeFromFamily(props.familyKey)]);
+  return <PanelBody key={key} {...props} />;
 }
 
 function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
@@ -100,7 +102,9 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
   const [touched, setTouched] = useState<ReadonlySet<BuilderGroup>>(new Set());
   const [hydrated, setHydrated] = useState(productId === null);
   const [hydrateError, setHydrateError] = useState<string | null>(null);
+  const editVersions = useRef(new Map<BuilderGroup, number>());
   const touch = (g: BuilderGroup) => {
+    editVersions.current.set(g, (editVersions.current.get(g) ?? 0) + 1);
     setTouched((t) => new Set(t).add(g));
   };
 
@@ -108,6 +112,33 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
     () => (archetype ? resolveCascade({ archetype, overridden, overrides }) : null),
     [archetype, overridden, overrides],
   );
+
+  const fields: BuilderFields = {
+    usageScope,
+    orderMoqValue: order.value,
+    orderMoqUom: order.uom,
+    dispatchMinQty: dispatch.value,
+    dispatchMinUom: dispatch.uom,
+    kgPerPrimaryPack: kgPack,
+    grossWeightPerPackKg: grossPack,
+    grossCartonWeightKg: grossCarton,
+    grossCartonOverridden: grossOverridden,
+    storageModes: modes,
+    dietaryType: cascade?.values.dietary_type ?? null,
+    cartonFitmentId: fitmentId,
+    hamperBillingMode: billing,
+  };
+  const latestFields = useRef(fields);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    latestFields.current = fields;
+  });
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   // Start from the stored row so an untouched field is never overwritten with a default.
   useEffect(() => {
@@ -277,21 +308,6 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
   };
 
   const save = async () => {
-    const fields: BuilderFields = {
-      usageScope,
-      orderMoqValue: order.value,
-      orderMoqUom: order.uom,
-      dispatchMinQty: dispatch.value,
-      dispatchMinUom: dispatch.uom,
-      kgPerPrimaryPack: kgPack,
-      grossWeightPerPackKg: grossPack,
-      grossCartonWeightKg: grossCarton,
-      grossCartonOverridden: grossOverridden,
-      storageModes: modes,
-      dietaryType: cascade.values.dietary_type,
-      cartonFitmentId: fitmentId,
-      hamperBillingMode: billing,
-    };
     if (touched.size === 0) {
       toast.info("No builder changes to save.");
       return;
@@ -301,23 +317,80 @@ function PanelBody({ productId, familyKey, canWriteMaster }: Props) {
       setErrors(built.errors);
       return;
     }
+    // Reconcile whole persisted groups (e.g. MOQ quantity + unit) against the submitted
+    // snapshot. New groups and changes to submitted groups remain dirty.
+    const submittedVersions = new Map(editVersions.current);
+    const reconcile = () => {
+      const unchanged = [...touched].filter((group) => {
+        // A queued edit may not have rendered yet. Keep its group dirty as well.
+        if (submittedVersions.get(group) !== editVersions.current.get(group)) return false;
+        const groups = new Set([group]);
+        const submitted = buildProductColumnsPayload(fields, groups);
+        const current = buildProductColumnsPayload(latestFields.current, groups);
+        return (
+          submitted.ok &&
+          current.ok &&
+          JSON.stringify(submitted.payload) === JSON.stringify(current.payload)
+        );
+      });
+      setTouched(
+        (previous) => new Set([...previous].filter((group) => !unchanged.includes(group))),
+      );
+    };
     setErrors([]);
     if (!productId) {
       toast.info("Save the product first; builder fields attach to the saved product.");
       return;
     }
     if (!canWriteMaster) {
-      setErrors([
-        "These fields cannot be submitted as a draft yet: Core's draft-approval mapping for them is pending. A master-write role must save them.",
-      ]);
+      // Core #727 maps product_builder fields, but does not clear values or map
+      // kg_per_primary_pack through that section. Keep unsupported edits gated.
+      if (
+        Object.hasOwn(built.payload, "kg_per_primary_pack") ||
+        Object.values(built.payload).some((value) => value === null)
+      ) {
+        setErrors([
+          "These changes require a master-write role. Draft approval cannot clear fields or update net pack weight through Product Builder.",
+        ]);
+        return;
+      }
+      const draftFields = { ...built.payload };
+      if ("gross_carton_weight_overridden" in draftFields) {
+        if (!draftFields.gross_carton_weight_overridden) {
+          setErrors(["Removing a carton-weight override requires a master-write role."]);
+          return;
+        }
+        delete draftFields.gross_carton_weight_overridden;
+      }
+      setSaving(true);
+      try {
+        const result = await submitCatalogueDraft({
+          draftType: "product",
+          operation: "update",
+          targetRecordId: productId,
+          payload: { product_builder: draftFields },
+        });
+        if (!active.current) return;
+        if (!result.ok) {
+          setErrors([result.message]);
+          return;
+        }
+        reconcile();
+        toast.success("Product Builder changes submitted for approval.");
+      } catch {
+        if (active.current) setErrors(["Could not submit the draft. Please retry."]);
+      } finally {
+        if (active.current) setSaving(false);
+      }
       return;
     }
     setSaving(true);
     const r = await saveBuilderColumns(productId, built.payload);
+    if (!active.current) return;
     setSaving(false);
     if (!r.ok) setErrors([r.message]);
     else {
-      setTouched(new Set());
+      reconcile();
       toast.success(`Saved: ${[...touched].join(", ").replace(/_/g, " ")}.`);
     }
   };

@@ -30,7 +30,10 @@ export async function resolveBomWriteMode(
     if (roles.some((role) => DIRECT_BOM_ROLES.includes(role))) return "direct";
     if (await checks.canWriteMasterDirectly()) return "direct";
     if (!(await checks.isCatalogueContributor())) return "readonly";
-    return (await checks.canSubmitDraft(draftTableMap.bom.permission)) ? "draft" : "readonly";
+    // Core #727 intentionally leaves catalogue_bom_drafts unmapped.
+    // Do not offer submissions that cannot be approved.
+    await checks.canSubmitDraft(draftTableMap.bom.permission);
+    return "readonly";
   } catch {
     return "readonly";
   }
