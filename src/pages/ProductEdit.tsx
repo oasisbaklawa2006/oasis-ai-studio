@@ -58,6 +58,15 @@ import {
   fullEditorQuantityPatch,
   fullEditorWeightPatch,
 } from "@/features/productAuthority/fullEditorContentQuantity";
+import {
+  formPackMoqBridgeFromForm,
+  getPrimaryPackPreview,
+  moqIncrementUomMismatch,
+  patchMoqUomsOnPackUomChange,
+  primaryPackUomMismatchWarning,
+  syncMoqIncrementUomPatch,
+  validateMoqAgainstPrimaryPacking,
+} from "@/features/productAuthority/fullEditorPackMoqBridge";
 import { computeLabelReadiness } from "@/features/productAuthority/labelReadiness";
 import { evaluatePackagingLabelReadiness } from "@/features/productAuthority/packagingLabelReadinessCanonical";
 import { resolvePricing } from "@/features/productAuthority/pricingAuthority";
@@ -357,6 +366,9 @@ const empty: Record<string, unknown> = {
   moq_uom: "",
   increment_value: "",
   increment_uom: "",
+  dispatch_min_qty: "",
+  dispatch_min_uom: "",
+  packs_per_master_carton: "",
   fixed_carton_required: false,
   carton_qty: "",
   carton_uom: "",
@@ -553,14 +565,6 @@ const cleanText = (value: unknown) =>
   String(value ?? "")
     .trim()
     .toLowerCase();
-
-const getPrimaryPackPreview = (form: Record<string, unknown>) => {
-  if (!form?.primary_pack_uom || !form?.qty_per_pack || !form?.qty_content_uom) {
-    return "";
-  }
-
-  return `1 ${form.primary_pack_uom} = ${form.qty_per_pack} ${form.qty_content_uom}`;
-};
 
 const primaryPackTypeToUom = (type: string) => {
   switch (type) {
@@ -773,7 +777,7 @@ const specialConversionInstructions = (stored: string, auto: string): string => 
 const dbProductToForm = (data: Record<string, unknown>): Record<string, unknown> => {
   const loaded = dbRowToProductForm(data, empty);
   const mainDepartment = loaded.main_department || normalizeMainDepartment(data);
-  return {
+  const merged = {
     ...loaded,
     main_department: mainDepartment,
     production_department:
@@ -787,6 +791,7 @@ const dbProductToForm = (data: Record<string, unknown>): Record<string, unknown>
       buildConversionNote(loaded),
     ),
   };
+  return { ...merged, ...syncMoqIncrementUomPatch(merged) };
 };
 
 const pickComplianceBaseline = (form: Record<string, unknown>) => {
@@ -1015,8 +1020,25 @@ const ProductEdit = () => {
 
   const qtyContentUomMissing = !!form.qty_per_pack && !form.qty_content_uom;
 
-  const moqUomMismatch =
-    !!form.moq_uom && !!form.increment_uom && form.moq_uom !== form.increment_uom;
+  const moqUomMismatch = moqIncrementUomMismatch(form);
+  const moqPackingWarning = primaryPackUomMismatchWarning(form);
+
+  const packMoqBridge = useMemo(
+    () =>
+      formPackMoqBridgeFromForm(
+        form,
+        (patch) => {
+          setForm((f: Record<string, unknown>) => ({ ...f, ...patch }));
+          setDirty(true);
+        },
+        {
+          syncFromForm: isNew || isContributorMode,
+          lockBuilderOrderMoq: isNew || isContributorMode,
+          lockBuilderDispatch: isNew,
+        },
+      ),
+    [form, isNew, isContributorMode],
+  );
 
   // New Product must always seed from a blank identity, never from an edited
   // product's form captured on the preceding render. The create baseline runs
@@ -1734,27 +1756,6 @@ const ProductEdit = () => {
   }, [form.main_department]);
 
   useEffect(() => {
-    if (!form.primary_pack_uom) return;
-
-    setForm((f: Record<string, unknown>) => {
-      const next = { ...f };
-      let changed = false;
-
-      if (!next.moq_uom) {
-        next.moq_uom = form.primary_pack_uom;
-        changed = true;
-      }
-
-      if (!next.increment_uom) {
-        next.increment_uom = form.primary_pack_uom;
-        changed = true;
-      }
-
-      return changed ? next : f;
-    });
-  }, [form.primary_pack_uom]);
-
-  useEffect(() => {
     if (form.product_class === "gift_hamper") {
       setForm((f: Record<string, unknown>) => {
         const next = {
@@ -1989,6 +1990,14 @@ const ProductEdit = () => {
       }
     }
 
+    const moqPackingValidation = validateMoqAgainstPrimaryPacking(form);
+    if (moqPackingValidation.ok === false) {
+      setLoading(false);
+      setSubmitError(moqPackingValidation.message);
+      toast.error(moqPackingValidation.message);
+      return;
+    }
+
     const factualValidation = factualCompositionSaveValidation(form);
     if (factualValidation.ok !== true) {
       setLoading(false);
@@ -2039,7 +2048,11 @@ const ProductEdit = () => {
         : null;
     const serializeDraft = () =>
       serializeBuilderDraft({
-        cartonCount: inputs?.cartonCount || mappedCount?.toString() || "",
+        cartonCount:
+          inputs?.cartonCount ||
+          String(form.packs_per_master_carton ?? "").trim() ||
+          mappedCount?.toString() ||
+          "",
         storageModes: inputs?.storageModes,
       });
     if (savePath.kind === "direct_write") {
@@ -2791,6 +2804,7 @@ const ProductEdit = () => {
                     : (resolveDisplayFamilyKey(form) as ProductFamilyKey | "")
                 }
                 canWriteMaster={!isContributorMode && !isNew}
+                formPackMoqBridge={packMoqBridge}
                 onDraftInputsChange={
                   isContributorMode || isNew
                     ? (inputs) => {
@@ -2971,13 +2985,32 @@ const ProductEdit = () => {
                         const mappedUom = primaryPackTypeToUom(v);
 
                         if (v === "NA") {
-                          patch({
+                          const cleared: Record<string, unknown> = {
                             primary_pack_type: v,
                             primary_pack_uom: "",
                             qty_per_pack: "",
                             qty_content_uom: "",
                             pcs_per_pack: "",
-                          });
+                          };
+                          const packMoq = [
+                            "box",
+                            "pack",
+                            "jar",
+                            "carton",
+                            "tray",
+                            "basket",
+                            "packet",
+                            "tub",
+                          ];
+                          if (packMoq.includes(String(form.moq_uom ?? ""))) {
+                            cleared.moq_uom = "";
+                            cleared.moq_value = "";
+                          }
+                          if (packMoq.includes(String(form.increment_uom ?? ""))) {
+                            cleared.increment_uom = "";
+                            cleared.increment_value = "";
+                          }
+                          patch(cleared);
                           return;
                         }
 
@@ -2997,12 +3030,18 @@ const ProductEdit = () => {
                           const effectiveUom = String(filled[uomKey] ?? form[uomKey] ?? "").trim();
                           if (basisBlank && effectiveUom) filled[basisKey] = `per ${effectiveUom}`;
                         }
+                        const nextPackUom = mappedUom || form.primary_pack_uom || "";
                         patch({
                           ...filled,
                           primary_pack_type: v,
-                          primary_pack_uom: mappedUom || form.primary_pack_uom || "",
+                          primary_pack_uom: nextPackUom,
                           moq_uom: form.moq_uom || mappedUom,
                           increment_uom: form.increment_uom || mappedUom,
+                          ...patchMoqUomsOnPackUomChange(
+                            form,
+                            String(form.primary_pack_uom ?? ""),
+                            nextPackUom,
+                          ),
                         });
                       }}
                       options={PRIMARY_PACK_TYPES}
@@ -3013,7 +3052,16 @@ const ProductEdit = () => {
                     <GovSelect
                       ariaLabel="Pack UOM"
                       value={form.primary_pack_uom}
-                      onPick={(v: string) => set("primary_pack_uom", v)}
+                      onPick={(v: string) =>
+                        patch({
+                          primary_pack_uom: v,
+                          ...patchMoqUomsOnPackUomChange(
+                            form,
+                            String(form.primary_pack_uom ?? ""),
+                            v,
+                          ),
+                        })
+                      }
                       options={PACK_UOM_OPTIONS}
                       normalize={normaliseUomLabel}
                     />
@@ -3109,7 +3157,14 @@ const ProductEdit = () => {
                   </div>
                 )}
 
-                {moqUomMismatch && (
+                {moqPackingWarning && (
+                  <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs flex gap-2 items-start">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
+                    <div>{moqPackingWarning}</div>
+                  </div>
+                )}
+
+                {moqUomMismatch && !moqPackingWarning && (
                   <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs flex gap-2 items-start">
                     <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
                     <div>
@@ -3165,6 +3220,36 @@ const ProductEdit = () => {
                       onPick={(v: string) => set("increment_uom", v)}
                       options={PACK_UOM_OPTIONS}
                       normalize={normaliseUomLabel}
+                    />
+                  </Field>
+                  <Field label="Dispatch minimum value">
+                    <Input
+                      aria-label="Dispatch minimum value"
+                      type="number"
+                      value={form.dispatch_min_qty ?? ""}
+                      onChange={(e) => set("dispatch_min_qty", e.target.value)}
+                      placeholder="1"
+                    />
+                  </Field>
+                  <Field label="Dispatch minimum UOM">
+                    <GovSelect
+                      ariaLabel="Dispatch minimum UOM"
+                      value={form.dispatch_min_uom}
+                      onPick={(v: string) => set("dispatch_min_uom", v)}
+                      options={PACK_UOM_OPTIONS}
+                      normalize={normaliseUomLabel}
+                    />
+                  </Field>
+                  <Field
+                    label="Packs per master carton"
+                    help="How many sellable primary packs fit one master carton. Also shown in Product Builder after the product is saved."
+                  >
+                    <Input
+                      aria-label="Packs per master carton"
+                      inputMode="numeric"
+                      value={form.packs_per_master_carton ?? ""}
+                      onChange={(e) => set("packs_per_master_carton", e.target.value)}
+                      placeholder="e.g. 16"
                     />
                   </Field>
                   {String(form.moq_text ?? "").trim() !== "" && (
