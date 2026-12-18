@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cartonCountForPack } from "@/features/productBuilder/archetypes";
-import { piecesForPackType } from "@/features/productBuilder/archetypeCascade";
-import { PRODUCT_FAMILIES } from "@/features/productAuthority/productFamilies";
-import { archetypeFromFamily } from "@/features/productBuilder/archetypes";
-import { derivePackDefaults, fillBlankOnly } from "@/features/productAuthority/packDefaults";
 import { syncMoqIncrementUomPatch } from "@/features/productAuthority/fullEditorPackMoqBridge";
+import { derivePackDefaults, fillBlankOnly } from "@/features/productAuthority/packDefaults";
+import type { PRODUCT_FAMILIES } from "@/features/productAuthority/productFamilies";
+import { piecesForPackType } from "@/features/productBuilder/archetypeCascade";
+import { archetypeFromFamily, cartonCountForPack } from "@/features/productBuilder/archetypes";
 
 type SweepRow = {
   family: (typeof PRODUCT_FAMILIES)[number]["key"];

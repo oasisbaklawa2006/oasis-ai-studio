@@ -776,7 +776,7 @@ const specialConversionInstructions = (stored: string, auto: string): string => 
 const dbProductToForm = (data: Record<string, unknown>): Record<string, unknown> => {
   const loaded = dbRowToProductForm(data, empty);
   const mainDepartment = loaded.main_department || normalizeMainDepartment(data);
-  return {
+  const merged = {
     ...loaded,
     main_department: mainDepartment,
     production_department:
@@ -790,6 +790,7 @@ const dbProductToForm = (data: Record<string, unknown>): Record<string, unknown>
       buildConversionNote(loaded),
     ),
   };
+  return { ...merged, ...syncMoqIncrementUomPatch(merged) };
 };
 
 const pickComplianceBaseline = (form: Record<string, unknown>) => {
@@ -1748,12 +1749,6 @@ const ProductEdit = () => {
       return { ...f, production_department: "" };
     });
   }, [form.main_department]);
-
-  useEffect(() => {
-    const uomSync = syncMoqIncrementUomPatch(form);
-    if (Object.keys(uomSync).length === 0) return;
-    setForm((f: Record<string, unknown>) => ({ ...f, ...uomSync }));
-  }, [form.primary_pack_uom, form.primary_uom, form.primary_pack_type]);
 
   useEffect(() => {
     if (form.product_class === "gift_hamper") {
@@ -2992,7 +2987,16 @@ const ProductEdit = () => {
                             qty_content_uom: "",
                             pcs_per_pack: "",
                           };
-                          const packMoq = ["box", "pack", "jar", "carton", "tray", "basket", "packet", "tub"];
+                          const packMoq = [
+                            "box",
+                            "pack",
+                            "jar",
+                            "carton",
+                            "tray",
+                            "basket",
+                            "packet",
+                            "tub",
+                          ];
                           if (packMoq.includes(String(form.moq_uom ?? ""))) {
                             cleared.moq_uom = "";
                             cleared.moq_value = "";

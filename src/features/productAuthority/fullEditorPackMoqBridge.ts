@@ -3,16 +3,7 @@
  * Tab 2 product form fields are canonical for unsaved drafts; builder `order_moq_*` mirrors them on saved rows.
  */
 
-const PACK_UNIT_UOMS = new Set([
-  "box",
-  "pack",
-  "carton",
-  "tray",
-  "basket",
-  "jar",
-  "packet",
-  "tub",
-]);
+const PACK_UNIT_UOMS = new Set(["box", "pack", "carton", "tray", "basket", "jar", "packet", "tub"]);
 
 export function primaryPackTypeIsNa(type: unknown): boolean {
   const t = String(type ?? "").trim();
@@ -56,11 +47,11 @@ export function syncMoqIncrementUomPatch(form: Record<string, unknown>): Record<
   return patch;
 }
 
-export type MoqPackingValidation =
-  | { ok: true }
-  | { ok: false; message: string };
+export type MoqPackingValidation = { ok: true } | { ok: false; message: string };
 
-export function validateMoqAgainstPrimaryPacking(form: Record<string, unknown>): MoqPackingValidation {
+export function validateMoqAgainstPrimaryPacking(
+  form: Record<string, unknown>,
+): MoqPackingValidation {
   const moqUom = String(form.moq_uom ?? "").trim();
   const incrementUom = String(form.increment_uom ?? "").trim();
   const moqValue = String(form.moq_value ?? "").trim();

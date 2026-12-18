@@ -4,6 +4,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
+import type { FormPackMoqBridge } from "@/features/productAuthority/fullEditorPackMoqBridge";
+import { builderOrderMoqFromForm } from "@/features/productAuthority/fullEditorPackMoqBridge";
 import type { ProductFamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   archetypeDefaults,
@@ -27,8 +29,6 @@ import type { BuilderDraftInputs } from "@/features/productBuilder/draftPacking"
 import { isFieldVisible, type VisibilityContext } from "@/features/productBuilder/fieldVisibility";
 import type { BillingMode, BomComponent } from "@/features/productBuilder/hamperGst";
 import { useProductBuilderContract } from "@/features/productBuilder/useContract";
-import type { FormPackMoqBridge } from "@/features/productAuthority/fullEditorPackMoqBridge";
-import { builderOrderMoqFromForm } from "@/features/productAuthority/fullEditorPackMoqBridge";
 import { FitmentSelector } from "./FitmentSelector";
 import { HamperBomTable } from "./HamperBomTable";
 import { TaxonomySelect } from "./TaxonomySelect";
@@ -542,7 +542,10 @@ function PanelBody({
 
       <Section title="Pack">
         {packMoqFollowsForm ? (
-          <p className="type-meta text-muted-foreground" data-testid="builder-primary-pack-readonly">
+          <p
+            className="type-meta text-muted-foreground"
+            data-testid="builder-primary-pack-readonly"
+          >
             Primary packing (from Pack, UOM &amp; Pricing):{" "}
             <span className="font-medium text-foreground">
               {formPackMoqBridge?.primaryPackPreview ||
@@ -598,7 +601,7 @@ function PanelBody({
                 inputMode="decimal"
                 className="tabular-nums"
                 disabled={packMoqFollowsForm}
-                value={packMoqFollowsForm ? formPackMoqBridge?.moqValue ?? "" : order.value}
+                value={packMoqFollowsForm ? (formPackMoqBridge?.moqValue ?? "") : order.value}
                 onChange={(e) => {
                   if (packMoqFollowsForm) {
                     formPackMoqBridge?.onChange({ moqValue: e.target.value });
@@ -639,7 +642,7 @@ function PanelBody({
                 className="tabular-nums"
                 disabled={packMoqFollowsForm}
                 value={
-                  packMoqFollowsForm ? formPackMoqBridge?.dispatchMinValue ?? "" : dispatch.value
+                  packMoqFollowsForm ? (formPackMoqBridge?.dispatchMinValue ?? "") : dispatch.value
                 }
                 onChange={(e) => {
                   if (packMoqFollowsForm) {
@@ -718,7 +721,7 @@ function PanelBody({
               disabled={packMoqFollowsForm && productId !== null}
               value={
                 packMoqFollowsForm
-                  ? formPackMoqBridge?.packsPerMasterCarton ?? packsPerCarton
+                  ? (formPackMoqBridge?.packsPerMasterCarton ?? packsPerCarton)
                   : packsPerCarton
               }
               placeholder={cartonsForPack !== null ? String(cartonsForPack) : ""}
