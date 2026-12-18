@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
@@ -26,6 +27,8 @@ import type { BuilderDraftInputs } from "@/features/productBuilder/draftPacking"
 import { isFieldVisible, type VisibilityContext } from "@/features/productBuilder/fieldVisibility";
 import type { BillingMode, BomComponent } from "@/features/productBuilder/hamperGst";
 import { useProductBuilderContract } from "@/features/productBuilder/useContract";
+import type { FormPackMoqBridge } from "@/features/productAuthority/fullEditorPackMoqBridge";
+import { builderOrderMoqFromForm } from "@/features/productAuthority/fullEditorPackMoqBridge";
 import { FitmentSelector } from "./FitmentSelector";
 import { HamperBomTable } from "./HamperBomTable";
 import { TaxonomySelect } from "./TaxonomySelect";
@@ -35,6 +38,8 @@ type Props = {
   familyKey: ProductFamilyKey | "";
   /** True only for roles that may write the product master directly. */
   canWriteMaster: boolean;
+  /** When present, pack/MOQ/minimums follow Full Editor Tab 2 form fields. */
+  formPackMoqBridge?: FormPackMoqBridge;
   onDraftInputsChange?: (inputs: BuilderDraftInputs) => void;
 };
 
@@ -72,7 +77,13 @@ export function ProductBuilderPanel(props: Props) {
   return <PanelBody key={key} {...props} />;
 }
 
-function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }: Props) {
+function PanelBody({
+  productId,
+  familyKey,
+  canWriteMaster,
+  formPackMoqBridge,
+  onDraftInputsChange,
+}: Props) {
   const { state: contract, retry } = useProductBuilderContract();
   const archetype = archetypeFromFamily(familyKey);
 
@@ -154,8 +165,23 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
       }
       const f = r.data;
       setUsageScope(f.usageScope);
-      setOrder({ value: f.orderMoqValue, uom: f.orderMoqUom });
-      setDispatch({ value: f.dispatchMinQty, uom: f.dispatchMinUom });
+      const orderFromForm = formPackMoqBridge
+        ? builderOrderMoqFromForm(
+            {
+              moq_value: formPackMoqBridge.moqValue,
+              moq_uom: formPackMoqBridge.moqUom,
+              primary_pack_type: formPackMoqBridge.primaryPackType,
+              primary_pack_uom: formPackMoqBridge.primaryPackUom,
+              primary_uom: formPackMoqBridge.primaryUom,
+            },
+            { value: f.orderMoqValue, uom: f.orderMoqUom },
+          )
+        : { value: f.orderMoqValue, uom: f.orderMoqUom };
+      setOrder(orderFromForm);
+      setDispatch({
+        value: formPackMoqBridge?.dispatchMinValue ?? f.dispatchMinQty,
+        uom: formPackMoqBridge?.dispatchMinUom ?? f.dispatchMinUom,
+      });
       setKgPack(f.kgPerPrimaryPack);
       setGrossPack(f.grossWeightPerPackKg);
       setGrossCarton(f.grossCartonWeightKg);
@@ -173,10 +199,28 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
     return () => {
       live = false;
     };
-  }, [contract, productId]);
+  }, [contract, productId, formPackMoqBridge]);
+
+  const packMoqFollowsForm = !!formPackMoqBridge?.followsForm;
+
+  useLayoutEffect(() => {
+    if (!formPackMoqBridge?.followsForm) return;
+    setOrder({ value: formPackMoqBridge.moqValue, uom: formPackMoqBridge.moqUom });
+    setDispatch({
+      value: formPackMoqBridge.dispatchMinValue,
+      uom: formPackMoqBridge.dispatchMinUom,
+    });
+    if (formPackMoqBridge.packsPerMasterCarton) {
+      setPacksPerCarton(formPackMoqBridge.packsPerMasterCarton);
+    }
+  }, [formPackMoqBridge]);
 
   const defaultCartonCount = archetype ? cartonCountForPack(archetype, primaryPack) : null;
-  const draftCartonCount = packsPerCarton.trim() || (defaultCartonCount?.toString() ?? "");
+  const draftCartonCount = packMoqFollowsForm
+    ? formPackMoqBridge?.packsPerMasterCarton.trim() ||
+      packsPerCarton.trim() ||
+      (defaultCartonCount?.toString() ?? "")
+    : packsPerCarton.trim() || (defaultCartonCount?.toString() ?? "");
   const draftStorageModes = productId === null || touched.has("storage_modes") ? modes : undefined;
   useLayoutEffect(() => {
     if (contract !== "available" || !archetype) return;
@@ -401,6 +445,12 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
     if (!r.ok) setErrors([r.message]);
     else {
       reconcile();
+      if (touched.has("order_moq")) {
+        formPackMoqBridge?.onChange({
+          moqValue: latestFields.current.orderMoqValue,
+          moqUom: latestFields.current.orderMoqUom,
+        });
+      }
       toast.success(`Saved: ${[...touched].join(", ").replace(/_/g, " ")}.`);
     }
   };
@@ -410,6 +460,16 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
       <p className="type-eyebrow text-muted-foreground">
         Product Builder · {archetype.replace(/_/g, " ")}
       </p>
+
+      {(packMoqFollowsForm || productId === null) && (
+        <Alert data-testid="builder-pack-moq-form-bridge-hint">
+          <AlertDescription className="text-xs">
+            {productId === null
+              ? "Save the product first. Until then, Primary pack, MOQ, dispatch minimum, weights, and packs per master carton are edited on the Pack, UOM & Pricing tab — they are included when you save the product."
+              : "Pack, MOQ, and master-carton counts stay in sync with the Pack, UOM & Pricing tab. Use that tab to edit them on this draft."}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Section title="Usage">
         <fieldset className="flex gap-4 type-control">
@@ -481,14 +541,25 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
       </Section>
 
       <Section title="Pack">
-        <TaxonomySelect
-          id="pb-primary-pack"
-          label="Primary pack (form only — not saved here)"
-          kind="primary_pack_type"
-          value={primaryPack}
-          onChange={setPrimaryPack}
-          presets={d.primary_pack_presets}
-        />
+        {packMoqFollowsForm ? (
+          <p className="type-meta text-muted-foreground" data-testid="builder-primary-pack-readonly">
+            Primary packing (from Pack, UOM &amp; Pricing):{" "}
+            <span className="font-medium text-foreground">
+              {formPackMoqBridge?.primaryPackPreview ||
+                formPackMoqBridge?.primaryPackType ||
+                "— not set yet —"}
+            </span>
+          </p>
+        ) : (
+          <TaxonomySelect
+            id="pb-primary-pack"
+            label="Primary pack (form only — not saved here)"
+            kind="primary_pack_type"
+            value={primaryPack}
+            onChange={setPrimaryPack}
+            presets={d.primary_pack_presets}
+          />
+        )}
         {show("carton_mapping") && primaryPack && (
           <p className="type-meta tabular-nums">
             {cartonsForPack !== null
@@ -526,23 +597,37 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
                 aria-label="Order MOQ quantity"
                 inputMode="decimal"
                 className="tabular-nums"
-                value={order.value}
+                disabled={packMoqFollowsForm}
+                value={packMoqFollowsForm ? formPackMoqBridge?.moqValue ?? "" : order.value}
                 onChange={(e) => {
+                  if (packMoqFollowsForm) {
+                    formPackMoqBridge?.onChange({ moqValue: e.target.value });
+                    return;
+                  }
                   setOrder((o) => ({ ...o, value: e.target.value }));
                   touch("order_moq");
                 }}
               />
-              <TaxonomySelect
-                id="pb-order-uom"
-                label="UOM"
-                kind="pack_uom"
-                value={order.uom}
-                onChange={(uom) => {
-                  setOrder((o) => ({ ...o, uom }));
-                  touch("order_moq");
-                }}
-                presets={["kg", "pcs", "box", "carton"]}
-              />
+              {packMoqFollowsForm ? (
+                <Input
+                  aria-label="MOQ UOM"
+                  className="max-w-[8rem]"
+                  disabled
+                  value={formPackMoqBridge?.moqUom ?? ""}
+                />
+              ) : (
+                <TaxonomySelect
+                  id="pb-order-uom"
+                  label="UOM"
+                  kind="pack_uom"
+                  value={order.uom}
+                  onChange={(uom) => {
+                    setOrder((o) => ({ ...o, uom }));
+                    touch("order_moq");
+                  }}
+                  presets={["kg", "pcs", "box", "carton"]}
+                />
+              )}
             </div>
           </div>
           <div className="space-y-1">
@@ -552,23 +637,39 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
                 aria-label="Dispatch minimum quantity"
                 inputMode="decimal"
                 className="tabular-nums"
-                value={dispatch.value}
+                disabled={packMoqFollowsForm}
+                value={
+                  packMoqFollowsForm ? formPackMoqBridge?.dispatchMinValue ?? "" : dispatch.value
+                }
                 onChange={(e) => {
+                  if (packMoqFollowsForm) {
+                    formPackMoqBridge?.onChange({ dispatchMinValue: e.target.value });
+                    return;
+                  }
                   setDispatch((d0) => ({ ...d0, value: e.target.value }));
                   touch("dispatch_min");
                 }}
               />
-              <TaxonomySelect
-                id="pb-dispatch-uom"
-                label="UOM"
-                kind="pack_uom"
-                value={dispatch.uom}
-                onChange={(uom) => {
-                  setDispatch((d0) => ({ ...d0, uom }));
-                  touch("dispatch_min");
-                }}
-                presets={["kg", "pcs", "box", "carton"]}
-              />
+              {packMoqFollowsForm ? (
+                <Input
+                  aria-label="Dispatch minimum UOM"
+                  className="max-w-[8rem]"
+                  disabled
+                  value={formPackMoqBridge?.dispatchMinUom ?? ""}
+                />
+              ) : (
+                <TaxonomySelect
+                  id="pb-dispatch-uom"
+                  label="UOM"
+                  kind="pack_uom"
+                  value={dispatch.uom}
+                  onChange={(uom) => {
+                    setDispatch((d0) => ({ ...d0, uom }));
+                    touch("dispatch_min");
+                  }}
+                  presets={["kg", "pcs", "box", "carton"]}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -614,9 +715,17 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
               id="pb-packs-carton"
               inputMode="numeric"
               className="tabular-nums"
-              value={packsPerCarton}
+              disabled={packMoqFollowsForm && productId !== null}
+              value={
+                packMoqFollowsForm
+                  ? formPackMoqBridge?.packsPerMasterCarton ?? packsPerCarton
+                  : packsPerCarton
+              }
               placeholder={cartonsForPack !== null ? String(cartonsForPack) : ""}
               onChange={(e) => {
+                if (packMoqFollowsForm) {
+                  formPackMoqBridge?.onChange({ packsPerMasterCarton: e.target.value });
+                }
                 setPacksPerCarton(e.target.value);
               }}
             />
