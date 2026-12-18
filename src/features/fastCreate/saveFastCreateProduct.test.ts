@@ -520,7 +520,11 @@ describe("Fast Create typed content quantity — Core #486 draft evidence", () =
 });
 
 describe("Fast Create master carton counts", () => {
-  it.each([["111", 4], ["666", 6], ["888", 10]] as const)(
+  it.each([
+    ["111", 4],
+    ["666", 6],
+    ["888", 10],
+  ] as const)(
     "saves the master carton count for %s alongside content quantity",
     (packagingCode, count) => {
       const payload = buildFastCreateGroupedDraftPayload(

@@ -34,13 +34,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
-import { loadProductDraftPayload, submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
-import { cartonCountForPack } from "@/features/productBuilder/archetypes";
 import {
-  type BuilderDraftInputs,
-  readBuilderDraft,
-  serializeBuilderDraft,
-} from "@/features/productBuilder/draftPacking";
+  loadProductDraftPayload,
+  submitCatalogueDraft,
+} from "@/features/catalogueDrafts/draftService";
 import {
   clearFastCreateDraft,
   fastCreateFormPatchFromDraft,
@@ -65,6 +62,12 @@ import { computeLabelReadiness } from "@/features/productAuthority/labelReadines
 import { evaluatePackagingLabelReadiness } from "@/features/productAuthority/packagingLabelReadinessCanonical";
 import { resolvePricing } from "@/features/productAuthority/pricingAuthority";
 import { saleTypeFromForm } from "@/features/productAuthority/saleType";
+import { cartonCountForPack } from "@/features/productBuilder/archetypes";
+import {
+  type BuilderDraftInputs,
+  readBuilderDraft,
+  serializeBuilderDraft,
+} from "@/features/productBuilder/draftPacking";
 import { ProductTruthTabSkeleton } from "@/features/productTruth/ProductTruthTabSkeleton";
 import {
   palletMetadataDraftBlockReason,
@@ -810,13 +813,16 @@ const ProductEdit = () => {
     let current = true;
     void loadProductDraftPayload(savedBuilderDraftId).then(
       (payload) => {
-        if (current) setSavedBuilderDraft({ id: savedBuilderDraftId, inputs: readBuilderDraft(payload) });
+        if (current)
+          setSavedBuilderDraft({ id: savedBuilderDraftId, inputs: readBuilderDraft(payload) });
       },
       () => {
         if (current) setSavedBuilderDraft({ id: savedBuilderDraftId, unavailable: true });
       },
     );
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [savedBuilderDraftId]);
   const editorIdentity = resolveFullEditorIdentity(id);
   const isNew = editorIdentity.kind === "create";
@@ -2023,6 +2029,19 @@ const ProductEdit = () => {
       payload[k] = k === "bom_required" ? isPackingAssembly || !!form[k] : !!form[k];
     });
 
+    const builderInputs = builderDraftInputs.current;
+    const matchesEditor =
+      builderInputs?.editorId === id && builderInputs?.family === resolveDisplayFamilyKey(form);
+    const inputs = matchesEditor ? builderInputs?.inputs : undefined;
+    const mappedCount =
+      typeof payload.packaging_code === "string"
+        ? cartonCountForPack("loose_countable", payload.packaging_code)
+        : null;
+    const serializeDraft = () =>
+      serializeBuilderDraft({
+        cartonCount: inputs?.cartonCount || mappedCount?.toString() || "",
+        storageModes: inputs?.storageModes,
+      });
     if (savePath.kind === "direct_write") {
       const safePayload = stripUnapprovedComplianceFields(
         payload,
@@ -2052,6 +2071,10 @@ const ProductEdit = () => {
       let productRow: Record<string, unknown>;
       try {
         productRow = productEditDirectProductsRow(safePayload);
+        if (isNew && inputs) {
+          const builderDraft = serializeDraft();
+          Object.assign(productRow, builderDraft.packing, builderDraft.productBuilder);
+        }
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Invalid factual composition for products save.";
@@ -2168,17 +2191,7 @@ const ProductEdit = () => {
           (!payload.private_label_moq || !payload.private_label_cost_per_unit),
       };
 
-      const builderInputs = builderDraftInputs.current;
-      const matchesEditor = builderInputs?.editorId === id &&
-        builderInputs?.family === resolveDisplayFamilyKey(form);
-      const inputs = matchesEditor ? builderInputs?.inputs : undefined;
-      const mappedCount = typeof payload.packaging_code === "string"
-        ? cartonCountForPack("loose_countable", payload.packaging_code)
-        : null;
-      const builderDraft = serializeBuilderDraft({
-        cartonCount: inputs?.cartonCount || mappedCount?.toString() || "",
-        storageModes: inputs?.storageModes,
-      });
+      const builderDraft = serializeDraft();
       const groupedPayload = {
         ...(builderDraft.productBuilder.storage_modes
           ? { product_builder: builderDraft.productBuilder }
@@ -2327,9 +2340,11 @@ const ProductEdit = () => {
 
       setDirty(false);
       toast.success(draftRes.message);
-      nav(draftRes.draftId
-        ? `${location.pathname}?builderDraft=${encodeURIComponent(draftRes.draftId)}`
-        : "/products");
+      nav(
+        draftRes.draftId
+          ? `${location.pathname}?builderDraft=${encodeURIComponent(draftRes.draftId)}`
+          : "/products",
+      );
       return;
     }
   };
@@ -2357,7 +2372,8 @@ const ProductEdit = () => {
   const saveShortcutDisabledRef = useRef(false);
   useLayoutEffect(() => {
     saveShortcutRef.current = handleSave;
-    saveShortcutDisabledRef.current = loading || productFetchPending || Boolean(savedBuilderDraftId);
+    saveShortcutDisabledRef.current =
+      loading || productFetchPending || Boolean(savedBuilderDraftId);
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2386,7 +2402,9 @@ const ProductEdit = () => {
             <dd>{receipt.inputs.storageModes?.join(", ") || "—"}</dd>
           </dl>
         ) : (
-          <p role="status">{receipt?.unavailable ? "Product draft is unavailable." : "Loading draft…"}</p>
+          <p role="status">
+            {receipt?.unavailable ? "Product draft is unavailable." : "Loading draft…"}
+          </p>
         )}
       </div>
     );
@@ -2568,7 +2586,11 @@ const ProductEdit = () => {
               </div>
             </div>
 
-            <TabsContent value="identity" className="space-y-6">
+            <TabsContent
+              value="identity"
+              forceMount
+              className="space-y-6 data-[state=inactive]:hidden"
+            >
               <div className="card-elevated p-6 grid sm:grid-cols-2 gap-4">
                 <Field target="product-name" label="Product Name *">
                   <Input
@@ -2769,9 +2791,17 @@ const ProductEdit = () => {
                     : (resolveDisplayFamilyKey(form) as ProductFamilyKey | "")
                 }
                 canWriteMaster={!isContributorMode && !isNew}
-                onDraftInputsChange={isContributorMode || isNew ? (inputs) => {
-                  builderDraftInputs.current = { editorId: id, family: resolveDisplayFamilyKey(form), inputs };
-                } : undefined}
+                onDraftInputsChange={
+                  isContributorMode || isNew
+                    ? (inputs) => {
+                        builderDraftInputs.current = {
+                          editorId: id,
+                          family: resolveDisplayFamilyKey(form),
+                          inputs,
+                        };
+                      }
+                    : undefined
+                }
               />
             </TabsContent>
 

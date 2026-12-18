@@ -1,4 +1,3 @@
-import type { BuilderDraftInputs } from "@/features/productBuilder/draftPacking";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,7 @@ import {
   type CartonFitment,
   previewGrossCartonWeightKg,
 } from "@/features/productBuilder/cartonFitment";
+import type { BuilderDraftInputs } from "@/features/productBuilder/draftPacking";
 import { isFieldVisible, type VisibilityContext } from "@/features/productBuilder/fieldVisibility";
 import type { BillingMode, BomComponent } from "@/features/productBuilder/hamperGst";
 import { useProductBuilderContract } from "@/features/productBuilder/useContract";
@@ -602,7 +602,14 @@ function PanelBody({ productId, familyKey, canWriteMaster, onDraftInputsChange }
               }}
             />
           </Field>
-          <Field id="pb-packs-carton" label={onDraftInputsChange ? "Packs per master carton" : "Packs per master carton (form only — not saved here)"}>
+          <Field
+            id="pb-packs-carton"
+            label={
+              onDraftInputsChange
+                ? "Packs per master carton"
+                : "Packs per master carton (form only — not saved here)"
+            }
+          >
             <Input
               id="pb-packs-carton"
               inputMode="numeric"

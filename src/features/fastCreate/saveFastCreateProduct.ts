@@ -1,4 +1,3 @@
-import { cartonCountForPack } from "@/features/productBuilder/archetypes";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
 import {
   readIntakeBarcode,
@@ -16,6 +15,7 @@ import {
   assertStructuredSkuForSave,
   skuPackagingSegment,
 } from "@/features/productAuthority/skuGuard";
+import { cartonCountForPack } from "@/features/productBuilder/archetypes";
 import { withProductBuilder } from "@/features/productBuilder/buildProductBuilderPayload";
 import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";

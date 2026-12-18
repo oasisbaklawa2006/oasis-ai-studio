@@ -26,9 +26,12 @@ export function readBuilderDraft(payload: unknown): BuilderDraftInputs {
   const count = object(draft.packing).packs_per_master_carton;
   const modes = object(draft.product_builder).storage_modes;
   return {
-    cartonCount: typeof count === "number" && Number.isSafeInteger(count) && count > 0 ? String(count) : "",
+    cartonCount:
+      typeof count === "number" && Number.isSafeInteger(count) && count > 0 ? String(count) : "",
     storageModes: Array.isArray(modes)
-      ? modes.filter((mode): mode is string => mode === "ambient" || mode === "chilled" || mode === "frozen")
+      ? modes.filter(
+          (mode): mode is string => mode === "ambient" || mode === "chilled" || mode === "frozen",
+        )
       : undefined,
   };
 }
