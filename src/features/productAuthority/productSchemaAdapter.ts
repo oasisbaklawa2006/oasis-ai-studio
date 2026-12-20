@@ -16,10 +16,6 @@ import {
   LIVE_PRODUCTS_PRICING_EXCLUDED_COLUMNS,
   LIVE_PRODUCTS_PRICING_FORM_KEYS,
 } from "@/features/productAuthority/liveProductsSchema";
-import {
-  composeNotesWithPending,
-  splitPendingFromNotes,
-} from "@/features/productAuthority/pendingClassification";
 import { isV12FamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   deriveCbmFromCm,
@@ -34,6 +30,10 @@ import {
 } from "@/features/productTruth/productFactualCompositionCanonical";
 import type { Database } from "@/integrations/supabase/types";
 import { formatSupabaseDiagnostic } from "@/lib/supabase/diagnostics";
+import {
+  composeOperationalNotesEmbeds,
+  splitOperationalNotesEmbeds,
+} from "./operationalNotesCompose";
 
 export {
   CHANNEL_PRICING_BASIS_FORM_FIELD_KEYS,
@@ -483,7 +483,15 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
     customization_caution: form.customization_caution ?? null,
     bom_required: toBool(form.bom_required, false),
     pricing_notes: form.pricing_notes ?? null,
-    operational_notes: composeNotesWithPending(form.operational_notes, form.classification_review),
+    operational_notes: composeOperationalNotesEmbeds({
+      notes: form.operational_notes,
+      classification_review: form.classification_review,
+      pa_visual_sop: form.pa_visual_sop,
+      sop_identity: {
+        sku: form.sku,
+        product_id: form.id ?? form.product_id,
+      },
+    }),
     ...(isV12FamilyKey(form.product_family) ? { product_family: form.product_family } : {}),
     material_type: form.material_type ?? form.material ?? null,
     color_finish_notes: form.color_finish_notes ?? null,
@@ -576,8 +584,12 @@ export function dbRowToProductForm(
       return { carton_l_cm: c.l, carton_w_cm: c.w, carton_h_cm: c.h };
     })(),
     ...(() => {
-      const split = splitPendingFromNotes(data.operational_notes);
-      return { operational_notes: split.notes, classification_review: split.review };
+      const split = splitOperationalNotesEmbeds(data.operational_notes);
+      return {
+        operational_notes: split.notes,
+        classification_review: split.classification_review,
+        pa_visual_sop: split.pa_visual_sop,
+      };
     })(),
     cbm: toBlank(data.cbm),
     // Factual composition fields loaded via canonical adapter (Point 34)
