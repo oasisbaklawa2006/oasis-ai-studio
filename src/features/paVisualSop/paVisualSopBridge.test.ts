@@ -7,6 +7,20 @@ import {
 } from "./paVisualSopBridge";
 
 describe("P&A visual SOP bridge", () => {
+  it("finds a valid SOP after malformed markers and preserves the malformed text", () => {
+    const malformed = "Human note\n[[pa-visual-sop-v1:{not-json}]]";
+    const payload = parsePaVisualSopPayload({
+      sku: "OAS-VALID",
+      product_id: "pid-valid",
+      slots: [{ key: "empty_box", image_url: "https://cdn.test/image?ref=]]" }],
+    });
+    const split = splitPaVisualSopFromNotes(
+      `${malformed}\n\n[[pa-visual-sop-v1:${JSON.stringify(payload)}]]`,
+    );
+    expect(split.notes).toBe(malformed);
+    expect(split.paVisualSop).toEqual(payload);
+  });
+
   it("round-trips when a slot URL contains ]]", () => {
     const trickyUrl = "https://cdn.test/image.jpg?ref=]]";
     const payload = parsePaVisualSopPayload({
