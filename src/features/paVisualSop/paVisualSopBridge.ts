@@ -125,19 +125,23 @@ export function splitPaVisualSopFromNotes(notes: unknown): {
   paVisualSop: PaVisualSopPayload | null;
 } {
   const text = String(notes ?? "");
-  const idx = text.indexOf(PA_VISUAL_SOP_MARKER);
-  if (idx < 0) return { notes: text, paVisualSop: null };
-  const jsonStart = idx + PA_VISUAL_SOP_MARKER.length;
-  const end = findPaVisualSopMarkerClose(text, jsonStart);
-  if (end === null) return { notes: text, paVisualSop: null };
-  const json = text.slice(jsonStart, end);
-  try {
-    const paVisualSop = parsePaVisualSopPayload(JSON.parse(json));
-    const rest = (text.slice(0, idx) + text.slice(end + 2)).trim();
-    return { notes: rest, paVisualSop };
-  } catch {
-    return { notes: text, paVisualSop: null };
+  let idx = text.indexOf(PA_VISUAL_SOP_MARKER);
+  while (idx >= 0) {
+    const jsonStart = idx + PA_VISUAL_SOP_MARKER.length;
+    const end = findPaVisualSopMarkerClose(text, jsonStart);
+    if (end !== null) {
+      const json = text.slice(jsonStart, end);
+      try {
+        const paVisualSop = parsePaVisualSopPayload(JSON.parse(json));
+        const rest = (text.slice(0, idx) + text.slice(end + 2)).trim();
+        return { notes: rest, paVisualSop };
+      } catch {
+        // Preserve this marker and continue looking for a valid one.
+      }
+    }
+    idx = text.indexOf(PA_VISUAL_SOP_MARKER, jsonStart);
   }
+  return { notes: text, paVisualSop: null };
 }
 
 /** Build Central-facing JSON (stable keys for P&A TV / handheld). */
