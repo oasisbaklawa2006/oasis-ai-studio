@@ -24,6 +24,8 @@ it("uses Inter at the approved weights in CSS and Tailwind", () => {
 it("defines every approved Quiet Arabian Luxury olive/earth token", () => {
   for (const color of [
     "#FAF8F5",
+    "#FAF7F2",
+    "#FFFFFF",
     "#FFFDF8",
     "#F4F3EE",
     "#FEFAE0",

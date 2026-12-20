@@ -23,6 +23,7 @@ import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
 import { ProductReadinessStrip } from "@/components/ProductReadinessStrip";
+import { PaVisualSopPanel } from "@/components/paVisualSop/PaVisualSopPanel";
 import { ProductBuilderPanel } from "@/components/productBuilder/ProductBuilderPanel";
 import { ReadinessBar } from "@/components/ReadinessBar";
 import { SkuBuilder } from "@/components/SkuBuilder";
@@ -124,7 +125,11 @@ import { isProductSaveShortcut } from "@/features/productAuthority/productEditor
 import {
   isAdvancedProductEditTab,
   resolveProductEditTab,
+  type ProductEditTab,
 } from "@/features/productAuthority/productEditTabs";
+import { validateProductEditStep } from "@/features/productAuthority/productEditStepValidation";
+import { HERO_STUDIO_CAPTURE_CONTRACT } from "@/features/mediaReadiness/heroStudioCaptureContract";
+import type { PaVisualSopPayload } from "@/features/paVisualSop/paVisualSopBridge";
 import {
   applyFamilyChoice,
   familyByKey,
@@ -394,6 +399,7 @@ const empty: Record<string, unknown> = {
   bom_required: false,
   pricing_notes: "",
   operational_notes: "",
+  pa_visual_sop: null,
   frozen_shelf_life_days: "",
   post_processing_shelf_life_days: "",
   temperature_requirement: "",
@@ -2517,6 +2523,12 @@ const ProductEdit = () => {
           <Tabs
             value={tab}
             onValueChange={(value) => {
+              const leaving = tab as ProductEditTab;
+              const gate = validateProductEditStep(leaving, form);
+              if (!gate.ok && primarySections.some((s) => s.value === leaving)) {
+                toast.error(gate.issues[0]?.message ?? "Complete this step before continuing.");
+                return;
+              }
               startTransition(() => setTab(value));
             }}
           >
@@ -2602,7 +2614,7 @@ const ProductEdit = () => {
             <TabsContent
               value="identity"
               forceMount
-              className="space-y-6 data-[state=inactive]:hidden"
+              className="product-edit-step-panel space-y-6 data-[state=inactive]:hidden"
             >
               <div className="card-elevated p-6 grid sm:grid-cols-2 gap-4">
                 <Field target="product-name" label="Product Name *">
@@ -2819,7 +2831,7 @@ const ProductEdit = () => {
               />
             </TabsContent>
 
-            <TabsContent value="uom" className="space-y-6">
+            <TabsContent value="uom" className="product-edit-step-panel space-y-6">
               <div className="card-elevated p-6 space-y-5">
                 <div>
                   <h3 className="font-display text-xl mb-1">Unit of measure</h3>
@@ -3275,7 +3287,8 @@ const ProductEdit = () => {
             </TabsContent>
 
             {!isNew && (
-              <TabsContent value="media" className="space-y-6">
+              <TabsContent value="media" className="product-edit-step-panel space-y-6">
+                <p className="type-meta text-muted-foreground">{HERO_STUDIO_CAPTURE_CONTRACT.summary}</p>
                 <div id="hero" tabIndex={-1}>
                   <ProductMediaUploader
                     productId={savedProductId}
@@ -3287,6 +3300,12 @@ const ProductEdit = () => {
                     })}
                   />
                 </div>
+                <PaVisualSopPanel
+                  sku={String(form.sku ?? "")}
+                  productId={savedProductId}
+                  value={(form.pa_visual_sop as PaVisualSopPayload | null) ?? null}
+                  onChange={(next) => set("pa_visual_sop", next)}
+                />
               </TabsContent>
             )}
 
@@ -3430,7 +3449,7 @@ const ProductEdit = () => {
               </TabsContent>
             )}
 
-            <TabsContent value="dimensions" className="space-y-6">
+            <TabsContent value="dimensions" className="product-edit-step-panel space-y-6">
               <div className="card-elevated p-6 space-y-5">
                 <div>
                   <h3 className="font-display text-xl mb-1">Carton / Master Carton logic</h3>

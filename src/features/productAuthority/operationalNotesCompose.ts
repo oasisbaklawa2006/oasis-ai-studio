@@ -1,0 +1,45 @@
+import {
+  composeNotesWithPending,
+  splitPendingFromNotes,
+  type ClassificationReviewGroup,
+} from "./pendingClassification";
+import {
+  PA_VISUAL_SOP_MARKER,
+  parsePaVisualSopPayload,
+  splitPaVisualSopFromNotes,
+  type PaVisualSopPayload,
+} from "@/features/paVisualSop/paVisualSopBridge";
+
+export type OperationalNotesEmbeds = {
+  notes: string;
+  classification_review: ClassificationReviewGroup;
+  pa_visual_sop: PaVisualSopPayload | null;
+};
+
+/** Split human notes from governed embed markers (classification review + P&A visual SOP). */
+export function splitOperationalNotesEmbeds(notes: unknown): OperationalNotesEmbeds {
+  const withoutPa = splitPaVisualSopFromNotes(notes);
+  const withoutClassification = splitPendingFromNotes(withoutPa.notes);
+  return {
+    notes: withoutClassification.notes,
+    classification_review: withoutClassification.review,
+    pa_visual_sop: withoutPa.paVisualSop,
+  };
+}
+
+export function composeOperationalNotesEmbeds(input: {
+  notes: unknown;
+  classification_review: unknown;
+  pa_visual_sop: unknown;
+}): string | null {
+  const withClassification = composeNotesWithPending(input.notes, input.classification_review) ?? "";
+  const withoutPa = splitPaVisualSopFromNotes(withClassification).notes;
+  const sop = parsePaVisualSopPayload(input.pa_visual_sop);
+  const hasSop = sop.slots.some((slot) => slot.image_url);
+  const parts = [withoutPa.trim()];
+  if (hasSop) {
+    parts.push(`${PA_VISUAL_SOP_MARKER}${JSON.stringify(sop)}]]`);
+  }
+  const out = parts.filter(Boolean).join("\n\n");
+  return out || null;
+}

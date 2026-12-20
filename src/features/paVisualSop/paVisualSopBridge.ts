@@ -1,0 +1,125 @@
+/**
+ * P&A Visual SOP bridge — serialises governed reference slots on each SKU so
+ * Oasis-Baklawa-Central P&A TV / handheld surfaces can render stage imagery and
+ * bilingual step labels without a Core migration (embedded in operational_notes).
+ */
+export const PA_VISUAL_SOP_MARKER = "[[pa-visual-sop-v1:";
+
+export const PA_VISUAL_SOP_SLOT_KEYS = [
+  "empty_box",
+  "arrangement",
+  "finished_unit",
+  "customisation_artwork",
+  "label_placement",
+  "master_carton",
+] as const;
+
+export type PaVisualSopSlotKey = (typeof PA_VISUAL_SOP_SLOT_KEYS)[number];
+
+export type PaVisualSopSlot = {
+  key: PaVisualSopSlotKey;
+  image_url: string | null;
+};
+
+export type PaVisualSopPayload = {
+  schema: "pa_visual_sop_v1";
+  sku: string | null;
+  product_id: string | null;
+  slots: PaVisualSopSlot[];
+};
+
+export const PA_VISUAL_SOP_SLOT_LABELS: Record<
+  PaVisualSopSlotKey,
+  { en: string; hi: string }
+> = {
+  empty_box: { en: "Empty box", hi: "खाली डिब्बा" },
+  arrangement: { en: "Arrangement", hi: "व्यवस्था" },
+  finished_unit: { en: "Finished unit", hi: "तैयार यूनिट" },
+  customisation_artwork: { en: "Customisation artwork", hi: "कस्टम आर्टवर्क" },
+  label_placement: { en: "Label placement", hi: "लेबल की जगह" },
+  master_carton: { en: "Master carton", hi: "मास्टर कार्टन" },
+};
+
+function emptyPayload(): PaVisualSopPayload {
+  return {
+    schema: "pa_visual_sop_v1",
+    sku: null,
+    product_id: null,
+    slots: PA_VISUAL_SOP_SLOT_KEYS.map((key) => ({ key, image_url: null })),
+  };
+}
+
+export function parsePaVisualSopPayload(raw: unknown): PaVisualSopPayload {
+  const base = emptyPayload();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const item = raw as Record<string, unknown>;
+  const slotsRaw = Array.isArray(item.slots) ? item.slots : [];
+  const byKey = new Map<PaVisualSopSlotKey, string | null>();
+  for (const entry of slotsRaw) {
+    if (!entry || typeof entry !== "object") continue;
+    const key = (entry as { key?: unknown }).key;
+    if (typeof key !== "string" || !(PA_VISUAL_SOP_SLOT_KEYS as readonly string[]).includes(key)) {
+      continue;
+    }
+    const url = (entry as { image_url?: unknown }).image_url;
+    byKey.set(
+      key as PaVisualSopSlotKey,
+      typeof url === "string" && url.trim() ? url.trim() : null,
+    );
+  }
+  return {
+    schema: "pa_visual_sop_v1",
+    sku: typeof item.sku === "string" ? item.sku : null,
+    product_id: typeof item.product_id === "string" ? item.product_id : null,
+    slots: PA_VISUAL_SOP_SLOT_KEYS.map((key) => ({
+      key,
+      image_url: byKey.get(key) ?? null,
+    })),
+  };
+}
+
+export function splitPaVisualSopFromNotes(notes: unknown): {
+  notes: string;
+  paVisualSop: PaVisualSopPayload | null;
+} {
+  const text = String(notes ?? "");
+  const idx = text.indexOf(PA_VISUAL_SOP_MARKER);
+  if (idx < 0) return { notes: text, paVisualSop: null };
+  const end = text.indexOf("]]", idx);
+  const json = end > idx ? text.slice(idx + PA_VISUAL_SOP_MARKER.length, end) : "";
+  let paVisualSop: PaVisualSopPayload | null = null;
+  try {
+    paVisualSop = parsePaVisualSopPayload(JSON.parse(json));
+  } catch {
+    paVisualSop = null;
+  }
+  const rest = (text.slice(0, idx) + (end > idx ? text.slice(end + 2) : "")).trim();
+  return { notes: rest, paVisualSop };
+}
+
+/** Build Central-facing JSON (stable keys for P&A TV / handheld). */
+export function buildPaVisualSopCentralExport(
+  payload: PaVisualSopPayload,
+): {
+  schema: string;
+  sku: string | null;
+  product_id: string | null;
+  stages: Array<{
+    key: PaVisualSopSlotKey;
+    label_en: string;
+    label_hi: string;
+    image_url: string | null;
+  }>;
+} {
+  return {
+    schema: payload.schema,
+    sku: payload.sku,
+    product_id: payload.product_id,
+    stages: payload.slots.map((slot) => ({
+      key: slot.key,
+      label_en: PA_VISUAL_SOP_SLOT_LABELS[slot.key].en,
+      label_hi: PA_VISUAL_SOP_SLOT_LABELS[slot.key].hi,
+      image_url: slot.image_url,
+    })),
+  };
+}
