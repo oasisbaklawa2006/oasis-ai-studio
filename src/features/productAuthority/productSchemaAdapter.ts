@@ -16,7 +16,6 @@ import {
   LIVE_PRODUCTS_PRICING_EXCLUDED_COLUMNS,
   LIVE_PRODUCTS_PRICING_FORM_KEYS,
 } from "@/features/productAuthority/liveProductsSchema";
-import { composeOperationalNotesEmbeds, splitOperationalNotesEmbeds } from "./operationalNotesCompose";
 import { isV12FamilyKey } from "@/features/productAuthority/productFamilies";
 import {
   deriveCbmFromCm,
@@ -31,6 +30,10 @@ import {
 } from "@/features/productTruth/productFactualCompositionCanonical";
 import type { Database } from "@/integrations/supabase/types";
 import { formatSupabaseDiagnostic } from "@/lib/supabase/diagnostics";
+import {
+  composeOperationalNotesEmbeds,
+  splitOperationalNotesEmbeds,
+} from "./operationalNotesCompose";
 
 export {
   CHANNEL_PRICING_BASIS_FORM_FIELD_KEYS,

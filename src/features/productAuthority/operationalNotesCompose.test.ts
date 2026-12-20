@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { composeOperationalNotesEmbeds, splitOperationalNotesEmbeds } from "./operationalNotesCompose";
+import {
+  composeOperationalNotesEmbeds,
+  splitOperationalNotesEmbeds,
+} from "./operationalNotesCompose";
 
 describe("operational notes embed composition", () => {
   it("preserves classification review and P&A SOP markers independently", () => {
     const composed = composeOperationalNotesEmbeds({
       notes: "Human ops note",
       classification_review: {
-        pending: [{ field: "storage_type", label: "Ambient+", requested_at: "t", status: "pending_review" }],
+        pending: [
+          { field: "storage_type", label: "Ambient+", requested_at: "t", status: "pending_review" },
+        ],
       },
       pa_visual_sop: {
         schema: "pa_visual_sop_v1",

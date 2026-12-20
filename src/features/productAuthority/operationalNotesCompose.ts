@@ -1,14 +1,14 @@
 import {
-  composeNotesWithPending,
-  splitPendingFromNotes,
-  type ClassificationReviewGroup,
-} from "./pendingClassification";
-import {
   PA_VISUAL_SOP_MARKER,
+  type PaVisualSopPayload,
   parsePaVisualSopPayload,
   splitPaVisualSopFromNotes,
-  type PaVisualSopPayload,
 } from "@/features/paVisualSop/paVisualSopBridge";
+import {
+  type ClassificationReviewGroup,
+  composeNotesWithPending,
+  splitPendingFromNotes,
+} from "./pendingClassification";
 
 export type OperationalNotesEmbeds = {
   notes: string;
@@ -32,7 +32,8 @@ export function composeOperationalNotesEmbeds(input: {
   classification_review: unknown;
   pa_visual_sop: unknown;
 }): string | null {
-  const withClassification = composeNotesWithPending(input.notes, input.classification_review) ?? "";
+  const withClassification =
+    composeNotesWithPending(input.notes, input.classification_review) ?? "";
   const withoutPa = splitPaVisualSopFromNotes(withClassification).notes;
   const sop = parsePaVisualSopPayload(input.pa_visual_sop);
   const hasSop = sop.slots.some((slot) => slot.image_url);

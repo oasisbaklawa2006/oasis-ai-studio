@@ -1,6 +1,6 @@
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import {
   PA_VISUAL_SOP_SLOT_KEYS,
   PA_VISUAL_SOP_SLOT_LABELS,
@@ -15,7 +15,11 @@ type Props = {
   onChange: (next: PaVisualSopPayload) => void;
 };
 
-function normaliseValue(value: PaVisualSopPayload | null, sku: string, productId: string | null): PaVisualSopPayload {
+function normaliseValue(
+  value: PaVisualSopPayload | null,
+  sku: string,
+  productId: string | null,
+): PaVisualSopPayload {
   if (value?.schema === "pa_visual_sop_v1") {
     return { ...value, sku: sku || value.sku, product_id: productId ?? value.product_id };
   }
@@ -49,7 +53,10 @@ export function PaVisualSopPanel({ sku, productId, value, onChange }: Props) {
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         {PA_VISUAL_SOP_SLOT_KEYS.map((key) => {
-          const slot = payload.slots.find((s) => s.key === key)!;
+          const slot = payload.slots.find((s) => s.key === key) ?? {
+            key,
+            image_url: null,
+          };
           const labels = PA_VISUAL_SOP_SLOT_LABELS[key];
           return (
             <div key={key} className="rounded-lg border border-border/60 p-3 space-y-2 bg-card">

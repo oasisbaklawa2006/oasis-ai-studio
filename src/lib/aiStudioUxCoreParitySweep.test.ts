@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { STUDIO_PERMISSIONS } from "@/features/studioAccess/studioAccessContract";
-import { buildPaVisualSopCentralExport, PA_VISUAL_SOP_SLOT_KEYS } from "@/features/paVisualSop/paVisualSopBridge";
 import { HERO_STUDIO_CAPTURE_CONTRACT } from "@/features/mediaReadiness/heroStudioCaptureContract";
+import {
+  buildPaVisualSopCentralExport,
+  PA_VISUAL_SOP_SLOT_KEYS,
+} from "@/features/paVisualSop/paVisualSopBridge";
+import { STUDIO_PERMISSIONS } from "@/features/studioAccess/studioAccessContract";
 
 const root = join(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -39,7 +42,9 @@ describe("AI Studio UX / design-system / Core parity sweep", () => {
     }
     expect(read("src/components/ProtectedRoute.tsx")).toMatch(/has_ai_studio_permission_v1/);
     expect(read("src/shared/auth/centralPermissions.ts")).toMatch(/can_write_product_master/);
-    expect(read("src/features/uatEvidence/readOnlyUatAuditContract.ts")).toMatch(/get_my_role_keys/);
+    expect(read("src/features/uatEvidence/readOnlyUatAuditContract.ts")).toMatch(
+      /get_my_role_keys/,
+    );
   });
 
   it("exports stable P&A stage keys for Central consumption", () => {

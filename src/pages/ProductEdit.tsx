@@ -98,6 +98,7 @@ import {
   ComplianceAiPanel,
   trackManualComplianceEdit,
 } from "@/features/compliance/ComplianceAiPanel";
+import { HERO_STUDIO_CAPTURE_CONTRACT } from "@/features/mediaReadiness/heroStudioCaptureContract";
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
   repairDirectMasterMediaRows,
@@ -108,6 +109,7 @@ import {
   labelStatusInfoLine,
   mediaGovernanceStatusLine,
 } from "@/features/mediaReadiness/mediaGovernanceDisplay";
+import type { PaVisualSopPayload } from "@/features/paVisualSop/paVisualSopBridge";
 import { cartonCbm } from "@/features/productAuthority/cartonDimensions";
 import { applyCategorySelection } from "@/features/productAuthority/categorySelection";
 import {
@@ -122,14 +124,12 @@ import { ProductVariantHierarchyPanel } from "@/features/productAuthority/panels
 import { ProductVariantRelationshipEditor } from "@/features/productAuthority/panels/ProductVariantRelationshipEditor";
 import { addPendingClassification } from "@/features/productAuthority/pendingClassification";
 import { isProductSaveShortcut } from "@/features/productAuthority/productEditorKeyboard";
+import { validateProductEditStep } from "@/features/productAuthority/productEditStepValidation";
 import {
   isAdvancedProductEditTab,
-  resolveProductEditTab,
   type ProductEditTab,
+  resolveProductEditTab,
 } from "@/features/productAuthority/productEditTabs";
-import { validateProductEditStep } from "@/features/productAuthority/productEditStepValidation";
-import { HERO_STUDIO_CAPTURE_CONTRACT } from "@/features/mediaReadiness/heroStudioCaptureContract";
-import type { PaVisualSopPayload } from "@/features/paVisualSop/paVisualSopBridge";
 import {
   applyFamilyChoice,
   familyByKey,
@@ -3288,7 +3288,9 @@ const ProductEdit = () => {
 
             {!isNew && (
               <TabsContent value="media" className="product-edit-step-panel space-y-6">
-                <p className="type-meta text-muted-foreground">{HERO_STUDIO_CAPTURE_CONTRACT.summary}</p>
+                <p className="type-meta text-muted-foreground">
+                  {HERO_STUDIO_CAPTURE_CONTRACT.summary}
+                </p>
                 <div id="hero" tabIndex={-1}>
                   <ProductMediaUploader
                     productId={savedProductId}
@@ -3947,6 +3949,7 @@ const ProductEdit = () => {
                     <Input
                       aria-label="MRP"
                       type="number"
+                      className="tabular-nums"
                       value={form.mrp ?? ""}
                       onChange={(e) => set("mrp", e.target.value)}
                     />
@@ -3955,6 +3958,7 @@ const ProductEdit = () => {
                     <Input
                       aria-label="B2B price"
                       type="number"
+                      className="tabular-nums"
                       value={form.b2b_price ?? ""}
                       onChange={(e) => set("b2b_price", e.target.value)}
                     />
@@ -3963,6 +3967,7 @@ const ProductEdit = () => {
                     <Input
                       aria-label="Export price"
                       type="number"
+                      className="tabular-nums"
                       value={form.export_price ?? ""}
                       onChange={(e) => set("export_price", e.target.value)}
                     />

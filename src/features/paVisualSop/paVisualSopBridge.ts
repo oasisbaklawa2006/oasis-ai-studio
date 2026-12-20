@@ -28,10 +28,7 @@ export type PaVisualSopPayload = {
   slots: PaVisualSopSlot[];
 };
 
-export const PA_VISUAL_SOP_SLOT_LABELS: Record<
-  PaVisualSopSlotKey,
-  { en: string; hi: string }
-> = {
+export const PA_VISUAL_SOP_SLOT_LABELS: Record<PaVisualSopSlotKey, { en: string; hi: string }> = {
   empty_box: { en: "Empty box", hi: "खाली डिब्बा" },
   arrangement: { en: "Arrangement", hi: "व्यवस्था" },
   finished_unit: { en: "Finished unit", hi: "तैयार यूनिट" },
@@ -62,10 +59,7 @@ export function parsePaVisualSopPayload(raw: unknown): PaVisualSopPayload {
       continue;
     }
     const url = (entry as { image_url?: unknown }).image_url;
-    byKey.set(
-      key as PaVisualSopSlotKey,
-      typeof url === "string" && url.trim() ? url.trim() : null,
-    );
+    byKey.set(key as PaVisualSopSlotKey, typeof url === "string" && url.trim() ? url.trim() : null);
   }
   return {
     schema: "pa_visual_sop_v1",
@@ -98,9 +92,7 @@ export function splitPaVisualSopFromNotes(notes: unknown): {
 }
 
 /** Build Central-facing JSON (stable keys for P&A TV / handheld). */
-export function buildPaVisualSopCentralExport(
-  payload: PaVisualSopPayload,
-): {
+export function buildPaVisualSopCentralExport(payload: PaVisualSopPayload): {
   schema: string;
   sku: string | null;
   product_id: string | null;
