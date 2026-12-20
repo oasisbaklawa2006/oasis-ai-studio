@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formToDbProductPayload } from "./productSchemaAdapter";
 import { splitPaVisualSopFromNotes } from "@/features/paVisualSop/paVisualSopBridge";
+import { formToDbProductPayload } from "./productSchemaAdapter";
 
 describe("product schema adapter SOP identity", () => {
   it.each([
-    { name: "existing product", id: "existing-id", product_id: "fallback-id", expected: "existing-id" },
-    { name: "duplicate with cleared id", id: null, product_id: "duplicate-id", expected: "duplicate-id" },
+    {
+      name: "existing product",
+      id: "existing-id",
+      product_id: "fallback-id",
+      expected: "existing-id",
+    },
+    {
+      name: "duplicate with cleared id",
+      id: null,
+      product_id: "duplicate-id",
+      expected: "duplicate-id",
+    },
   ])("serializes the correct product ID for $name", ({ id, product_id, expected }) => {
     const payload = formToDbProductPayload({
       id,
