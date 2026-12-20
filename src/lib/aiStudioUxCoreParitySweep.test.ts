@@ -11,12 +11,21 @@ import { STUDIO_PERMISSIONS } from "@/features/studioAccess/studioAccessContract
 
 const root = join(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+const cssWithoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("AI Studio UX / design-system / Core parity sweep", () => {
   it("keeps Quiet Arabian Luxury palette and Inter tabular numerals in theme CSS", () => {
-    const css = read("src/index.css");
-    for (const hex of ["#FAF8F5", "#FAF7F2", "#FFFFFF", "#231100", "#C5A059"]) {
-      expect(css.toUpperCase()).toContain(hex);
+    const css = cssWithoutComments(read("src/index.css"));
+    const expectedHsl: Record<string, string> = {
+      "--canvas": "36.0000 33.3333% 97.0588%",
+      "--ivory": "40.0000 42.8571% 96.4706%",
+      "--porcelain": "0 0% 100%",
+      "--text-primary": "29.1429 100.0000% 6.8627%",
+      "--gold-champagne": "39.4444 48.2143% 56.0784%",
+    };
+    for (const [prop, hsl] of Object.entries(expectedHsl)) {
+      const escaped = hsl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      expect(css).toMatch(new RegExp(`${prop}:\\s*${escaped}`));
     }
     expect(css).toContain("font-variant-numeric: tabular-nums");
     expect(css).toContain("product-edit-step-fade");

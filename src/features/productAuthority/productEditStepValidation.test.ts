@@ -12,6 +12,16 @@ describe("product edit step validation", () => {
     expect(result.issues.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("allows identity when product_type is set without category", () => {
+    const result = validateProductEditStep("identity", {
+      product_name: "Test",
+      product_class: "baklawa",
+      category: "",
+      product_type: "gift_pack",
+    });
+    expect(result.ok).toBe(true);
+  });
+
   it("requires complete L/W/H when any shipping dimension is set", () => {
     const result = validateProductEditStep("dimensions", {
       dimension_l_cm: "10",

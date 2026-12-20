@@ -1,4 +1,5 @@
 import {
+  alignPaVisualSopEnvelope,
   PA_VISUAL_SOP_MARKER,
   type PaVisualSopPayload,
   parsePaVisualSopPayload,
@@ -31,11 +32,14 @@ export function composeOperationalNotesEmbeds(input: {
   notes: unknown;
   classification_review: unknown;
   pa_visual_sop: unknown;
+  sop_identity?: { sku: unknown; product_id: unknown };
 }): string | null {
   const withClassification =
     composeNotesWithPending(input.notes, input.classification_review) ?? "";
   const withoutPa = splitPaVisualSopFromNotes(withClassification).notes;
-  const sop = parsePaVisualSopPayload(input.pa_visual_sop);
+  const sop = input.sop_identity
+    ? alignPaVisualSopEnvelope(input.pa_visual_sop, input.sop_identity)
+    : parsePaVisualSopPayload(input.pa_visual_sop);
   const hasSop = sop.slots.some((slot) => slot.image_url);
   const parts = [withoutPa.trim()];
   if (hasSop) {

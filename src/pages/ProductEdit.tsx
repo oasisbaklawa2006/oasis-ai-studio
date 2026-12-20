@@ -119,6 +119,7 @@ import {
   resolveFullEditorSavePath,
   resolveFullEditorTabState,
 } from "@/features/productAuthority/fullEditorArchitecture";
+import { composeOperationalNotesEmbeds } from "@/features/productAuthority/operationalNotesCompose";
 import { derivePackDefaults, fillBlankOnly } from "@/features/productAuthority/packDefaults";
 import { ProductVariantHierarchyPanel } from "@/features/productAuthority/panels/ProductVariantHierarchyPanel";
 import { ProductVariantRelationshipEditor } from "@/features/productAuthority/panels/ProductVariantRelationshipEditor";
@@ -2318,7 +2319,15 @@ const ProductEdit = () => {
           hamper_bom: payload.hamper_bom || [],
         },
         ops: {
-          operational_notes: payload.operational_notes,
+          operational_notes: composeOperationalNotesEmbeds({
+            notes: form.operational_notes,
+            classification_review: form.classification_review,
+            pa_visual_sop: form.pa_visual_sop,
+            sop_identity: {
+              sku: payload.sku,
+              product_id: isNew ? null : (id as string),
+            },
+          }),
           pricing_notes: payload.pricing_notes,
           material_type: payload.material_type,
           dimensions: buildDimensionsText(payload),

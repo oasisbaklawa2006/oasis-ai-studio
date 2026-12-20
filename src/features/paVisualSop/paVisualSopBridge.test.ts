@@ -7,6 +7,26 @@ import {
 } from "./paVisualSopBridge";
 
 describe("P&A visual SOP bridge", () => {
+  it("round-trips when a slot URL contains ]]", () => {
+    const trickyUrl = "https://cdn.test/image.jpg?ref=]]";
+    const payload = parsePaVisualSopPayload({
+      schema: "pa_visual_sop_v1",
+      sku: "OAS-TRICKY",
+      product_id: "pid-2",
+      slots: [{ key: "empty_box", image_url: trickyUrl }],
+    });
+    const embedded = `[[pa-visual-sop-v1:${JSON.stringify(payload)}]]`;
+    const split = splitPaVisualSopFromNotes(embedded);
+    expect(split.paVisualSop?.slots[0]?.image_url).toBe(trickyUrl);
+  });
+
+  it("preserves notes when marker JSON is invalid", () => {
+    const broken = "Human note\n[[pa-visual-sop-v1:{not-json}]]";
+    const split = splitPaVisualSopFromNotes(broken);
+    expect(split.notes).toBe(broken);
+    expect(split.paVisualSop).toBeNull();
+  });
+
   it("round-trips through operational_notes marker", () => {
     const payload = parsePaVisualSopPayload({
       schema: "pa_visual_sop_v1",

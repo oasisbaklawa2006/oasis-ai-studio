@@ -90,6 +90,36 @@ export function parsePaVisualSopPayload(raw: unknown): PaVisualSopPayload {
   };
 }
 
+/** Locate closing `]]` only after a complete JSON value (URLs may contain `]]`). */
+function findPaVisualSopMarkerClose(text: string, jsonStart: number): number | null {
+  let searchFrom = jsonStart;
+  while (searchFrom < text.length) {
+    const closeIdx = text.indexOf("]]", searchFrom);
+    if (closeIdx < 0) return null;
+    const candidate = text.slice(jsonStart, closeIdx);
+    try {
+      JSON.parse(candidate);
+      return closeIdx;
+    } catch {
+      searchFrom = closeIdx + 1;
+    }
+  }
+  return null;
+}
+
+export function alignPaVisualSopEnvelope(
+  sop: unknown,
+  identity: { sku: unknown; product_id: unknown },
+): PaVisualSopPayload {
+  const parsed = parsePaVisualSopPayload(sop);
+  const sku = String(identity.sku ?? "").trim() || null;
+  const productId =
+    typeof identity.product_id === "string" && identity.product_id.trim()
+      ? identity.product_id.trim()
+      : null;
+  return { ...parsed, sku, product_id: productId };
+}
+
 export function splitPaVisualSopFromNotes(notes: unknown): {
   notes: string;
   paVisualSop: PaVisualSopPayload | null;
@@ -97,16 +127,17 @@ export function splitPaVisualSopFromNotes(notes: unknown): {
   const text = String(notes ?? "");
   const idx = text.indexOf(PA_VISUAL_SOP_MARKER);
   if (idx < 0) return { notes: text, paVisualSop: null };
-  const end = text.indexOf("]]", idx);
-  const json = end > idx ? text.slice(idx + PA_VISUAL_SOP_MARKER.length, end) : "";
-  let paVisualSop: PaVisualSopPayload | null = null;
+  const jsonStart = idx + PA_VISUAL_SOP_MARKER.length;
+  const end = findPaVisualSopMarkerClose(text, jsonStart);
+  if (end === null) return { notes: text, paVisualSop: null };
+  const json = text.slice(jsonStart, end);
   try {
-    paVisualSop = parsePaVisualSopPayload(JSON.parse(json));
+    const paVisualSop = parsePaVisualSopPayload(JSON.parse(json));
+    const rest = (text.slice(0, idx) + text.slice(end + 2)).trim();
+    return { notes: rest, paVisualSop };
   } catch {
-    paVisualSop = null;
+    return { notes: text, paVisualSop: null };
   }
-  const rest = (text.slice(0, idx) + (end > idx ? text.slice(end + 2) : "")).trim();
-  return { notes: rest, paVisualSop };
 }
 
 /** Build Central-facing JSON (stable keys for P&A TV / handheld). */

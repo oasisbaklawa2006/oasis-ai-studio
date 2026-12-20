@@ -487,6 +487,10 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
       notes: form.operational_notes,
       classification_review: form.classification_review,
       pa_visual_sop: form.pa_visual_sop,
+      sop_identity: {
+        sku: form.sku,
+        product_id: form.id ?? form.product_id,
+      },
     }),
     ...(isV12FamilyKey(form.product_family) ? { product_family: form.product_family } : {}),
     material_type: form.material_type ?? form.material ?? null,

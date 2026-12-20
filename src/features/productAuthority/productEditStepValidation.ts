@@ -15,8 +15,13 @@ export function validateProductEditStep(
     if (!String(form.product_class ?? "").trim()) {
       issues.push({ field: "product_class", message: "Product family is required." });
     }
-    if (!String(form.category ?? "").trim()) {
-      issues.push({ field: "category", message: "Category is required." });
+    const hasCategory = Boolean(String(form.category ?? "").trim());
+    const hasProductType = Boolean(String(form.product_type ?? "").trim());
+    if (!hasCategory && !hasProductType) {
+      issues.push({
+        field: "category",
+        message: "Category or product type is required.",
+      });
     }
   }
   if (tab === "uom") {
