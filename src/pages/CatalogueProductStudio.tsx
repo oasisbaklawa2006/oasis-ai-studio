@@ -27,6 +27,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BuildMeterBar } from "@/components/BuildMeterBar";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductMediaUploader } from "@/components/ProductMediaUploader";
 import { Badge } from "@/components/ui/badge";
@@ -1654,8 +1655,8 @@ export default function CatalogueProductStudio() {
                   <CardContent className="pt-4 pb-3">
                     <div className="flex flex-wrap items-center gap-3">
                       {mediaSummary.heroUrl ? (
-                        <img
-                          src={mediaSummary.heroUrl}
+                        <MediaPreviewImage
+                          url={mediaSummary.heroUrl}
                           alt=""
                           className="h-10 w-10 rounded-md object-cover border border-border shrink-0"
                         />
