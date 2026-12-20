@@ -28,7 +28,7 @@ export type PaVisualSopPayload = {
   slots: PaVisualSopSlot[];
 };
 
-export const PA_VISUAL_SOP_SLOT_LABELS: Record<PaVisualSopSlotKey, { en: string; hi: string }> = {
+const PA_VISUAL_SOP_SLOT_LABELS_BY_KEY: Record<PaVisualSopSlotKey, { en: string; hi: string }> = {
   empty_box: { en: "Empty box", hi: "खाली डिब्बा" },
   arrangement: { en: "Arrangement", hi: "व्यवस्था" },
   finished_unit: { en: "Finished unit", hi: "तैयार यूनिट" },
@@ -36,6 +36,24 @@ export const PA_VISUAL_SOP_SLOT_LABELS: Record<PaVisualSopSlotKey, { en: string;
   label_placement: { en: "Label placement", hi: "लेबल की जगह" },
   master_carton: { en: "Master carton", hi: "मास्टर कार्टन" },
 };
+
+/** Fixed-key label lookup (avoids dynamic object indexing in UI). */
+export function paVisualSopSlotLabels(key: PaVisualSopSlotKey): { en: string; hi: string } {
+  switch (key) {
+    case "empty_box":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.empty_box;
+    case "arrangement":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.arrangement;
+    case "finished_unit":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.finished_unit;
+    case "customisation_artwork":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.customisation_artwork;
+    case "label_placement":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.label_placement;
+    case "master_carton":
+      return PA_VISUAL_SOP_SLOT_LABELS_BY_KEY.master_carton;
+  }
+}
 
 function emptyPayload(): PaVisualSopPayload {
   return {
@@ -109,8 +127,8 @@ export function buildPaVisualSopCentralExport(payload: PaVisualSopPayload): {
     product_id: payload.product_id,
     stages: payload.slots.map((slot) => ({
       key: slot.key,
-      label_en: PA_VISUAL_SOP_SLOT_LABELS[slot.key].en,
-      label_hi: PA_VISUAL_SOP_SLOT_LABELS[slot.key].hi,
+      label_en: paVisualSopSlotLabels(slot.key).en,
+      label_hi: paVisualSopSlotLabels(slot.key).hi,
       image_url: slot.image_url,
     })),
   };

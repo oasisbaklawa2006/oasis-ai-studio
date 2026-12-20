@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   PA_VISUAL_SOP_SLOT_KEYS,
-  PA_VISUAL_SOP_SLOT_LABELS,
+  paVisualSopSlotLabels,
   type PaVisualSopPayload,
   type PaVisualSopSlotKey,
 } from "@/features/paVisualSop/paVisualSopBridge";
@@ -57,7 +57,7 @@ export function PaVisualSopPanel({ sku, productId, value, onChange }: Props) {
             key,
             image_url: null,
           };
-          const labels = PA_VISUAL_SOP_SLOT_LABELS[key];
+          const labels = paVisualSopSlotLabels(key);
           return (
             <div key={key} className="rounded-lg border border-border/60 p-3 space-y-2 bg-card">
               <div>
@@ -66,7 +66,9 @@ export function PaVisualSopPanel({ sku, productId, value, onChange }: Props) {
               </div>
               <Input
                 value={slot.image_url ?? ""}
-                onChange={(e) => setSlot(key, e.target.value)}
+                onChange={(e) => {
+                  setSlot(key, e.target.value);
+                }}
                 placeholder="https://… reference image"
                 aria-label={`${labels.en} reference URL`}
               />
