@@ -23,9 +23,12 @@ describe("AI Studio UX / design-system / Core parity sweep", () => {
       "--text-primary": "29.1429 100.0000% 6.8627%",
       "--gold-champagne": "39.4444 48.2143% 56.0784%",
     };
+    const declarations = Array.from(
+      css.matchAll(/(?:^|[;{])\s*(--[\w-]+)\s*:\s*([^;{}]+)(?=;)/gm),
+      ([, property, value]) => [property, value.trim()],
+    );
     for (const [prop, hsl] of Object.entries(expectedHsl)) {
-      const escaped = hsl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      expect(css).toMatch(new RegExp(`${prop}:\\s*${escaped}`));
+      expect(declarations).toContainEqual([prop, hsl]);
     }
     expect(css).toContain("font-variant-numeric: tabular-nums");
     expect(css).toContain("product-edit-step-fade");
