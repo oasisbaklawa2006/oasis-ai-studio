@@ -687,9 +687,7 @@ const Products = () => {
                     <MediaPreviewImage
                       url={heroUrl}
                       alt={productDisplayName(p)}
-                      className={
-                        heroUrl.includes("/_pdf_pages/") ? "opacity-60" : ""
-                      }
+                      className={heroUrl.includes("/_pdf_pages/") ? "opacity-60" : ""}
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-secondary to-accent-soft/40">
