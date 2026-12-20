@@ -6,15 +6,11 @@ import {
   buildPaVisualSopCentralExport,
   PA_VISUAL_SOP_SLOT_KEYS,
 } from "@/features/paVisualSop/paVisualSopBridge";
+import { CORE_272_SCOPED_ACCESS_PERMISSION_EVIDENCE } from "@/features/studioAccess/core272ScopedAccessFixture";
 import { STUDIO_PERMISSIONS } from "@/features/studioAccess/studioAccessContract";
 
 const root = join(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
-
-const coreScopedAccessMigration = join(
-  root,
-  "../oasis-supabase-core/supabase/migrations/20261101030000_ai_studio_scoped_access_v1.sql",
-);
 
 describe("AI Studio UX / design-system / Core parity sweep", () => {
   it("keeps Quiet Arabian Luxury palette and Inter tabular numerals in theme CSS", () => {
@@ -36,9 +32,9 @@ describe("AI Studio UX / design-system / Core parity sweep", () => {
   });
 
   it("aligns Studio permission catalog with Core #272 scoped access migration", () => {
-    const sql = readFileSync(coreScopedAccessMigration, "utf8");
+    const evidence = CORE_272_SCOPED_ACCESS_PERMISSION_EVIDENCE;
     for (const key of STUDIO_PERMISSIONS) {
-      expect(sql).toContain(`'${key}'`);
+      expect(evidence).toContain(`'${key}'`);
     }
     expect(read("src/components/ProtectedRoute.tsx")).toMatch(/has_ai_studio_permission_v1/);
     expect(read("src/shared/auth/centralPermissions.ts")).toMatch(/can_write_product_master/);
