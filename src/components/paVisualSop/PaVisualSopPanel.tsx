@@ -3,9 +3,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   PA_VISUAL_SOP_SLOT_KEYS,
-  paVisualSopSlotLabels,
   type PaVisualSopPayload,
   type PaVisualSopSlotKey,
+  paVisualSopSlotLabels,
 } from "@/features/paVisualSop/paVisualSopBridge";
 
 type Props = {
