@@ -1655,11 +1655,14 @@ export default function CatalogueProductStudio() {
                   <CardContent className="pt-4 pb-3">
                     <div className="flex flex-wrap items-center gap-3">
                       {mediaSummary.heroUrl ? (
-                        <MediaPreviewImage
-                          url={mediaSummary.heroUrl}
-                          alt=""
-                          className="h-10 w-10 rounded-md object-cover border border-border shrink-0"
-                        />
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border">
+                          <MediaPreviewImage
+                            url={mediaSummary.heroUrl}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            compact
+                          />
+                        </div>
                       ) : (
                         <div className="h-10 w-10 rounded-md border border-dashed border-border flex items-center justify-center shrink-0">
                           <ImageIcon size={14} className="text-muted-foreground/40" />
