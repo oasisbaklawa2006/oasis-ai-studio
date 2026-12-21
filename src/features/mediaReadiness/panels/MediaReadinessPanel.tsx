@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, ImageIcon } from "lucide-react";
 import { useMemo } from "react";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -39,13 +40,13 @@ function SlotCard({ slot }: { slot: MediaAssetSlotStatus }) {
           status: slot.status,
         })}
       </Badge>
-      {slot.url && (
-        <img
-          src={slot.url}
+      {slot.url ? (
+        <MediaPreviewImage
+          url={slot.url}
           alt={slot.label}
           className="mt-2 h-16 w-full object-cover rounded border"
         />
-      )}
+      ) : null}
     </div>
   );
 }

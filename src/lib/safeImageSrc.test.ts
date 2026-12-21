@@ -12,6 +12,9 @@ describe("safeImageSrc", () => {
     expect(safeImageSrc("https://cdn.example.com/a%20b.jpg?token=a%2Bb&exp=123")).toBe(
       "https://cdn.example.com/a%20b.jpg?token=a%2Bb&exp=123",
     );
+    expect(safeImageSrc("https://cdn.example.com/a b.jpg?name=red box")).toBe(
+      "https://cdn.example.com/a%20b.jpg?name=red%20box",
+    );
     expect(safeImageSrc("https://cdn.example.com/o'brien.jpg")).toBe(
       "https://cdn.example.com/o'brien.jpg",
     );

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { PrivateMediaPreview } from "@/components/PrivateMediaPreview";
 import { Button } from "@/components/ui/button";
@@ -276,8 +277,8 @@ const MediaReview = () => {
                           Open video preview
                         </a>
                       ) : (
-                        <img
-                          src={previewUrl}
+                        <MediaPreviewImage
+                          url={previewUrl}
                           alt={summary.altText !== "—" ? summary.altText : "Media preview"}
                           className="w-full h-full object-cover"
                         />

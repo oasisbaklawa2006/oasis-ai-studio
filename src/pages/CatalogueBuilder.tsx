@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -791,7 +792,11 @@ export default function CatalogueBuilder() {
                           <CardContent className="p-4 flex gap-4">
                             <div className="w-16 h-16 rounded border bg-muted shrink-0 overflow-hidden">
                               {hero ? (
-                                <img src={hero} alt="" className="w-full h-full object-cover" />
+                                <MediaPreviewImage
+                                  url={hero}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
                                   No image
