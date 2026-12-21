@@ -16,12 +16,15 @@ function normalizeImageUrl(value: string): string | null {
   if (data) return `data:image/${data[1].toLowerCase()};base64,${data[2]}`;
   const blob = BLOB_IMAGE.exec(value);
   if (blob) return new URL(`blob:${blob[1]}`).href;
-  if (UNSAFE_URL_CHARS.test(value)) return null;
-  const lower = value.toLowerCase();
+  // Browsers encode literal spaces in HTTP(S) paths and queries. Keep other
+  // whitespace and HTML delimiters rejected before parsing.
+  const normalizedValue = /^https?:\/\//i.test(value) ? value.replace(/ /g, "%20") : value;
+  if (UNSAFE_URL_CHARS.test(normalizedValue)) return null;
+  const lower = normalizedValue.toLowerCase();
   const absolute = lower.startsWith("https://") || lower.startsWith("http://");
-  const relative = value.startsWith("/") && !value.startsWith("//");
+  const relative = normalizedValue.startsWith("/") && !normalizedValue.startsWith("//");
   if (!absolute && !relative) return null;
-  const parsed = absolute ? new URL(value) : new URL(value, window.location.origin);
+  const parsed = absolute ? new URL(normalizedValue) : new URL(normalizedValue, window.location.origin);
   return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
 }
 
