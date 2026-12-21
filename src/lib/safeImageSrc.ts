@@ -24,7 +24,9 @@ function normalizeImageUrl(value: string): string | null {
   const absolute = lower.startsWith("https://") || lower.startsWith("http://");
   const relative = normalizedValue.startsWith("/") && !normalizedValue.startsWith("//");
   if (!absolute && !relative) return null;
-  const parsed = absolute ? new URL(normalizedValue) : new URL(normalizedValue, window.location.origin);
+  const parsed = absolute
+    ? new URL(normalizedValue)
+    : new URL(normalizedValue, window.location.origin);
   return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
 }
 
