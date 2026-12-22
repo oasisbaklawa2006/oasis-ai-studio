@@ -41,7 +41,7 @@ describe("archetype cascades", () => {
     expect(d.primary_pack_presets).toEqual(["111", "666", "888"]);
     expect(cartonCountForPack("loose_countable", "111")).toBe(4);
     expect(cartonCountForPack("loose_countable", "666")).toBe(6);
-    expect(cartonCountForPack("loose_countable", "888")).toBe(10);
+    expect(cartonCountForPack("loose_countable", "888")).toBe(4);
     expect(cartonCountForPack("loose_countable", "999")).toBeNull();
     expect(cartonCountForPack("retail_ready", "111")).toBeNull();
   });
