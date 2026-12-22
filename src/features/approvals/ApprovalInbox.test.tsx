@@ -50,7 +50,9 @@ it("does not announce approval for Core's HTTP-success unmapped result", async (
     error: null,
     data: { ok: false, message: "Approval mapping not finalized" },
   });
-  await act(async () => root.render(renderInbox()));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   const button = Array.from(container.querySelectorAll("button")).find(
     (b) => b.textContent === "Approve",
   );
