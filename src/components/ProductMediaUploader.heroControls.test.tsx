@@ -46,7 +46,14 @@ let root: ReturnType<typeof createRoot>;
 let picked: HTMLInputElement[];
 
 const button = (label: string) =>
-  Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === label);
+  Array.from(host.querySelectorAll("button")).find((b) => `${b.textContent}`.trim() === label);
+
+// input.click() bubbles a click event; record which file input each control opens.
+host.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLInputElement && event.target.type === "file") {
+    picked.push(event.target);
+  }
+});
 
 async function render() {
   root = createRoot(host);
@@ -76,16 +83,12 @@ beforeEach(() => {
   mocks.upload.mockResolvedValue({ data: { path: "ok" }, error: null });
   mocks.submit.mockResolvedValue({ ok: true });
   picked = [];
-  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
-    this: HTMLInputElement,
-  ) {
-    picked.push(this);
-  });
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  vi.restoreAllMocks();
+  await act(async () => {
+    root.unmount();
+  });
 });
 
 describe("hero media controls", () => {
@@ -101,11 +104,17 @@ describe("hero media controls", () => {
 
   it("disables the controls while uploading, then re-enables them", async () => {
     let finish!: (value: unknown) => void;
-    mocks.upload.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    mocks.upload.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     await render();
     await choose("From gallery");
     expect(CONTROLS.map((label) => button(label)?.disabled)).toEqual([true, true, true]);
-    await act(async () => finish({ data: { path: "ok" }, error: null }));
+    await act(async () => {
+      finish({ data: { path: "ok" }, error: null });
+    });
     expect(CONTROLS.map((label) => button(label)?.disabled)).toEqual([false, false, false]);
   });
 
