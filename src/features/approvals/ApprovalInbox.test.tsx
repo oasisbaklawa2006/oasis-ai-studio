@@ -1,5 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ApprovalInbox from "./ApprovalInbox";
 import { formatPricing } from "./formatPricing";
@@ -21,6 +22,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 let container: HTMLDivElement;
 let root: Root;
+const renderInbox = () => (
+  <MemoryRouter>
+    <ApprovalInbox />
+  </MemoryRouter>
+);
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -36,7 +42,9 @@ beforeEach(() => {
   }));
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   container.remove();
 });
 it("does not announce approval for Core's HTTP-success unmapped result", async () => {
@@ -44,18 +52,24 @@ it("does not announce approval for Core's HTTP-success unmapped result", async (
     error: null,
     data: { ok: false, message: "Approval mapping not finalized" },
   });
-  await act(async () => root.render(<ApprovalInbox />));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   const button = Array.from(container.querySelectorAll("button")).find(
     (b) => b.textContent === "Approve",
   );
   expect(button).toBeDefined();
-  await act(async () => button?.click());
+  await act(async () => {
+    button?.click();
+  });
   expect(mocks.success).not.toHaveBeenCalled();
   expect(mocks.error).toHaveBeenCalledWith("Approval mapping not finalized");
 });
 it("fails closed with retry UX when one draft source fails", async () => {
   mocks.rows.mockRejectedValue(new Error("offline"));
-  await act(async () => root.render(<ApprovalInbox />));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   expect(container.textContent).toContain("Could not refresh approval inbox");
   expect(container.textContent).toContain("Retry");
   expect(
