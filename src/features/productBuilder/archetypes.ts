@@ -80,7 +80,7 @@ const DEFAULTS_BY_ARCHETYPE = new Map<ProductArchetype, ArchetypeDefaults>(
       ...BASE,
       dietary_type: "vegetarian",
       primary_pack_presets: ["111", "666", "888"],
-      carton_mapping: { "111": 4, "666": 6, "888": 4 },
+      carton_mapping: { "111": 10, "666": 6, "888": 4 },
     },
     nuts_dragees_mixes: {
       ...BASE,

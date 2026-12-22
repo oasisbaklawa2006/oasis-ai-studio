@@ -57,7 +57,7 @@ describe("product type cascade sweep (humanised matrix)", () => {
   }
 
   it("pack codes 111/666/888 cascade carton counts PASS", () => {
-    expect(cartonCountForPack("loose_countable", "111")).toBe(4);
+    expect(cartonCountForPack("loose_countable", "111")).toBe(10);
     expect(cartonCountForPack("loose_countable", "666")).toBe(6);
     expect(cartonCountForPack("loose_countable", "888")).toBe(4);
     expect(piecesForPackType("111")).toBe(4);
