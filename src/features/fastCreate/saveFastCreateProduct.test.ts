@@ -523,7 +523,7 @@ describe("Fast Create master carton counts", () => {
   it.each([
     ["111", 4],
     ["666", 6],
-    ["888", 10],
+    ["888", 4],
   ] as const)(
     "saves the master carton count for %s alongside content quantity",
     (packagingCode, count) => {
