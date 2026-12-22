@@ -2,6 +2,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react-swc";
 import { defineConfig } from "vite";
 import { writeAttestationManifest } from "./scripts/torch-attestation-manifest.ts";
+import { assertPreviewNotProduction } from "./src/lib/previewProductionGuard";
 
 let resolvedRoot = process.cwd();
 let resolvedEnv: Record<string, unknown> = {};
@@ -26,6 +27,7 @@ export default defineConfig(() => ({
         writeAttestationManifest(resolvedRoot, resolvedEnv);
       },
       configResolved(config: { root: string; env: Record<string, unknown> }) {
+        assertPreviewNotProduction(process.env.VERCEL_ENV, config.env.VITE_SUPABASE_URL);
         resolvedRoot = config.root;
         resolvedEnv = config.env;
       },
