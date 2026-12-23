@@ -119,7 +119,7 @@ async function addAlias(text: string) {
   const input = container.querySelector<HTMLInputElement>('input[placeholder="e.g. Kaju Kitta"]');
   if (!input) throw new Error("alias input is not shown");
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
+    Reflect.set(HTMLInputElement.prototype, "value", text, input);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const add = input.closest(".grid")?.querySelector("button");
