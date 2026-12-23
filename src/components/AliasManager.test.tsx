@@ -119,7 +119,8 @@ async function addAlias(text: string) {
   const input = container.querySelector<HTMLInputElement>('input[placeholder="e.g. Kaju Kitta"]');
   if (!input) throw new Error("alias input is not shown");
   await act(async () => {
-    Reflect.set(HTMLInputElement.prototype, "value", text, input);
+    // Calls the native setter, which React needs to notice the change.
+    Reflect.set(Object.getPrototypeOf(input), "value", text, input);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const add = input.closest(".grid")?.querySelector("button");
