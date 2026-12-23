@@ -172,6 +172,23 @@ describe("governed alias writes", () => {
     expect(container.textContent).toContain("Kaju Kitta");
     expect(removeButton()).toBeNull();
   });
+  it("ignores a permission answer that arrives after the roles changed", async () => {
+    mocks.order.mockResolvedValue({ data: [aliasRow], error: null });
+    let finish: (value: boolean) => void = () => {};
+    mocks.hasPermission
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue(false);
+    await render();
+    mocks.roles = ["admin"];
+    await render();
+    await act(async () => finish(true));
+    expect(removeButton()).toBeNull();
+  });
   it("sends a contributor's alias for review even when they may edit products", async () => {
     mocks.roles = ["catalogue_contributor"];
     mocks.isContributor.mockResolvedValue(true);

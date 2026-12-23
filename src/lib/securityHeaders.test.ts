@@ -22,9 +22,9 @@ describe("Vercel security headers", () => {
     expect(directive("frame-ancestors")).toBe("frame-ancestors 'none'");
   });
   it("keeps what Studio uses working: Supabase, label OCR, camera and voice capture", () => {
-    expect(directive("connect-src")).toContain("https://*.supabase.co");
+    // Catalogue PDFs fetch product photos from whatever https host an admin linked.
+    expect(directive("connect-src").split(" ")).toContain("https:");
     expect(directive("connect-src")).toContain("wss://*.supabase.co");
-    expect(directive("connect-src")).toContain("https://api.oasisbaklawa.com");
     expect(directive("worker-src")).toContain("blob:");
     expect(header("Permissions-Policy")).toContain("camera=(self)");
     expect(header("Permissions-Policy")).toContain("microphone=(self)");
