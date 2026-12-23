@@ -13,10 +13,6 @@
           "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.oasisbaklawa.com wss://api.oasisbaklawa.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
-          "key": "Strict-Transport-Security",
-          "value": "max-age=31536000"
-        },
-        {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
         },

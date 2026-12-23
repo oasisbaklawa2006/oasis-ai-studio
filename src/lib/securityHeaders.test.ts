@@ -10,7 +10,8 @@ const directive = (name: string) =>
 
 describe("Vercel security headers", () => {
   it("applies the baseline headers to every path", () => {
-    expect(header("Strict-Transport-Security")).toMatch(/^max-age=\d+/);
+    // Vercel already sends a two-year preload HSTS header; setting one here would replace it.
+    expect(header("Strict-Transport-Security")).toBe("");
     expect(header("X-Content-Type-Options")).toBe("nosniff");
     expect(header("X-Frame-Options")).toBe("DENY");
     expect(header("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
