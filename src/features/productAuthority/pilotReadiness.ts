@@ -4,6 +4,7 @@ import { type PilotInfraReport, probePilotInfra } from "./infraProbe";
 import { evaluatePilotMediaForProduct, type probeProductMediaBucket } from "./mediaReadiness";
 import { PILOT_COLLISION_HINTS } from "./pilotCollisionHints";
 import {
+  coreGramsPerPiece,
   dbRowToProductForm,
   formToDbProductPayload,
   stripUnknownProductFields,
@@ -146,14 +147,7 @@ export async function evaluatePilotSku(
     hsnCode && gstRate ? "pass" : hsnCode || gstRate ? "partial" : "fail";
   if (hsnGst !== "pass") blockedReasons.push("HSN and/or GST missing on product row");
 
-  const gramsPerPiece =
-    row?.grams_per_piece != null
-      ? Number(row.grams_per_piece)
-      : row?.weight_per_pc_grams != null
-        ? Number(row.weight_per_pc_grams)
-        : row?.approximate_piece_weight_g != null
-          ? Number(row.approximate_piece_weight_g)
-          : null;
+  const gramsPerPiece = row ? coreGramsPerPiece(row) : null;
   const piecesPerKg =
     row?.pcs_per_kg != null
       ? Number(row.pcs_per_kg)
