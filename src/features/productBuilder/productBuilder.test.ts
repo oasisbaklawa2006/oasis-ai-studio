@@ -35,13 +35,13 @@ describe("archetype cascades", () => {
     expect(archetypeFromFamily("")).toBeNull();
   });
 
-  it("loose/countable defaults: RGS, 5%, vegetarian, 111/666/888 → 4/6/10", () => {
+  it("loose/countable defaults: RGS, 5%, vegetarian, 111/666/888 → 10/6/4", () => {
     const d = archetypeDefaults("loose_countable");
     expect([d.main_department, d.gst_rate, d.dietary_type]).toEqual([STORE_RGS, "5", "vegetarian"]);
     expect(d.primary_pack_presets).toEqual(["111", "666", "888"]);
-    expect(cartonCountForPack("loose_countable", "111")).toBe(4);
+    expect(cartonCountForPack("loose_countable", "111")).toBe(10);
     expect(cartonCountForPack("loose_countable", "666")).toBe(6);
-    expect(cartonCountForPack("loose_countable", "888")).toBe(10);
+    expect(cartonCountForPack("loose_countable", "888")).toBe(4);
     expect(cartonCountForPack("loose_countable", "999")).toBeNull();
     expect(cartonCountForPack("retail_ready", "111")).toBeNull();
   });

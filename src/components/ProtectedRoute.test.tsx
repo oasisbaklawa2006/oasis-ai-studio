@@ -7,9 +7,10 @@ import { ProtectedRoute } from "./ProtectedRoute";
 const h = vi.hoisted(() => ({
   rpc: vi.fn(),
   auth: {
-    user: { id: "u1" } as { id: string } | null,
+    user: { id: "u1" } as { id: string; email?: string } | null,
     session: { access_token: "t1" },
     loading: false,
+    signOut: vi.fn(),
   },
 }));
 
@@ -91,6 +92,18 @@ describe("ProtectedRoute Core membership gate", () => {
     await mount();
     await until(() => text().includes("AI Studio access not approved"));
     expect(h.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a blocked account sign out and shows which account it is", async () => {
+    h.auth.user = { id: "u1", email: "staff@example.com" };
+    h.rpc.mockResolvedValue({ data: false, error: null });
+    await mount();
+    await until(() => text().includes("Signed in as staff@example.com"));
+    const button = [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Sign out and use another account",
+    );
+    await act(async () => button?.click());
+    expect(h.auth.signOut).toHaveBeenCalledTimes(1);
   });
 
   it("fails closed with a retry state when verification keeps failing, and never admits", async () => {

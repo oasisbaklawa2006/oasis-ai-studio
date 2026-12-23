@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -296,8 +297,8 @@ const DataCorrection = () => {
                     {needsPhoto ? (
                       <ImageIcon className="h-6 w-6 text-muted-foreground" />
                     ) : (
-                      <img
-                        src={p.image_url ?? undefined}
+                      <MediaPreviewImage
+                        url={p.image_url}
                         alt={displayName}
                         className="h-full w-full object-cover"
                       />

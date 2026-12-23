@@ -22,51 +22,49 @@ export function isAliasSchemaMismatchError(message: string | undefined): boolean
   );
 }
 
-/** Current Core alias authority has alias_text/canonical_name; no competing alias schema. */
-export function toCoreAliasInsert(
-  row: ProductAliasInsertInput,
-): Database["public"]["Tables"]["product_aliases"]["Insert"] {
-  const productId = row.product_id.trim();
-  const alias = row.alias.trim();
-  const canonicalName = row.canonical_name?.trim();
-  if (!productId || !alias || !canonicalName)
-    throw new Error(
-      "Product identity, alias and canonical product name are required. Refresh the product before saving.",
-    );
-  return { product_id: productId, alias_text: alias, canonical_name: canonicalName };
+/** Core refuses alias writes from accounts other than its admins, whatever Studio shows. */
+const CORE_ALIAS_ERRORS: Array<[code: string, message: string]> = [
+  ["ALIAS_WRITE_FORBIDDEN", "Core allows only admins to add aliases directly."],
+  [
+    "PRODUCT_ALIAS_COLLISION",
+    "This alias already belongs to another product. Remove it there before adding it here.",
+  ],
+  ["INVALID_PRODUCT_ALIAS", "Aliases must be between 1 and 160 characters."],
+  ["PRODUCT_NOT_FOUND", "Core no longer has this product. Refresh before saving."],
+  ["AUTH_REQUIRED", "Your session has expired. Sign in again before saving."],
+];
+
+function describeCoreAliasError(message: string): string {
+  return CORE_ALIAS_ERRORS.find(([code]) => message.includes(code))?.[1] ?? message;
 }
+
+/**
+ * Adds an alias through Core's audited writer. Browsers hold SELECT only on product_aliases, so a
+ * table insert is always denied. Core sets canonical_name from the product and returns the
+ * existing row when the product already has the alias.
+ */
 export async function insertProductAlias(
   client: AliasClient,
   row: ProductAliasInsertInput,
 ): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
+  const productId = row.product_id.trim();
+  const alias = row.alias.trim();
+  if (!productId || !alias) {
+    return { data: null, error: { message: "Product identity and alias are required." } };
+  }
   try {
-    const payload = toCoreAliasInsert(row);
-    const { data, error } = await client
-      .from("product_aliases")
-      .insert(payload)
-      .select("id")
-      .single();
-    return { data, error };
+    const { data, error } = await client.rpc("upsert_product_alias_governed", {
+      p_product_id: productId,
+      p_alias: alias,
+    });
+    if (error) return { data: null, error: { message: describeCoreAliasError(error.message) } };
+    if (!data?.id) {
+      return { data: null, error: { message: "Alias save could not be confirmed." } };
+    }
+    return { data: { id: data.id }, error: null };
   } catch (error) {
     return {
       data: null,
-      error: {
-        message: error instanceof Error ? error.message : "Alias save could not be confirmed.",
-      },
-    };
-  }
-}
-export async function insertProductAliases(
-  client: AliasClient,
-  rows: ProductAliasInsertInput[],
-): Promise<{ error: { message: string } | null }> {
-  if (!rows.length) return { error: null };
-  try {
-    const payload = rows.map(toCoreAliasInsert);
-    const { error } = await client.from("product_aliases").insert(payload);
-    return { error };
-  } catch (error) {
-    return {
       error: {
         message: error instanceof Error ? error.message : "Alias save could not be confirmed.",
       },

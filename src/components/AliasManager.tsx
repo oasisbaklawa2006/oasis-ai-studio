@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { draftTableMap } from "@/features/catalogueDrafts/draftTableMap";
+import { loadPendingAliasRemovals } from "@/features/catalogueDrafts/pendingAliasRemovals";
 import { governedAliasSeedsFromSource } from "@/features/governedMultilingual";
 import { GOVERNED_NAMING_PROMPT_VERSION } from "@/features/governedProductNaming";
 import {
@@ -20,19 +21,15 @@ import {
   TERM_TYPE_LABELS,
   TERM_TYPE_UI_NOTICE,
 } from "@/features/productLanguage/terms";
-import {
-  getStoredTermType,
-  removeStoredTermType,
-  setStoredTermType,
-} from "@/features/productLanguage/termTypeStorage";
+import { getStoredTermType, setStoredTermType } from "@/features/productLanguage/termTypeStorage";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { getAliasText } from "@/lib/aliasDisplay";
 import { insertProductAlias } from "@/lib/aliasSchemaAdapter";
 import type { Role } from "@/lib/permissions";
 import {
-  canSubmitDraft,
   canWriteMasterDirectly,
+  hasPermission,
   isCatalogueContributor,
 } from "@/shared/auth/centralPermissions";
 
@@ -78,10 +75,13 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   const [activeTermType, setActiveTermType] = useState<ProductLanguageTermType>("official_alias");
   const [draft, setDraft] = useState({ alias: "", language: "" });
   const [writeMode, setWriteMode] = useState<WriteMode>("readonly");
+  const [canRequestRemoval, setCanRequestRemoval] = useState(false);
+  const [pendingRemovals, setPendingRemovals] = useState<ReadonlySet<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [aliasesLoading, setAliasesLoading] = useState(true);
   const [aliasesLoadError, setAliasesLoadError] = useState<string | null>(null);
   const aliasesRequest = useRef(0);
+  const permissionRequest = useRef(0);
   const [, setTermTypeVersion] = useState(0);
 
   const officialName = productName.trim() || "—";
@@ -99,7 +99,14 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
         .order("created_at", { ascending: false });
       if (request !== aliasesRequest.current) return;
       if (error) throw new Error(error.message);
-      setItems(data ?? []);
+      const rows = data ?? [];
+      const pending = await loadPendingAliasRemovals(
+        supabase,
+        rows.map((row) => row.id),
+      );
+      if (request !== aliasesRequest.current) return;
+      setPendingRemovals(pending);
+      setItems(rows);
     } catch (error) {
       if (request !== aliasesRequest.current) return;
       setItems([]);
@@ -123,20 +130,28 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   }, [load, invalidateAliases]);
 
   useEffect(() => {
+    const request = ++permissionRequest.current;
     void (async () => {
+      // Core has no direct alias delete; every removal is a reviewed delete request.
+      const canSubmitAliasDraft = await hasPermission(draftTableMap.alias.permission);
+      if (request !== permissionRequest.current) return;
+      setCanRequestRemoval(canSubmitAliasDraft);
       const roleList = roles as Role[];
-      const hasDirect =
-        roleList.some((r) => DIRECT_ALIAS_ROLES.includes(r)) || (await canWriteMasterDirectly());
-      if (hasDirect) {
+      if (roleList.some((r) => DIRECT_ALIAS_ROLES.includes(r))) {
         setWriteMode("direct");
         return;
       }
-      if (await isCatalogueContributor()) {
-        const canSubmit = await canSubmitDraft(draftTableMap.alias.permission);
-        setWriteMode(canSubmit ? "draft" : "readonly");
+      // Checked before product authorship: Core refuses direct alias writes from contributors
+      // who are also approved product authors, but accepts their drafts.
+      const contributor = await isCatalogueContributor();
+      if (request !== permissionRequest.current) return;
+      if (contributor) {
+        setWriteMode(canSubmitAliasDraft ? "draft" : "readonly");
         return;
       }
-      setWriteMode("readonly");
+      const canWriteDirectly = await canWriteMasterDirectly();
+      if (request !== permissionRequest.current) return;
+      setWriteMode(canWriteDirectly ? "direct" : "readonly");
     })();
   }, [roles]);
 
@@ -169,14 +184,13 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
       const { data, error } = await insertProductAlias(supabase, insertPayload);
 
       if (error) {
-        if (/duplicate|unique/i.test(error.message)) continue;
         toast.error(error.message);
         return false;
       }
 
-      if (data?.id) {
-        setStoredTermType(productId, data.id, termType);
-      }
+      // Core returns the existing row when this product already has the alias.
+      if (!data || items.some((item) => item.id === data.id)) continue;
+      setStoredTermType(productId, data.id, termType);
       inserted += 1;
     }
 
@@ -314,25 +328,11 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   };
 
   const remove = async (item: Database["public"]["Tables"]["product_aliases"]["Row"]) => {
-    if (submitting || !canMutate) return;
+    if (submitting || !canMutate || !canRequestRemoval || pendingRemovals.has(item.id)) return;
     const termType = resolveTermType(productId, item);
 
     setSubmitting(true);
     try {
-      if (writeMode === "direct") {
-        const { error } = await supabase.from("product_aliases").delete().eq("id", item.id);
-        if (error) {
-          toast.error(error.message);
-          return;
-        }
-        removeStoredTermType(productId, item.id);
-        bumpTermTypes();
-        toast.success("Alias removed.");
-        await load();
-        onAliasesChange?.();
-        return;
-      }
-
       const res = await submitCatalogueDraft({
         draftType: "alias",
         operation: "delete_request",
@@ -348,6 +348,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
         toast.error(res.message);
         return;
       }
+      setPendingRemovals((current) => new Set(current).add(item.id));
       toast.success(
         "Delete request submitted for approval. This alias stays visible until review.",
       );
@@ -506,19 +507,23 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                         ))}
                       </select>
                     )}
-                    {canMutate ? (
+                    {pendingRemovals.has(item.id) ? (
+                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        Removal requested
+                      </span>
+                    ) : canMutate && canRequestRemoval ? (
                       <button
                         type="button"
                         onClick={() => remove(item)}
                         disabled={submitting}
                         className="text-muted-foreground hover:text-destructive disabled:opacity-40"
-                        aria-label={`Remove ${aliasText}`}
+                        aria-label={`Request removal of ${aliasText}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     ) : (
                       <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                        View only
+                        {canMutate ? "Super admin removes" : "View only"}
                       </span>
                     )}
                   </div>
