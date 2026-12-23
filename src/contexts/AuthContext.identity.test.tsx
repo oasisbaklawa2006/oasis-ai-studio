@@ -191,8 +191,12 @@ describe("AuthProvider sign-out", () => {
         </AuthProvider>,
       );
     });
-    await act(async () => container.querySelector("button")?.click());
-    await act(async () => root.unmount());
+    await act(async () => {
+      container.querySelector("button")?.click();
+    });
+    await act(async () => {
+      root.unmount();
+    });
   }
   it.each([
     ["returns an error", () => Promise.resolve({ error: { message: "offline" } })],
