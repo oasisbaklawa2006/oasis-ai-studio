@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { ReadinessBadge } from "@/components/ReadinessBadge";
 import { Button } from "@/components/ui/button";
@@ -683,11 +684,11 @@ const Products = () => {
               <Link to={`/products/${p.id}`} className="flex flex-col flex-1 min-w-0">
                 <div className="luxe-media relative">
                   {heroUrl ? (
-                    <img
-                      src={heroUrl}
+                    <MediaPreviewImage
+                      url={heroUrl}
                       alt={productDisplayName(p)}
-                      loading="lazy"
                       className={heroUrl.includes("/_pdf_pages/") ? "opacity-60" : ""}
+                      loading="lazy"
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-secondary to-accent-soft/40">

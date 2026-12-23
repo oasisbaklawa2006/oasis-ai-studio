@@ -2037,6 +2037,11 @@ export type Database = {
       };
       /** Core #474 scoped Product Master authoring authority — confirmed production RPC. */
       can_write_product_master: { Args: never; Returns: boolean };
+      /** Core governed alias writer — confirmed production RPC; table DML is not granted. */
+      upsert_product_alias_governed: {
+        Args: { p_product_id: string; p_alias: string };
+        Returns: Database["public"]["Tables"]["product_aliases"]["Row"];
+      };
       /** Legacy global administration probe — not Product Master write authority. */
       is_admin: { Args: never; Returns: boolean };
       is_catalogue_reviewer: { Args: never; Returns: boolean };

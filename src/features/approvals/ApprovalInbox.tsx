@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { PrivateMediaPreview } from "@/components/PrivateMediaPreview";
@@ -23,6 +24,10 @@ import {
 import { useCatalogueReviewer } from "@/hooks/useCatalogueReviewer";
 import { supabase } from "@/integrations/supabase/client";
 import type { ExtendedDatabase } from "@/integrations/supabase/types.extensions";
+import {
+  filterApprovalItemsByDraftId,
+  productBuilderDraftReceiptPath,
+} from "./draftReceiptNavigation";
 import { formatPricing } from "./formatPricing";
 import { validateReviewResult } from "./reviewResult";
 
@@ -127,6 +132,12 @@ const formatAge = (dateStr?: string | null) => {
   return `Submitted ${days} day${days === 1 ? "" : "s"} ago`;
 };
 
+const submittedTime = (item: ApprovalItem) => Date.parse(item.submitted_at ?? "") || 0;
+
+/** Each draft table loads separately, so without this a new request sits below older types. */
+const newestSubmittedFirst = (a: ApprovalItem, b: ApprovalItem) =>
+  submittedTime(b) - submittedTime(a);
+
 const NESTED_PATH_SEGMENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 const nestedRead = (payload: Record<string, unknown> | null | undefined, path: string) => {
@@ -210,6 +221,8 @@ const getDisplayReviewFlags = (payload: Record<string, unknown> | null | undefin
 
 export default function ApprovalInbox() {
   const { isReviewer, loading: reviewerLoading } = useCatalogueReviewer();
+  const [searchParams] = useSearchParams();
+  const draftIdFilter = searchParams.get("draftId");
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<ApprovalStatus>("pending_approval");
@@ -270,7 +283,7 @@ export default function ApprovalInbox() {
         });
       }
       if (sequence !== loadSequence.current) return;
-      setItems(all);
+      setItems(all.sort(newestSubmittedFirst));
       setLoadError(null);
     } catch {
       if (sequence !== loadSequence.current) return;
@@ -291,13 +304,24 @@ export default function ApprovalInbox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReviewer]);
 
+  const filteredItems = useMemo(
+    () => filterApprovalItemsByDraftId(items, draftIdFilter),
+    [draftIdFilter, items],
+  );
+
   const groupedByStatus = useMemo(() => {
     return {
-      pending_approval: items.filter((i) => i.status === "pending_approval"),
-      approved: items.filter((i) => i.status === "approved"),
-      rejected: items.filter((i) => i.status === "rejected"),
+      pending_approval: filteredItems.filter((i) => i.status === "pending_approval"),
+      approved: filteredItems.filter((i) => i.status === "approved"),
+      rejected: filteredItems.filter((i) => i.status === "rejected"),
     };
-  }, [items]);
+  }, [filteredItems]);
+
+  useEffect(() => {
+    if (!draftIdFilter || filteredItems.length === 0) return;
+    const match = filteredItems.find((i) => i.id === draftIdFilter.trim());
+    if (match) setActiveTab(match.status);
+  }, [draftIdFilter, filteredItems]);
 
   const approve = async (r: ApprovalItem) => {
     const gate = evaluateMobileApprovalAction("approve_contributor_draft", {
@@ -446,6 +470,20 @@ export default function ApprovalInbox() {
       />
 
       <div className="space-y-4">
+        {draftIdFilter ? (
+          <div className="rounded-xl border border-border/60 bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
+            Showing drafts matching draft id{" "}
+            <span className="font-mono text-foreground">{draftIdFilter}</span>
+            {filteredItems.length === 0 && !loading ? (
+              <span>
+                {" "}
+                — not visible in this inbox. Confirm status tab (pending / approved / rejected),
+                catalogue reviewer authority for your account, and that Studio points at{" "}
+                <span className="font-mono">txtvhhteyifqcgqxdtsi</span>.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {loading && <div role="status">Loading drafts…</div>}
         {loadError && (
           <div role="alert">
@@ -493,7 +531,11 @@ export default function ApprovalInbox() {
                       {r.draftType} draft · {r.operation || "update"}
                     </div>
                     <div className="text-muted-foreground">
-                      Target: {r.target_record_id || "(new)"}
+                      Draft id: <span className="font-mono text-xs">{r.id}</span>
+                    </div>
+                    <div className="text-muted-foreground">
+                      {r.draftType === "alias" ? "Target alias" : "Target product"}:{" "}
+                      {r.target_record_id || "(new)"}
                     </div>
                   </div>
 
@@ -578,12 +620,24 @@ export default function ApprovalInbox() {
                       {r.submitted_at ? new Date(r.submitted_at).toLocaleString() : "—"}
                     </div>
                     <div>
-                      <span className="font-medium text-foreground">Target:</span>{" "}
+                      <span className="font-medium text-foreground">Draft id:</span>{" "}
+                      <span className="font-mono text-xs">{r.id}</span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-foreground">Target product:</span>{" "}
                       {r.target_record_id || "(new)"}
                     </div>
                     <div>
                       <span className="font-medium text-foreground">Operation:</span>{" "}
                       {r.operation || "update"}
+                    </div>
+                    <div className="pt-1">
+                      <Link
+                        className="text-accent underline underline-offset-2"
+                        to={productBuilderDraftReceiptPath(r.id, r.target_record_id)}
+                      >
+                        Open builder draft receipt (QA carton / storage)
+                      </Link>
                     </div>
 
                     <div className="pt-2 border-t border-border/50">
@@ -600,6 +654,17 @@ export default function ApprovalInbox() {
                           </span>
                         ))}
                       </div>
+                    </div>
+                  </div>
+                ) : r.draftType === "alias" ? (
+                  <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 text-sm space-y-2">
+                    <div>
+                      <span className="font-medium text-foreground">Alias:</span>{" "}
+                      {read(r.payload, "alias_text", "alias")}
+                    </div>
+                    <div>
+                      <span className="font-medium text-foreground">Product Name:</span>{" "}
+                      {read(r.payload, "canonical_name", "product_name")}
                     </div>
                   </div>
                 ) : (

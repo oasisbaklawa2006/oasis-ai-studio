@@ -2,6 +2,7 @@ import { Camera, Image as ImageIcon, Loader2, Plus, Sparkles, Upload } from "luc
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
@@ -612,13 +613,10 @@ const Media = () => {
                     View video
                   </a>
                 ) : previewUrl ? (
-                  <img
-                    src={previewUrl}
+                  <MediaPreviewImage
+                    url={previewUrl}
                     alt={m.alt_text || "media"}
                     className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
                   />
                 ) : (
                   <span className="text-xs text-muted-foreground p-4 text-center">No preview</span>
