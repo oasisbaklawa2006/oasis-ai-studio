@@ -174,3 +174,32 @@ describe("AuthProvider binds roles to the active user identity", () => {
     }
   });
 });
+
+describe("AuthProvider sign-out", () => {
+  async function signOutWith(error: { message: string } | null) {
+    mock.signOut.mockResolvedValueOnce({ error }).mockResolvedValue({ error: null });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function SignOutButton() {
+      const { signOut } = useAuth();
+      return createElement("button", { type: "button", onClick: signOut }, "Sign out");
+    }
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <SignOutButton />
+        </AuthProvider>,
+      );
+    });
+    await act(async () => container.querySelector("button")?.click());
+    await act(async () => root.unmount());
+  }
+  it("signs out of this device when the global sign-out fails", async () => {
+    await signOutWith({ message: "offline" });
+    expect(mock.signOut.mock.calls).toEqual([[], [{ scope: "local" }]]);
+  });
+  it("signs out once when the global sign-out succeeds", async () => {
+    await signOutWith(null);
+    expect(mock.signOut).toHaveBeenCalledTimes(1);
+  });
+});

@@ -105,10 +105,10 @@ it("lists a new alias removal above older drafts of other types, by name", async
   await act(async () => {
     root.render(renderInbox());
   });
-  const text = container.textContent ?? "";
-  expect(text).toContain("Alias: Milk chocolate dragees");
-  expect(text).toContain("Older product");
-  expect(text.indexOf("new-alias")).toBeLessThan(text.indexOf("old-product"));
+  expect(container.textContent).toContain("Alias: Milk chocolate dragees");
+  expect(container.textContent).toContain("Older product");
+  const html = container.innerHTML;
+  expect(html.indexOf("new-alias")).toBeLessThan(html.indexOf("old-product"));
 });
 
 it("formats only trusted scalar pricing values", () => {

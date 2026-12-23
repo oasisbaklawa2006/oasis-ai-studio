@@ -99,8 +99,8 @@ describe("ProtectedRoute Core membership gate", () => {
     h.rpc.mockResolvedValue({ data: false, error: null });
     await mount();
     await until(() => text().includes("Signed in as staff@example.com"));
-    const button = [...(host?.querySelectorAll("button") ?? [])].find((b) =>
-      b.textContent?.includes("Sign out"),
+    const button = [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Sign out and use another account",
     );
     await act(async () => button?.click());
     expect(h.auth.signOut).toHaveBeenCalledTimes(1);
