@@ -79,6 +79,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   const [aliasesLoading, setAliasesLoading] = useState(true);
   const [aliasesLoadError, setAliasesLoadError] = useState<string | null>(null);
   const aliasesRequest = useRef(0);
+  const permissionRequest = useRef(0);
   const [, setTermTypeVersion] = useState(0);
 
   const officialName = productName.trim() || "—";
@@ -120,11 +121,11 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   }, [load, invalidateAliases]);
 
   useEffect(() => {
-    let current = true;
+    const request = ++permissionRequest.current;
     void (async () => {
       // Core has no direct alias delete; every removal is a reviewed delete request.
       const canSubmitAliasDraft = await hasPermission(draftTableMap.alias.permission);
-      if (!current) return;
+      if (request !== permissionRequest.current) return;
       setCanRequestRemoval(canSubmitAliasDraft);
       const roleList = roles as Role[];
       if (roleList.some((r) => DIRECT_ALIAS_ROLES.includes(r))) {
@@ -134,17 +135,15 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
       // Checked before product authorship: Core refuses direct alias writes from contributors
       // who are also approved product authors, but accepts their drafts.
       const contributor = await isCatalogueContributor();
-      if (!current) return;
+      if (request !== permissionRequest.current) return;
       if (contributor) {
         setWriteMode(canSubmitAliasDraft ? "draft" : "readonly");
         return;
       }
       const canWriteDirectly = await canWriteMasterDirectly();
-      if (current) setWriteMode(canWriteDirectly ? "direct" : "readonly");
+      if (request !== permissionRequest.current) return;
+      setWriteMode(canWriteDirectly ? "direct" : "readonly");
     })();
-    return () => {
-      current = false;
-    };
   }, [roles]);
 
   const canMutate =

@@ -186,7 +186,9 @@ describe("governed alias writes", () => {
     await render();
     mocks.roles = ["admin"];
     await render();
-    await act(async () => finish(true));
+    await act(async () => {
+      finish(true);
+    });
     expect(removeButton()).toBeNull();
   });
   it("sends a contributor's alias for review even when they may edit products", async () => {
