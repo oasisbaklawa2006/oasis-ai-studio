@@ -41,7 +41,7 @@ async function checkMembership(): Promise<Verdict> {
 }
 
 export const ProtectedRoute = () => {
-  const { user, session, loading } = useAuth();
+  const { user, session, loading, signOut } = useAuth();
   const userId = user?.id ?? null;
   const token = session?.access_token ?? "";
   const [verdict, setVerdict] = useState<{ userId: string; value: Verdict } | null>(null);
@@ -110,6 +110,10 @@ export const ProtectedRoute = () => {
         membership. Contact your authorized administrator. Pending, suspended, rejected and revoked
         accounts cannot enter the Studio.
       </p>
+      {user.email && <p className="text-sm text-muted-foreground">Signed in as {user.email}</p>}
+      <button type="button" className="underline text-sm" onClick={() => void signOut()}>
+        Sign out and use another account
+      </button>
     </div>
   );
 };
