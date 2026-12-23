@@ -12,6 +12,12 @@ describe("assertPreviewNotProduction", () => {
     );
   });
 
+  it("blocks a preview bound to the Production custom domain", () => {
+    expect(() => assertPreviewNotProduction("preview", "https://api.oasisbaklawa.com/")).toThrow(
+      "Production",
+    );
+  });
+
   it("allows a preview bound to UAT or with no backend", () => {
     expect(() => assertPreviewNotProduction("preview", uat)).not.toThrow();
     expect(() => assertPreviewNotProduction("preview", undefined)).not.toThrow();
