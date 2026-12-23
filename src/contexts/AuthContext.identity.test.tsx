@@ -174,3 +174,39 @@ describe("AuthProvider binds roles to the active user identity", () => {
     }
   });
 });
+
+describe("AuthProvider sign-out", () => {
+  async function signOutWith(globalSignOut: () => Promise<{ error: { message: string } | null }>) {
+    mock.signOut.mockImplementationOnce(globalSignOut).mockResolvedValue({ error: null });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function SignOutButton() {
+      const { signOut } = useAuth();
+      return createElement("button", { type: "button", onClick: signOut }, "Sign out");
+    }
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <SignOutButton />
+        </AuthProvider>,
+      );
+    });
+    await act(async () => {
+      container.querySelector("button")?.click();
+    });
+    await act(async () => {
+      root.unmount();
+    });
+  }
+  it.each([
+    ["returns an error", () => Promise.resolve({ error: { message: "offline" } })],
+    ["rejects", () => Promise.reject(new Error("lock timeout"))],
+  ])("signs out of this device when the global sign-out %s", async (_case, globalSignOut) => {
+    await signOutWith(globalSignOut);
+    expect(mock.signOut.mock.calls).toEqual([[], [{ scope: "local" }]]);
+  });
+  it("signs out once when the global sign-out succeeds", async () => {
+    await signOutWith(() => Promise.resolve({ error: null }));
+    expect(mock.signOut).toHaveBeenCalledTimes(1);
+  });
+});

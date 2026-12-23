@@ -132,6 +132,12 @@ const formatAge = (dateStr?: string | null) => {
   return `Submitted ${days} day${days === 1 ? "" : "s"} ago`;
 };
 
+const submittedTime = (item: ApprovalItem) => Date.parse(item.submitted_at ?? "") || 0;
+
+/** Each draft table loads separately, so without this a new request sits below older types. */
+const newestSubmittedFirst = (a: ApprovalItem, b: ApprovalItem) =>
+  submittedTime(b) - submittedTime(a);
+
 const NESTED_PATH_SEGMENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 const nestedRead = (payload: Record<string, unknown> | null | undefined, path: string) => {
@@ -277,7 +283,7 @@ export default function ApprovalInbox() {
         });
       }
       if (sequence !== loadSequence.current) return;
-      setItems(all);
+      setItems(all.sort(newestSubmittedFirst));
       setLoadError(null);
     } catch {
       if (sequence !== loadSequence.current) return;
@@ -528,7 +534,8 @@ export default function ApprovalInbox() {
                       Draft id: <span className="font-mono text-xs">{r.id}</span>
                     </div>
                     <div className="text-muted-foreground">
-                      Target product: {r.target_record_id || "(new)"}
+                      {r.draftType === "alias" ? "Target alias" : "Target product"}:{" "}
+                      {r.target_record_id || "(new)"}
                     </div>
                   </div>
 
@@ -647,6 +654,17 @@ export default function ApprovalInbox() {
                           </span>
                         ))}
                       </div>
+                    </div>
+                  </div>
+                ) : r.draftType === "alias" ? (
+                  <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 text-sm space-y-2">
+                    <div>
+                      <span className="font-medium text-foreground">Alias:</span>{" "}
+                      {read(r.payload, "alias_text", "alias")}
+                    </div>
+                    <div>
+                      <span className="font-medium text-foreground">Product Name:</span>{" "}
+                      {read(r.payload, "canonical_name", "product_name")}
                     </div>
                   </div>
                 ) : (

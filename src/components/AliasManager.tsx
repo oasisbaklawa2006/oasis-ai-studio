@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { draftTableMap } from "@/features/catalogueDrafts/draftTableMap";
+import { loadPendingAliasRemovals } from "@/features/catalogueDrafts/pendingAliasRemovals";
 import { governedAliasSeedsFromSource } from "@/features/governedMultilingual";
 import { GOVERNED_NAMING_PROMPT_VERSION } from "@/features/governedProductNaming";
 import {
@@ -75,6 +76,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   const [draft, setDraft] = useState({ alias: "", language: "" });
   const [writeMode, setWriteMode] = useState<WriteMode>("readonly");
   const [canRequestRemoval, setCanRequestRemoval] = useState(false);
+  const [pendingRemovals, setPendingRemovals] = useState<ReadonlySet<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [aliasesLoading, setAliasesLoading] = useState(true);
   const [aliasesLoadError, setAliasesLoadError] = useState<string | null>(null);
@@ -97,7 +99,14 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
         .order("created_at", { ascending: false });
       if (request !== aliasesRequest.current) return;
       if (error) throw new Error(error.message);
-      setItems(data ?? []);
+      const rows = data ?? [];
+      const pending = await loadPendingAliasRemovals(
+        supabase,
+        rows.map((row) => row.id),
+      );
+      if (request !== aliasesRequest.current) return;
+      setPendingRemovals(pending);
+      setItems(rows);
     } catch (error) {
       if (request !== aliasesRequest.current) return;
       setItems([]);
@@ -319,7 +328,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   };
 
   const remove = async (item: Database["public"]["Tables"]["product_aliases"]["Row"]) => {
-    if (submitting || !canMutate || !canRequestRemoval) return;
+    if (submitting || !canMutate || !canRequestRemoval || pendingRemovals.has(item.id)) return;
     const termType = resolveTermType(productId, item);
 
     setSubmitting(true);
@@ -339,6 +348,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
         toast.error(res.message);
         return;
       }
+      setPendingRemovals((current) => new Set(current).add(item.id));
       toast.success(
         "Delete request submitted for approval. This alias stays visible until review.",
       );
@@ -497,7 +507,11 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                         ))}
                       </select>
                     )}
-                    {canMutate && canRequestRemoval ? (
+                    {pendingRemovals.has(item.id) ? (
+                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        Removal requested
+                      </span>
+                    ) : canMutate && canRequestRemoval ? (
                       <button
                         type="button"
                         onClick={() => remove(item)}
