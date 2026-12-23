@@ -200,7 +200,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         bootstrapError,
         retryBootstrap,
         signOut: async () => {
-          const { error } = await supabase.auth.signOut();
+          const { error } = await supabase.auth.signOut().catch((error: unknown) => ({ error }));
           // A failed global sign-out keeps the session; `local` clears this device without the network.
           if (error) await supabase.auth.signOut({ scope: "local" });
         },
