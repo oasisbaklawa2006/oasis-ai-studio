@@ -43,12 +43,6 @@ export function setStoredTermType(
   writeMap(productId, map);
 }
 
-export function removeStoredTermType(productId: string, rowKey: string): void {
-  const map = readMap(productId);
-  delete map[rowKey];
-  writeMap(productId, map);
-}
-
 export function countStoredTermTypes(
   productId: string,
 ): Partial<Record<ProductLanguageTermType, number>> {

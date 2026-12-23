@@ -518,13 +518,29 @@ export function formToDbProductPayload(form: Record<string, unknown>): Record<st
   return payload;
 }
 
+/**
+ * Piece weight in the order Core's resolve_order_qty_to_kg reads it: a positive grams_per_piece,
+ * then the legacy weight_per_pc_grams. Saves write grams_per_piece, so reading the legacy column
+ * first would show a stale weight and write it back over the value Core uses.
+ */
+export function coreGramsPerPiece(row: Record<string, unknown>): number | null {
+  for (const value of [
+    row.grams_per_piece,
+    row.weight_per_pc_grams,
+    row.approximate_piece_weight_g,
+  ]) {
+    const grams = toNum(value);
+    if (grams !== null && grams > 0) return grams;
+  }
+  return null;
+}
+
 /** DB row → UI form (reads Studio + Central legacy column names). */
 export function dbRowToProductForm(
   data: Record<string, unknown>,
   empty: Record<string, unknown>,
 ): Record<string, unknown> {
-  const weightPerPiece =
-    data.approximate_piece_weight_g ?? data.weight_per_pc_grams ?? data.grams_per_piece;
+  const weightPerPiece = coreGramsPerPiece(data);
   const hero = data.hero_image_url ?? data.image_url ?? null;
 
   return {
