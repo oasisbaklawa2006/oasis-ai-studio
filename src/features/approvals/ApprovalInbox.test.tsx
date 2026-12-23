@@ -77,6 +77,40 @@ it("fails closed with retry UX when one draft source fails", async () => {
   ).toBeUndefined();
 });
 
+it("lists a new alias removal above older drafts of other types, by name", async () => {
+  mocks.rows.mockImplementation(async (table) => ({
+    error: null,
+    data:
+      table === "catalogue_product_drafts"
+        ? [
+            {
+              id: "old-product",
+              status: "pending_approval",
+              submitted_at: "2026-12-15T07:37:39+00:00",
+              payload: { product_name: "Older product" },
+            },
+          ]
+        : table === "catalogue_alias_drafts"
+          ? [
+              {
+                id: "new-alias",
+                status: "pending_approval",
+                operation: "delete_request",
+                submitted_at: "2026-12-23T14:41:14+00:00",
+                payload: { alias_text: "Milk chocolate dragees", canonical_name: "Test 1" },
+              },
+            ]
+          : [],
+  }));
+  await act(async () => {
+    root.render(renderInbox());
+  });
+  const text = container.textContent ?? "";
+  expect(text).toContain("Alias: Milk chocolate dragees");
+  expect(text).toContain("Older product");
+  expect(text.indexOf("new-alias")).toBeLessThan(text.indexOf("old-product"));
+});
+
 it("formats only trusted scalar pricing values", () => {
   expect(
     formatPricing({ pricing: { mrp: 125, b2b_price: " 100 ", export_price: 0, gst_rate: 5 } }),

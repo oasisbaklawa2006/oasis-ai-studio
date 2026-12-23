@@ -5,6 +5,7 @@ import { AliasManager } from "./AliasManager";
 
 const mocks = vi.hoisted(() => ({
   order: vi.fn(),
+  pendingRemovals: vi.fn(),
   notify: vi.fn(),
   roles: ["owner"],
   hasPermission: vi.fn(),
@@ -26,7 +27,10 @@ vi.mock("@/features/catalogueDrafts/draftService", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   // No insert/delete: Core grants browsers SELECT only, so a table write must fail the test.
   supabase: {
-    from: () => ({ select: () => ({ eq: () => ({ order: mocks.order }) }) }),
+    from: (table: string) =>
+      table === "catalogue_alias_drafts"
+        ? { select: () => ({ eq: () => ({ eq: () => ({ in: mocks.pendingRemovals }) }) }) }
+        : { select: () => ({ eq: () => ({ order: mocks.order }) }) },
     rpc: mocks.rpc,
   },
 }));
@@ -36,6 +40,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.clearAllMocks();
   mocks.order.mockResolvedValue({ data: [], error: null });
+  mocks.pendingRemovals.mockResolvedValue({ data: [], error: null });
   mocks.roles = ["owner"];
   mocks.hasPermission.mockResolvedValue(true);
   mocks.isContributor.mockResolvedValue(false);
@@ -164,6 +169,37 @@ describe("governed alias writes", () => {
       }),
     );
     expect(container.textContent).toContain("Kaju Kitta");
+  });
+  it("does not offer a second removal request after one is sent", async () => {
+    mocks.order.mockResolvedValue({ data: [aliasRow], error: null });
+    await render();
+    await act(async () => removeButton()?.click());
+    expect(removeButton()).toBeNull();
+    expect(container.textContent).toContain("Removal requested");
+  });
+  it("keeps removal available when the request fails", async () => {
+    mocks.order.mockResolvedValue({ data: [aliasRow], error: null });
+    mocks.submitDraft.mockResolvedValue({ ok: false, message: "Refused" });
+    await render();
+    await act(async () => removeButton()?.click());
+    expect(removeButton()).not.toBeNull();
+  });
+  it("shows a removal that was already waiting for review", async () => {
+    mocks.order.mockResolvedValue({ data: [aliasRow], error: null });
+    mocks.pendingRemovals.mockResolvedValue({
+      data: [{ target_record_id: "alias-1" }],
+      error: null,
+    });
+    await render();
+    expect(container.textContent).toContain("Kaju Kitta");
+    expect(removeButton()).toBeNull();
+    expect(container.textContent).toContain("Removal requested");
+  });
+  it("still lists aliases when pending removals cannot be read", async () => {
+    mocks.order.mockResolvedValue({ data: [aliasRow], error: null });
+    mocks.pendingRemovals.mockResolvedValue({ data: null, error: { message: "denied" } });
+    await render();
+    expect(removeButton()).not.toBeNull();
   });
   it("hides removal from admins Core would refuse", async () => {
     mocks.hasPermission.mockResolvedValue(false);
