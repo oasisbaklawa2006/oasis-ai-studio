@@ -536,16 +536,17 @@ const Media = () => {
                       multiple
                       hidden
                       onChange={(e) => {
-                        const [first, second] = Array.from(e.target.files ?? []);
+                        const files = e.currentTarget.files;
+                        const only = files?.length === 1 ? files[0] : undefined;
                         if (
                           isPhotoCleanUpEnabled() &&
-                          !second &&
-                          first?.type.startsWith("image/")
+                          form.type !== "video" &&
+                          only?.type.startsWith("image/")
                         ) {
-                          previewCameraFile(first);
+                          previewCameraFile(only);
                           e.currentTarget.value = "";
                         } else {
-                          void handleFiles(e.target.files);
+                          void handleFiles(files);
                         }
                       }}
                     />
