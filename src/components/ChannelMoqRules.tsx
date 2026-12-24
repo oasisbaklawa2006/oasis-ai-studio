@@ -10,8 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { draftTableMap } from "@/features/catalogueDrafts/draftTableMap";
+import { resolveChannelRuleWriteMode } from "@/features/productAuthority/channelRuleWriteMode";
 import { supabase } from "@/integrations/supabase/client";
-import { canSubmitDraft, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 
 const CHANNELS = [
   "retail",
@@ -412,12 +412,8 @@ export const ChannelMoqRules = ({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (await isCatalogueContributor()) {
-        const canSubmit = await canSubmitDraft(draftTableMap.moq.permission);
-        if (!cancelled) setWriteMode(canSubmit ? "draft" : "readonly");
-        return;
-      }
-      if (!cancelled) setWriteMode("readonly");
+      const mode = await resolveChannelRuleWriteMode(draftTableMap.moq.permission);
+      if (!cancelled) setWriteMode(mode);
     })();
     return () => {
       cancelled = true;
