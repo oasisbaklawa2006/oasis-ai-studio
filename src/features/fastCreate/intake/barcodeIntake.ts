@@ -61,7 +61,10 @@ export async function intakeFromBarcode(raw: string): Promise<ProductIntakeResul
   return {
     mode: "barcode",
     status: "ok",
-    message: "New barcode captured — enter the product name and review before create.",
+    message:
+      lookup.outcome === "unavailable"
+        ? "Barcode captured. Saved barcodes cannot be checked yet, so check the product is not already listed."
+        : "New barcode captured — enter the product name and review before create.",
     draftPatch: { intakeBarcode: normalized.barcode } satisfies Partial<FastCreateDraftSnapshot>,
     suggestions: [intakeFieldSuggestion("barcode", normalized.barcode, "high", "barcode_scan")],
     barcode: normalized.barcode,
