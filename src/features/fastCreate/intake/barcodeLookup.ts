@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { PRODUCTION_CAPABILITIES } from "@/lib/productionCapabilities";
 import type { ProductIntakeDuplicateHit } from "./types";
 
 export type BarcodeCatalogHit = {
@@ -11,6 +12,7 @@ export type BarcodeCatalogHit = {
 export type BarcodeCatalogLookupResult =
   | { outcome: "found"; hit: BarcodeCatalogHit }
   | { outcome: "not_found" }
+  | { outcome: "unavailable" }
   | { outcome: "error"; message: string };
 
 /**
@@ -20,6 +22,8 @@ export type BarcodeCatalogLookupResult =
 export async function lookupBarcodeInCatalog(barcode: string): Promise<BarcodeCatalogLookupResult> {
   const normalized = barcode.trim();
   if (!normalized) return { outcome: "not_found" };
+  // Production has no labels table, so no barcode can be checked against it yet.
+  if (!PRODUCTION_CAPABILITIES.labels) return { outcome: "unavailable" };
 
   const { data, error } = await supabase
     .from("labels")
