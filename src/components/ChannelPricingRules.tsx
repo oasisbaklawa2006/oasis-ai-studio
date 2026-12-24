@@ -255,7 +255,9 @@ export const ChannelPricingRules = ({
     void resolveChannelRuleWriteMode(draftTableMap.pricing.permission).then((mode) => {
       if (!request.signal.aborted) setWriteMode(mode);
     });
-    return () => request.abort();
+    return () => {
+      request.abort();
+    };
   }, [roles]);
 
   const canMutate = writeMode === "draft";
