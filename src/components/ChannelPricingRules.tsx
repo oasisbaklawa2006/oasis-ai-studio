@@ -11,12 +11,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { draftTableMap } from "@/features/catalogueDrafts/draftTableMap";
 import { resolveChannelUom } from "@/features/productAuthority/channelPricingMapper";
+import { resolveChannelRuleWriteMode } from "@/features/productAuthority/channelRuleWriteMode";
 import {
   type ChannelSeedTarget,
   seedRetailB2bMoqFromProduct,
 } from "@/features/productAuthority/seedChannelAuthority";
 import { supabase } from "@/integrations/supabase/client";
-import { canSubmitDraft, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 
 const PRICE_CHANNELS = [
   "mrp",
@@ -249,19 +249,14 @@ export const ChannelPricingRules = ({
     load();
   }, [productId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check permission when roles change; body only awaits helpers
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check permission when roles change; body only calls helpers
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (await isCatalogueContributor()) {
-        const canSubmit = await canSubmitDraft(draftTableMap.pricing.permission);
-        if (!cancelled) setWriteMode(canSubmit ? "draft" : "readonly");
-        return;
-      }
-      if (!cancelled) setWriteMode("readonly");
-    })();
+    const request = new AbortController();
+    void resolveChannelRuleWriteMode(draftTableMap.pricing.permission).then((mode) => {
+      if (!request.signal.aborted) setWriteMode(mode);
+    });
     return () => {
-      cancelled = true;
+      request.abort();
     };
   }, [roles]);
 
