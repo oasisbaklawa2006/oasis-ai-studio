@@ -32,6 +32,11 @@ import {
   mediaRowStatusLabel,
   safeDisplayableMediaUrl,
 } from "@/features/mediaWorkspace/mediaLibraryDisplay";
+import { PhotoCleanUp } from "@/features/photoCleanUp/PhotoCleanUp";
+import {
+  AI_CLEAN_UP_SOURCE,
+  isPhotoCleanUpEnabled,
+} from "@/features/photoCleanUp/photoCleanUpClient";
 import {
   formatMediaStorageError,
   insertProductMediaRow,
@@ -143,7 +148,8 @@ const Media = () => {
 
   const allowedMimeTypes = form.type === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
 
-  const handleFiles = async (files: FileList | readonly File[] | null) => {
+  /** `aiOriginal` is the real photo behind an AI-cleaned one: both are submitted, the original first. */
+  const handleFiles = async (files: FileList | readonly File[] | null, aiOriginal?: File) => {
     if (!files || files.length === 0 || !canMutate || uploading) return;
     const session = dialogSession.current;
     const isCurrent = () => mounted.current && dialogSession.current === session;
@@ -166,12 +172,20 @@ const Media = () => {
           toast.error("Select a product before submitting media for approval.");
           return;
         }
+        const items = validFiles.map((file) => ({
+          file,
+          type: form.type,
+          source: aiOriginal ? AI_CLEAN_UP_SOURCE : "upload",
+        }));
+        if (aiOriginal) items.unshift({ file: aiOriginal, type: "raw_photo", source: "upload" });
         let submitted = 0;
-        for (const file of validFiles) {
+        for (const { file, type, source } of items) {
           const path = buildStagingMediaPath(folder, file.name);
           const { error: upErr } = await uploadMediaFileToStorage(path, file);
           if (upErr) {
             toast.error(formatMediaStorageError(upErr));
+            // A cleaned photo is never submitted without its original.
+            if (aiOriginal) break;
             continue;
           }
           // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
@@ -184,12 +198,12 @@ const Media = () => {
               operationIntent: "create",
               fileUrl: null,
               storagePath: path,
-              type: form.type,
+              type,
               angle: form.angle,
               altText: form.alt_text || file.name,
               status: "raw",
-              source: "upload",
-              requestedHero: form.type === "hero_image",
+              source,
+              requestedHero: type === "hero_image",
             },
             null,
           );
@@ -202,6 +216,7 @@ const Media = () => {
             ]);
           } else {
             toast.error(res.message);
+            if (aiOriginal) break;
           }
         }
         if (submitted > 0) {
@@ -520,7 +535,19 @@ const Media = () => {
                       accept="image/*,video/*"
                       multiple
                       hidden
-                      onChange={(e) => handleFiles(e.target.files)}
+                      onChange={(e) => {
+                        const [first, second] = Array.from(e.target.files ?? []);
+                        if (
+                          isPhotoCleanUpEnabled() &&
+                          !second &&
+                          first?.type.startsWith("image/")
+                        ) {
+                          previewCameraFile(first);
+                          e.currentTarget.value = "";
+                        } else {
+                          void handleFiles(e.target.files);
+                        }
+                      }}
                     />
                     <input
                       ref={cameraRef}
@@ -541,6 +568,15 @@ const Media = () => {
                           alt="Camera capture preview"
                           className="max-h-48 w-full rounded-md object-contain"
                         />
+                        {isPhotoCleanUpEnabled() && shouldStageMediaUpload(writeMode) && (
+                          <PhotoCleanUp
+                            photo={capturedPhoto.file}
+                            photoUrl={capturedPhoto.url}
+                            productId={form.product_id}
+                            disabled={uploading}
+                            onUse={(cleaned) => void handleFiles([cleaned], capturedPhoto.file)}
+                          />
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <Button
                             type="button"

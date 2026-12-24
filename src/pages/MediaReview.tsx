@@ -28,6 +28,7 @@ import {
   type MediaSubmissionStatus,
   rejectMediaSubmission,
 } from "@/features/mediaWorkspace/mediaReviewDesk";
+import { AI_CLEAN_UP_SOURCE } from "@/features/photoCleanUp/photoCleanUpClient";
 
 const TABS: { key: MediaSubmissionStatus; label: string }[] = [
   { key: "pending_approval", label: "Awaiting approval" },
@@ -302,6 +303,11 @@ const MediaReview = () => {
                     <div>
                       <span className="font-medium">Operation:</span> {row.operation || "create"}
                     </div>
+                    {row.payload?.source === AI_CLEAN_UP_SOURCE && (
+                      <div className="font-medium">
+                        Cleaned up with AI. Compare it with the original submitted just before it.
+                      </div>
+                    )}
                     {summary.storagePath && (
                       <div className="text-xs text-muted-foreground truncate">
                         Storage: {summary.storagePath}
