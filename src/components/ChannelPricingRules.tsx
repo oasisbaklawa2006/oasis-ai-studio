@@ -249,16 +249,13 @@ export const ChannelPricingRules = ({
     load();
   }, [productId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check permission when roles change; body only awaits helpers
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check permission when roles change; body only calls helpers
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const mode = await resolveChannelRuleWriteMode(draftTableMap.pricing.permission);
-      if (!cancelled) setWriteMode(mode);
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const request = new AbortController();
+    void resolveChannelRuleWriteMode(draftTableMap.pricing.permission).then((mode) => {
+      if (!request.signal.aborted) setWriteMode(mode);
+    });
+    return () => request.abort();
   }, [roles]);
 
   const canMutate = writeMode === "draft";

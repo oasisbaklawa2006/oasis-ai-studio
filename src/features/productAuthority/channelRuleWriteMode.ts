@@ -8,13 +8,12 @@ export type ChannelRuleWriteMode = "draft" | "readonly";
  * without being a catalogue contributor, and contributors cannot read Product Master.
  * UI projection only: Core still authorizes every insert.
  */
-export async function resolveChannelRuleWriteMode(
+export function resolveChannelRuleWriteMode(
   permission: string,
   check: (permission: string) => Promise<boolean> = hasPermission,
 ): Promise<ChannelRuleWriteMode> {
-  try {
-    return (await check(permission)) ? "draft" : "readonly";
-  } catch {
-    return "readonly";
-  }
+  return Promise.resolve()
+    .then(() => check(permission))
+    .then((allowed): ChannelRuleWriteMode => (allowed ? "draft" : "readonly"))
+    .catch((): ChannelRuleWriteMode => "readonly");
 }
