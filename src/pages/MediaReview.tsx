@@ -39,6 +39,26 @@ const TABS: { key: MediaSubmissionStatus; label: string }[] = [
 /** Reviewer desk for catalogue media submissions. Access is enforced entirely by the
  * router-level `CatalogueReviewerGate` wrapping this route in App.tsx — this component
  * assumes access is already granted and only loads/displays data (#228). */
+function CleanedPhotoOriginal({ original }: { original?: MediaSubmissionRow }) {
+  return (
+    <div className="space-y-2">
+      <div className="font-medium">Cleaned up with AI. Compare it with its original.</div>
+      {!original ? (
+        <div className="text-destructive">
+          Its original submission was not found. Do not approve without it.
+        </div>
+      ) : original.status === "pending_approval" && isStagedPromotionCandidate(original.payload) ? (
+        <PrivateMediaPreview draftId={original.id} payload={original.payload} />
+      ) : (
+        <div>
+          Original: {mediaSubmissionStatusLabel(original.status)},{" "}
+          {formatSubmissionAge(original.submitted_at)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const MediaReview = () => {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<MediaSubmissionRow[]>([]);
@@ -304,9 +324,9 @@ const MediaReview = () => {
                       <span className="font-medium">Operation:</span> {row.operation || "create"}
                     </div>
                     {row.payload?.source === AI_CLEAN_UP_SOURCE && (
-                      <div className="font-medium">
-                        Cleaned up with AI. Compare it with the original submitted just before it.
-                      </div>
+                      <CleanedPhotoOriginal
+                        original={items.find((i) => i.id === row.payload?.original_draft_id)}
+                      />
                     )}
                     {summary.storagePath && (
                       <div className="text-xs text-muted-foreground truncate">

@@ -119,3 +119,19 @@ it("keeps private staging reviewable without offering unsupported approval", asy
   expect(button("Reject")).toBeDefined();
   expect(desk.approve).not.toHaveBeenCalled();
 });
+
+it("shows each cleaned photo its own original by reference, not by submission order", async () => {
+  const cleaned = (id: string, original: string) => ({
+    id,
+    status: "pending_approval",
+    payload: { product_id: id, source: "ai_photo_cleanup", original_draft_id: original },
+  });
+  desk.fetch.mockResolvedValue([
+    cleaned("cleaned-a", "original-a"),
+    cleaned("cleaned-b", "gone"),
+    { id: "original-a", status: "approved", payload: { product_id: "original-a" } },
+  ]);
+  await render();
+  expect(container.textContent).toContain("Original: Approved");
+  expect(container.textContent).toContain("Its original submission was not found");
+});

@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-async function submitCleanedHero() {
+async function submitCleanedHero(retry = false) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Object.assign(URL, { createObjectURL: () => "blob:photo", revokeObjectURL: vi.fn() });
   const host = document.createElement("div");
@@ -73,6 +73,7 @@ async function submitCleanedHero() {
     });
     expect(mocks.upload).not.toHaveBeenCalled();
     await act(async () => button("use cleaned")?.click());
+    if (retry) await act(async () => button("use cleaned")?.click());
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -82,7 +83,7 @@ async function submitCleanedHero() {
 beforeEach(() => {
   vi.stubEnv("VITE_PRODUCT_PHOTO_AI_ENABLED", "true");
   mocks.upload.mockReset().mockResolvedValue({ data: {}, error: null });
-  mocks.submit.mockReset().mockResolvedValue({ ok: true });
+  mocks.submit.mockReset().mockResolvedValue({ ok: true, draftId: "d-original" });
 });
 
 it("submits the original first and marks the cleaned photo as AI-edited", async () => {
@@ -99,4 +100,24 @@ it("does not submit the cleaned photo when its original could not be saved", asy
   mocks.upload.mockResolvedValueOnce({ data: null, error: new Error("offline") });
   await submitCleanedHero();
   expect(mocks.submit).not.toHaveBeenCalled();
+});
+
+it("links the cleaned photo to the original submission it was made from", async () => {
+  await submitCleanedHero();
+  expect(mocks.submit.mock.calls.map(([, draft]) => draft.originalDraftId)).toEqual([
+    undefined,
+    "d-original",
+  ]);
+});
+
+it("keeps the cleaned photo for retry without submitting the original twice", async () => {
+  mocks.submit
+    .mockResolvedValueOnce({ ok: true, draftId: "d-original" })
+    .mockResolvedValueOnce({ ok: false, message: "offline" });
+  await submitCleanedHero(true);
+  expect(mocks.submit.mock.calls.map(([, draft]) => [draft.type, draft.originalDraftId])).toEqual([
+    ["raw_photo", undefined],
+    ["hero_image", "d-original"],
+    ["hero_image", "d-original"],
+  ]);
 });

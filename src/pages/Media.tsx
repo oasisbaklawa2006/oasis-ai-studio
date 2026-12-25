@@ -77,6 +77,8 @@ const Media = () => {
   const dialogSession = useRef(0);
   const mounted = useRef(false);
   const mediaLoadRequest = useRef(0);
+  // An original already submitted while its cleaned copy is still waiting to be retried.
+  const savedOriginal = useRef<{ file: File; productId: string; draftId: string } | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -177,7 +179,15 @@ const Media = () => {
           type: form.type,
           source: aiOriginal ? AI_CLEAN_UP_SOURCE : "upload",
         }));
-        if (aiOriginal) items.unshift({ file: aiOriginal, type: "raw_photo", source: "upload" });
+        const saved = savedOriginal.current;
+        let originalDraftId =
+          aiOriginal && saved?.file === aiOriginal && saved.productId === form.product_id
+            ? saved.draftId
+            : undefined;
+        if (aiOriginal && !originalDraftId) {
+          items.unshift({ file: aiOriginal, type: "raw_photo", source: "upload" });
+        }
+        let cleanedPending = Boolean(aiOriginal);
         let submitted = 0;
         for (const { file, type, source } of items) {
           const path = buildStagingMediaPath(folder, file.name);
@@ -204,11 +214,23 @@ const Media = () => {
               status: "raw",
               source,
               requestedHero: type === "hero_image",
+              originalDraftId: source === AI_CLEAN_UP_SOURCE ? originalDraftId : undefined,
             },
             null,
           );
           if (res.ok) {
             submitted += 1;
+            if (source === AI_CLEAN_UP_SOURCE) {
+              cleanedPending = false;
+              savedOriginal.current = null;
+            } else if (aiOriginal && res.draftId) {
+              originalDraftId = res.draftId;
+              savedOriginal.current = {
+                file: aiOriginal,
+                productId: form.product_id,
+                draftId: res.draftId,
+              };
+            }
             if (!isCurrent()) continue;
             setPendingNotices((prev) => [
               ...prev,
@@ -224,7 +246,8 @@ const Media = () => {
             `${submitted} media submission${submitted === 1 ? "" : "s"} uploaded and submitted for approval.`,
           );
           load();
-          if (!isCurrent()) return;
+          // A failed cleaned copy stays on screen so it can be submitted again.
+          if (!isCurrent() || cleanedPending) return;
           changeDialogOpen(false);
           setForm({
             file_url: "",
