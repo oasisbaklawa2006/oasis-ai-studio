@@ -137,4 +137,13 @@ describe("menu taxonomy", () => {
     });
     expect(payload.sku_draft.codes).toBeNull();
   });
+
+  it("treats inherited object keys as unknown categories", () => {
+    const payload = buildCategory1DraftPayload({
+      row: row("constructor"),
+      batchId: "b",
+      fileName: "f",
+    });
+    expect(payload.sku_draft.codes).toBeNull();
+  });
 });

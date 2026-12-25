@@ -26,7 +26,8 @@ const MENU_CATEGORIES: Record<string, MenuCategory> = {
 };
 
 function find(category: string | null | undefined): MenuCategory | undefined {
-  return MENU_CATEGORIES[(category ?? "").trim().toLowerCase().replace(/\s+/g, " ")];
+  const key = (category ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return Object.hasOwn(MENU_CATEGORIES, key) ? MENU_CATEGORIES[key] : undefined;
 }
 
 function packagingCode(row: Category1AuthorityRow): string {
