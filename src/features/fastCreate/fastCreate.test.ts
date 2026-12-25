@@ -6,8 +6,8 @@ import { buildHeuristicSuggestions } from "./fastCreateSuggestions";
 describe("fastCreateSuggestions", () => {
   it("applies category defaults and heuristic aliases without inventing ingredients/allergens", () => {
     const result = buildHeuristicSuggestions("Cashew Pyramid Baklawa", "baklawa");
-    expect(result.formPatch.hsn_code).toBe("19059090");
-    expect(result.formPatch.gst_rate).toBe("18");
+    expect(result.formPatch.hsn_code).toBe("21069099");
+    expect(result.formPatch.gst_rate).toBe("5");
     expect(result.formPatch.main_department).toBe("ready_goods_store");
     expect(result.formPatch.production_department).toBe("arabic_sweets");
     expect(result.formPatch.ingredients).toBeUndefined();

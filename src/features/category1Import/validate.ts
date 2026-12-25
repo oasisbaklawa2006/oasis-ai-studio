@@ -1,3 +1,4 @@
+import { withMenuTaxDefaults } from "./menuTaxonomy";
 import type { Category1AuthorityRow, ValidationIssue } from "./types";
 
 const DEPARTMENTS = new Set(["ready_goods_store", "packing_assembly", "third_party_goods_store"]);
@@ -48,6 +49,22 @@ export function validateCategory1Row(row: Category1AuthorityRow): ValidationIssu
       level: "error",
       code: "missing_category",
       message: "Category is required",
+    });
+  }
+
+  const tax = withMenuTaxDefaults(row);
+  if (!tax.hsn_code) {
+    issues.push({
+      level: "error",
+      code: "missing_hsn_code",
+      message: "HSN code is required for this category (approval refuses a product without one)",
+    });
+  }
+  if (tax.gst_rate == null) {
+    issues.push({
+      level: "warning",
+      code: "missing_gst_rate",
+      message: "GST rate missing — no B2B price can be proposed without it",
     });
   }
 
