@@ -133,5 +133,8 @@ it("shows each cleaned photo its own original by reference, not by submission or
   ]);
   await render();
   expect(container.textContent).toContain("Original: Approved");
+  expect(container.textContent).not.toContain("Product: original-a");
+  await act(async () => button("Show the original")?.click());
+  expect(container.querySelector("#media-submission-original-a")).not.toBeNull();
   expect(container.textContent).toContain("Its original submission was not found");
 });

@@ -39,7 +39,13 @@ const TABS: { key: MediaSubmissionStatus; label: string }[] = [
 /** Reviewer desk for catalogue media submissions. Access is enforced entirely by the
  * router-level `CatalogueReviewerGate` wrapping this route in App.tsx — this component
  * assumes access is already granted and only loads/displays data (#228). */
-function CleanedPhotoOriginal({ original }: { original?: MediaSubmissionRow }) {
+function CleanedPhotoOriginal({
+  original,
+  onShow,
+}: {
+  original?: MediaSubmissionRow;
+  onShow: (original: MediaSubmissionRow) => void;
+}) {
   return (
     <div className="space-y-2">
       <div className="font-medium">Cleaned up with AI. Compare it with its original.</div>
@@ -52,7 +58,10 @@ function CleanedPhotoOriginal({ original }: { original?: MediaSubmissionRow }) {
       ) : (
         <div>
           Original: {mediaSubmissionStatusLabel(original.status)},{" "}
-          {formatSubmissionAge(original.submitted_at)}
+          {formatSubmissionAge(original.submitted_at)}{" "}
+          <button type="button" className="underline" onClick={() => onShow(original)}>
+            Show the original
+          </button>
         </div>
       )}
     </div>
@@ -111,6 +120,15 @@ const MediaReview = () => {
     }),
     [items],
   );
+
+  const [shownId, setShownId] = useState<string | null>(null);
+  const showSubmission = (submission: MediaSubmissionRow) => {
+    setActiveTab(submission.status as MediaSubmissionStatus);
+    setShownId(submission.id);
+  };
+  useEffect(() => {
+    if (shownId) document.getElementById(`media-submission-${shownId}`)?.scrollIntoView?.();
+  }, [shownId]);
 
   const currentItems = useMemo(() => {
     switch (activeTab) {
@@ -264,7 +282,7 @@ const MediaReview = () => {
             const previewUrl = safeDisplayableMediaUrl(summary.fileUrl);
 
             return (
-              <div key={row.id} className="luxe-panel space-y-3">
+              <div key={row.id} id={`media-submission-${row.id}`} className="luxe-panel space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="text-sm space-y-1">
                     <div className="font-semibold text-foreground">
@@ -326,6 +344,7 @@ const MediaReview = () => {
                     {row.payload?.source === AI_CLEAN_UP_SOURCE && (
                       <CleanedPhotoOriginal
                         original={items.find((i) => i.id === row.payload?.original_draft_id)}
+                        onShow={showSubmission}
                       />
                     )}
                     {summary.storagePath && (
