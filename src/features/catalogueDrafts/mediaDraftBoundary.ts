@@ -37,6 +37,8 @@ export type MediaDraftPayloadInput = {
   status?: string | null;
   source?: string | null;
   requestedHero?: boolean;
+  /** For an AI-cleaned photo: the draft id of the real photo it was made from. */
+  originalDraftId?: string | null;
   /** Product Builder v1 (Core #727): omitted unless the operator chose one. */
   audience?: string | null;
   slotType?: string | null;
@@ -67,6 +69,7 @@ const buildMediaDraftPayload = (input: MediaDraftPayloadInput) => ({
   status: input.status ?? "raw",
   source: input.source ?? null,
   requested_hero: input.requestedHero ?? false,
+  ...(input.originalDraftId ? { original_draft_id: input.originalDraftId } : {}),
   ...buildMediaAudiencePayload({
     audience: input.audience ?? undefined,
     slot_type: input.slotType ?? undefined,
