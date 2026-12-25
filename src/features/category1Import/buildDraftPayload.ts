@@ -1,3 +1,4 @@
+import { menuSkuCodes, withMenuTaxDefaults } from "./menuTaxonomy";
 import type { Category1AuthorityRow } from "./types";
 
 function packPreview(row: Category1AuthorityRow): string | null {
@@ -15,7 +16,8 @@ export function buildCategory1DraftPayload(args: {
   fileName: string;
 }) {
   const { row, batchId, fileName } = args;
-  const payload = row;
+  const payload = withMenuTaxDefaults(row);
+  const codes = payload.sku ? null : menuSkuCodes(payload);
 
   const optionalReviewFlags = {
     sku: !payload.sku,
@@ -59,9 +61,12 @@ export function buildCategory1DraftPayload(args: {
     },
     sku_draft: {
       sku: payload.sku,
+      codes,
       note: payload.sku
         ? "Imported SKU — admin must confirm before approval."
-        : "SKU will be generated/finalized by admin during approval.",
+        : codes
+          ? "SKU is issued on approval from these codes."
+          : "SKU will be generated/finalized by admin during approval.",
     },
     uom: {
       primary_uom: payload.primary_uom,

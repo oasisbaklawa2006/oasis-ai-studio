@@ -53,6 +53,9 @@ export function detectInFileDuplicates(staged: StagedCategory1Row[]): {
   return results;
 }
 
+/** Names per query, small enough to keep the request URL short. */
+const NAME_BATCH = 50;
+
 type ExistingProduct = {
   id: string;
   sku?: string | null;
@@ -99,11 +102,12 @@ export async function detectExistingProductDuplicates(
 
   const names = [...new Set(staged.map((s) => s.row.product_name.trim()).filter(Boolean))];
 
-  for (const name of names.slice(0, 25)) {
-    const { data: byName } = await supabase
+  for (let start = 0; start < names.length; start += NAME_BATCH) {
+    const { data: byName, error } = await supabase
       .from("products")
       .select("id, sku, name, pack_size")
-      .eq("name", name);
+      .in("name", names.slice(start, start + NAME_BATCH));
+    if (error) throw new Error(`Duplicate check failed: ${error.message}`);
 
     for (const row of byName ?? []) {
       if (!existing.some((e) => e.id === row.id)) existing.push(row);
