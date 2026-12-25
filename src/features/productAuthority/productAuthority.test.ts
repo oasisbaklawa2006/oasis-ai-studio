@@ -629,7 +629,7 @@ describe("categoryPrefeed", () => {
   it("suggests HSN/GST with review flag", () => {
     const bundle = buildCategoryPrefeed("baklawa", "Baklawa");
     const hsn = bundle.fields.find((f) => f.key === "hsn_code");
-    expect(hsn?.value).toBe("19059090");
+    expect(hsn?.value).toBe("21069099");
     expect(hsn?.needsReview).toBe(true);
     expect(bundle.disclaimer).toMatch(/Suggested defaults/i);
   });
@@ -640,7 +640,7 @@ describe("categoryPrefeed", () => {
       "baklawa",
     ) as Record<string, unknown>;
     expect(out.hsn_code).toBe("9999");
-    expect(out.gst_rate).toBe("18");
+    expect(out.gst_rate).toBe("5");
   });
 });
 

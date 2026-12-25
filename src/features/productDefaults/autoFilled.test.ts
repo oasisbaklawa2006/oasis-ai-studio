@@ -5,8 +5,8 @@ describe("describeAutoFilledDefaults", () => {
   it("lists tax, UOM and storage presets for a classified line", () => {
     const fields = describeAutoFilledDefaults("baklawa");
     const byField = Object.fromEntries(fields.map((f) => [f.field, f.value]));
-    expect(byField.gst_rate).toBe("18");
-    expect(byField.hsn_code).toBe("19059090");
+    expect(byField.gst_rate).toBe("5");
+    expect(byField.hsn_code).toBe("21069099");
     expect(byField.primary_uom).toBe("kg");
     expect(byField.production_department).toBe("arabic_sweets");
   });

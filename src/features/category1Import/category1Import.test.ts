@@ -95,3 +95,55 @@ describe("category1Import", () => {
     expect(payload.identity.product_name).toBe("Test");
   });
 });
+
+describe("menu taxonomy", () => {
+  const row = (category: string, extra: Record<string, string> = {}) =>
+    mapRawRowToCategory1(
+      { product_name: "Test", category, primary_uom: "kg", ...extra },
+      1,
+      "menu.csv",
+    );
+
+  it("sends SKU codes and the confirmed sweets tax", () => {
+    const payload = buildCategory1DraftPayload({
+      row: row("Arabic Sweets"),
+      batchId: "b",
+      fileName: "f",
+    });
+    expect(payload.sku_draft.codes).toEqual({
+      division_code: "AS",
+      category_code: "BKL",
+      subcategory_code: "ASS",
+      packaging_code: "BULK",
+    });
+    expect(payload.pricing).toMatchObject({ hsn: "21069099", gst_rate: 5 });
+  });
+
+  it("does not guess tax for other categories", () => {
+    const payload = buildCategory1DraftPayload({
+      row: row("Cookies"),
+      batchId: "b",
+      fileName: "f",
+    });
+    expect(payload.pricing).toMatchObject({ hsn: null, gst_rate: null });
+    expect(validateCategory1Row(row("Cookies")).map((i) => i.code)).toContain("missing_hsn_code");
+  });
+
+  it("keeps a SKU the file supplies", () => {
+    const payload = buildCategory1DraftPayload({
+      row: row("Cookies", { sku: "X-1" }),
+      batchId: "b",
+      fileName: "f",
+    });
+    expect(payload.sku_draft.codes).toBeNull();
+  });
+
+  it("treats inherited object keys as unknown categories", () => {
+    const payload = buildCategory1DraftPayload({
+      row: row("constructor"),
+      batchId: "b",
+      fileName: "f",
+    });
+    expect(payload.sku_draft.codes).toBeNull();
+  });
+});
