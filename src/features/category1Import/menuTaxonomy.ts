@@ -8,26 +8,26 @@ type MenuCategory = { division: string; category: string; hsn?: string; gst?: nu
 
 const SWEETS = { hsn: "21069099", gst: 5 };
 
-const MENU_CATEGORIES: Record<string, MenuCategory> = {
-  "arabic sweets": { division: "AS", category: "BKL", ...SWEETS },
-  "fusion sweets": { division: "FS", category: "FUS", ...SWEETS },
-  chocolates: { division: "CH", category: "CHO" },
-  dates: { division: "CH", category: "DAT" },
-  dragees: { division: "CH", category: "DRG" },
-  "seasoned nuts & mixes": { division: "SN", category: "NUT" },
-  cookies: { division: "SN", category: "CKY" },
-  honey: { division: "SN", category: "HNY" },
-  tea: { division: "SN", category: "TEA" },
-  namkeens: { division: "SN", category: "NMK" },
-  "ready branded packs": { division: "AS", category: "RTP" },
-  "premium giftings": { division: "GF", category: "HMP" },
-  "semi processed": { division: "FR", category: "FRZ" },
-  "packing & decoration": { division: "PK", category: "PKG" },
-};
+const MENU_CATEGORIES = new Map<string, MenuCategory>([
+  ["arabic sweets", { division: "AS", category: "BKL", ...SWEETS }],
+  ["fusion sweets", { division: "FS", category: "FUS", ...SWEETS }],
+  ["chocolates", { division: "CH", category: "CHO" }],
+  ["dates", { division: "CH", category: "DAT" }],
+  ["dragees", { division: "CH", category: "DRG" }],
+  ["seasoned nuts & mixes", { division: "SN", category: "NUT" }],
+  ["cookies", { division: "SN", category: "CKY" }],
+  ["honey", { division: "SN", category: "HNY" }],
+  ["tea", { division: "SN", category: "TEA" }],
+  ["namkeens", { division: "SN", category: "NMK" }],
+  ["ready branded packs", { division: "AS", category: "RTP" }],
+  ["premium giftings", { division: "GF", category: "HMP" }],
+  ["semi processed", { division: "FR", category: "FRZ" }],
+  ["packing & decoration", { division: "PK", category: "PKG" }],
+]);
 
 function find(category: string | null | undefined): MenuCategory | undefined {
   const key = (category ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  return Object.hasOwn(MENU_CATEGORIES, key) ? MENU_CATEGORIES[key] : undefined;
+  return MENU_CATEGORIES.get(key);
 }
 
 function packagingCode(row: Category1AuthorityRow): string {
