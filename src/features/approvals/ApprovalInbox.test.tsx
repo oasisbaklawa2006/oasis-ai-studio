@@ -123,10 +123,10 @@ it("formats only trusted scalar pricing values", () => {
   expect(formatPricing({ pricing: "   " })).toBe("—");
 });
 
+const isNamed = (text: string | null, label: string | RegExp) =>
+  typeof label === "string" ? text === label : text !== null && label.test(text);
 const buttonNamed = (label: string | RegExp) =>
-  Array.from(document.querySelectorAll("button")).find((b) =>
-    typeof label === "string" ? b.textContent === label : label.test(b.innerHTML),
-  );
+  Array.from(document.querySelectorAll("button")).find((b) => isNamed(b.textContent, label));
 const uploaded = (id: string, sku: string | null = null) => ({
   id,
   status: "pending_approval",
