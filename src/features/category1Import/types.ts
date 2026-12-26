@@ -57,7 +57,7 @@ export type ValidationIssue = {
 };
 
 export type DuplicateMatch = {
-  kind: "in_file_sku" | "in_file_name_pack" | "existing_sku" | "existing_name";
+  kind: "in_file_sku" | "in_file_name_pack" | "existing_sku" | "existing_name" | "waiting_draft";
   matchedValue: string;
   matchedRowIndex?: number;
   existingProductId?: string;
@@ -74,7 +74,7 @@ export type StagedCategory1Row = {
 };
 
 export type ParseFileResult = {
-  format: "csv" | "json";
+  format: "csv" | "json" | "xlsx";
   fileName: string;
   sourceDocument: string;
   rawRows: Record<string, string>[];

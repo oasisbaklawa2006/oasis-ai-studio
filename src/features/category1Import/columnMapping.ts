@@ -9,6 +9,7 @@ export const CATEGORY1_COLUMN_ALIASES: Record<string, keyof Category1AuthorityRo
   product_name: "product_name",
   name: "product_name",
   productname: "product_name",
+  product: "product_name",
   short_name: "short_name",
   original_name: "short_name",
   category: "category",
@@ -48,6 +49,7 @@ export const CATEGORY1_COLUMN_ALIASES: Record<string, keyof Category1AuthorityRo
   export_price: "export_price",
   gst_rate: "gst_rate",
   gst_percentage: "gst_rate",
+  gst: "gst_rate",
   hsn_code: "hsn_code",
   hsn: "hsn_code",
   currency: "currency",
@@ -72,8 +74,11 @@ export const CATEGORY1_COLUMN_ALIASES: Record<string, keyof Category1AuthorityRo
 
 const BOOL_TRUE = new Set(["true", "1", "yes", "y"]);
 
-function normalizeHeader(header: string): string {
-  return header.trim().toLowerCase().replace(/\s+/g, "_");
+export function normalizeHeader(header: string): string {
+  return header
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 function parseNumber(value: string | undefined): number | null {
@@ -87,9 +92,7 @@ function parseBool(value: string | undefined, defaultValue: boolean): boolean {
   return BOOL_TRUE.has(value.trim().toLowerCase());
 }
 
-export function buildColumnMappings(
-  raw: Record<string, string>,
-): ColumnMappingEntry[] {
+export function buildColumnMappings(raw: Record<string, string>): ColumnMappingEntry[] {
   return Object.entries(raw).map(([authorityColumn, sampleValue]) => {
     const key = normalizeHeader(authorityColumn);
     const targetField = CATEGORY1_COLUMN_ALIASES[key] ?? "ignored";

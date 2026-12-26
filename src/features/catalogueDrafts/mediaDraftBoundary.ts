@@ -110,6 +110,7 @@ export const validateMediaFile = (
   file: File,
   allowedTypes: readonly string[] = ALLOWED_MEDIA_MIME_TYPES,
 ): string | null => {
+  if (file.size === 0) return `"${file.name}" is empty. Choose the photo again.`;
   if (file.size > MAX_MEDIA_FILE_SIZE_BYTES) {
     return `"${file.name}" is too large (max 50 MiB).`;
   }
