@@ -35,7 +35,7 @@ async function updateProducts(
   // Row security drops refused rows silently, so only the rows that come back were changed.
   const { data, error } = await supabase.from("products").update(change).in("id", ids).select("id");
   if (error) throw new Error(error.message);
-  return data?.length ?? 0;
+  return data.length;
 }
 
 /**
@@ -54,8 +54,8 @@ export async function showToBuyers(ids: string[]): Promise<{ shown: number; skip
   return { shown, skipped: ids.length - shown };
 }
 
-export async function hideFromBuyers(id: string): Promise<void> {
-  if ((await updateProducts([id], { visible_in_catalog: false })) !== 1) {
-    throw new Error("The product was not changed.");
-  }
+export function hideFromBuyers(id: string): Promise<void> {
+  return updateProducts([id], { visible_in_catalog: false }).then((changed) => {
+    if (changed !== 1) throw new Error("The product was not changed.");
+  });
 }

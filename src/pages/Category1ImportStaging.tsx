@@ -25,17 +25,31 @@ export const CATEGORY1_IMPORT_TEMPLATE_FILENAME = "category1-import-template.csv
 
 const GST_RATES = ["0", "5", "18", "40"];
 
-type Status = "new" | "check" | "existing" | "blocked" | "sent";
-const STATUS: Record<Status, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-success/10 text-success border-success/20" },
-  check: { label: "Check", className: "bg-warning/10 text-warning border-warning/40" },
-  existing: { label: "Already there", className: "bg-muted text-muted-foreground border-border" },
-  blocked: {
+const STATUSES = [
+  { key: "new", label: "New", className: "bg-success/10 text-success border-success/20" },
+  { key: "check", label: "Check", className: "bg-warning/10 text-warning border-warning/40" },
+  {
+    key: "existing",
+    label: "Already there",
+    className: "bg-muted text-muted-foreground border-border",
+  },
+  {
+    key: "blocked",
     label: "Cannot send",
     className: "bg-destructive/10 text-destructive border-destructive/30",
   },
-  sent: { label: "Sent", className: "bg-success/10 text-success border-success/20" },
-};
+  { key: "sent", label: "Sent", className: "bg-success/10 text-success border-success/20" },
+] as const;
+type Status = (typeof STATUSES)[number]["key"];
+
+function StatusBadge({ status }: { status: Status }) {
+  const shown = STATUSES.find((entry) => entry.key === status);
+  return (
+    <Badge variant="outline" className={`shrink-0 ${shown?.className ?? ""}`}>
+      {shown?.label}
+    </Badge>
+  );
+}
 
 function statusOf(row: StagedCategory1Row): Status {
   if (row.duplicates.some((d) => d.kind === "existing_name" || d.kind === "waiting_draft"))
@@ -77,13 +91,17 @@ function CategoryTaxForm({
         placeholder="HSN code"
         aria-label={`HSN code for ${category}`}
         value={hsn}
-        onChange={(e) => setHsn(e.target.value.trim())}
+        onChange={(e) => {
+          setHsn(e.target.value.trim());
+        }}
       />
       <select
         className="h-10 rounded-md border border-input bg-background px-3"
         aria-label={`GST rate for ${category}`}
         value={gst}
-        onChange={(e) => setGst(e.target.value)}
+        onChange={(e) => {
+          setGst(e.target.value);
+        }}
       >
         <option value="">GST %</option>
         {GST_RATES.map((rate) => (
@@ -172,7 +190,9 @@ export default function Category1ImportStaging() {
         batchId: newBatchId(),
         fileName: parsed.fileName,
         rows: toSend.map((r) => r.entry),
-        onProgress: (done) => setProgress({ done, total: toSend.length }),
+        onProgress: (done) => {
+          setProgress({ done, total: toSend.length });
+        },
       });
       setResult(outcome);
       const failed = new Set(outcome.failed.map((f) => f.rowIndex));
@@ -186,13 +206,14 @@ export default function Category1ImportStaging() {
     }
   };
 
-  const toggle = (index: number, on: boolean) =>
+  const toggle = (index: number, on: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (on) next.add(index);
       else next.delete(index);
       return next;
     });
+  };
 
   return (
     <>
@@ -255,18 +276,19 @@ export default function Category1ImportStaging() {
       {staged.length > 0 && parsed && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {(["all", "new", "check", "existing", "blocked", "sent"] as const)
-              .filter((key) => key === "all" || count(key) > 0)
-              .map((key) => (
+            {[{ key: "all" as const, label: "All" }, ...STATUSES]
+              .filter(({ key }) => key === "all" || count(key) > 0)
+              .map(({ key, label }) => (
                 <Button
                   key={key}
                   size="sm"
                   variant={filter === key ? "default" : "outline"}
                   aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
+                  onClick={() => {
+                    setFilter(key);
+                  }}
                 >
-                  {key === "all" ? "All" : STATUS[key].label} (
-                  {key === "all" ? rows.length : count(key)})
+                  {label} ({key === "all" ? rows.length : count(key)})
                 </Button>
               ))}
           </div>
@@ -288,7 +310,9 @@ export default function Category1ImportStaging() {
                   key={category}
                   category={category}
                   amount={amount}
-                  onFill={(hsn, gst) => fillTax(category, hsn, gst)}
+                  onFill={(hsn, gst) => {
+                    fillTax(category, hsn, gst);
+                  }}
                 />
               ))}
             </div>
@@ -304,7 +328,9 @@ export default function Category1ImportStaging() {
                     className="mt-1 h-5 w-5 shrink-0"
                     checked={selected.has(index) && entry.canSubmit}
                     disabled={!entry.canSubmit || status === "sent" || progress !== null}
-                    onChange={(e) => toggle(index, e.target.checked)}
+                    onChange={(e) => {
+                      toggle(index, e.target.checked);
+                    }}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium text-foreground">
@@ -330,9 +356,7 @@ export default function Category1ImportStaging() {
                         </span>
                       ))}
                   </span>
-                  <Badge variant="outline" className={`shrink-0 ${STATUS[status].className}`}>
-                    {STATUS[status].label}
-                  </Badge>
+                  <StatusBadge status={status} />
                 </label>
               ))}
           </div>

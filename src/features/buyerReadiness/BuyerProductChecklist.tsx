@@ -45,7 +45,7 @@ const STATUS: Record<BuyerChecklistStatus, { label: string; chip: string; classN
     className: "bg-success/10 text-success border-success/40",
   },
 };
-const STATUS_ORDER = Object.keys(STATUS) as BuyerChecklistStatus[];
+const STATUS_CARDS = Object.entries(STATUS) as [BuyerChecklistStatus, { label: string }][];
 
 const NEED_FILTERS: Array<{ key: BuyerNeedKey; label: string }> = [
   { key: "photo", label: "Photo" },
@@ -112,13 +112,14 @@ export function BuyerProductChecklist() {
   const pickedReady = readyVisible.filter((item) => picked.has(item.id));
   const byId = new Map((items ?? []).map((item) => [item.id, item]));
 
-  const toggle = (id: string, on: boolean) =>
+  const toggle = (id: string, on: boolean) => {
     setPicked((previous) => {
       const next = new Set(previous);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  };
 
   const run = async (action: () => Promise<void>) => {
     setSaving(true);
@@ -183,18 +184,20 @@ export function BuyerProductChecklist() {
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {STATUS_ORDER.map((key) => (
+        {STATUS_CARDS.map(([key, { label }]) => (
           <button
             key={key}
             type="button"
             aria-pressed={status === key}
-            onClick={() => choose(status === key ? null : key)}
+            onClick={() => {
+              choose(status === key ? null : key);
+            }}
             className={`rounded-xl border p-4 text-left transition-colors ${
               status === key ? "border-primary bg-secondary" : "bg-card hover:bg-secondary/60"
             }`}
           >
             <span className="block font-display text-3xl text-primary">{count(key)}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">{STATUS[key].label}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">{label}</span>
           </button>
         ))}
       </div>
@@ -243,9 +246,9 @@ export function BuyerProductChecklist() {
             <Checkbox
               id="tick-all-ready"
               checked={pickedReady.length === readyVisible.length}
-              onCheckedChange={(on) =>
-                setPicked(on === true ? new Set(readyVisible.map((item) => item.id)) : new Set())
-              }
+              onCheckedChange={(on) => {
+                setPicked(on === true ? new Set(readyVisible.map((item) => item.id)) : new Set());
+              }}
             />
             Tick all {readyVisible.length} finished
           </label>
@@ -253,7 +256,9 @@ export function BuyerProductChecklist() {
             size="sm"
             className="ml-auto"
             disabled={pickedReady.length === 0 || saving}
-            onClick={() => setConfirming(pickedReady.map((item) => item.id))}
+            onClick={() => {
+              setConfirming(pickedReady.map((item) => item.id));
+            }}
           >
             Show {pickedReady.length || ""} to buyers
           </Button>
@@ -270,7 +275,9 @@ export function BuyerProductChecklist() {
                 <Checkbox
                   aria-label={`Tick ${item.name}`}
                   checked={picked.has(item.id)}
-                  onCheckedChange={(on) => toggle(item.id, on === true)}
+                  onCheckedChange={(on) => {
+                    toggle(item.id, on === true);
+                  }}
                 />
               )}
               {item.photoUrl ? (
@@ -318,7 +325,9 @@ export function BuyerProductChecklist() {
                     size="sm"
                     variant="outline"
                     disabled={saving}
-                    onClick={() => setConfirming([item.id])}
+                    onClick={() => {
+                      setConfirming([item.id]);
+                    }}
                   >
                     Show
                   </Button>
@@ -334,14 +343,22 @@ export function BuyerProductChecklist() {
         </ul>
       )}
       {visible.length > limit && (
-        <Button className="mt-4" variant="outline" onClick={() => setLimit(limit + PAGE)}>
+        <Button
+          className="mt-4"
+          variant="outline"
+          onClick={() => {
+            setLimit(limit + PAGE);
+          }}
+        >
           Show more ({visible.length - limit} left)
         </Button>
       )}
 
       <AlertDialog
         open={confirming !== null}
-        onOpenChange={(open) => !open && !saving && setConfirming(null)}
+        onOpenChange={(open) => {
+          if (!open && !saving) setConfirming(null);
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -25,9 +25,9 @@ function parseCsvRows(text: string): string[][] {
   };
 
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+    const ch = text.charAt(i);
     if (ch === '"') {
-      if (inQuotes && text[i + 1] === '"') {
+      if (inQuotes && text.charAt(i + 1) === '"') {
         current += '"';
         i++;
       } else {
@@ -47,7 +47,7 @@ function parseCsvRows(text: string): string[][] {
 
 function rowsToRecords([headers, ...rows]: string[][]): Record<string, string>[] {
   return rows.map((cells) =>
-    Object.fromEntries(headers.map((header, idx) => [header, cells[idx] ?? ""])),
+    Object.fromEntries(headers.map((header, idx) => [header, cells.at(idx) ?? ""])),
   );
 }
 
@@ -59,21 +59,34 @@ export function parseCsvText(text: string): Record<string, string>[] {
 const namesProducts = (cell: string) =>
   CATEGORY1_COLUMN_ALIASES[normalizeHeader(cell)] === "product_name";
 
+async function readSheets(file: Blob) {
+  try {
+    const { default: read } = await import("read-excel-file/universal-single-thread");
+    return (await read(file)).map((sheet) => sheet.data);
+  } catch (error) {
+    throw new Error("This Excel file could not be opened. Save it again as .xlsx and retry.", {
+      cause: error,
+    });
+  }
+}
+
 /** Reads the first sheet that has a product name column; the column titles need not be on the first row. */
 export async function parseXlsxFile(file: Blob): Promise<Record<string, string>[]> {
-  const { default: readSheets } = await import("read-excel-file/universal-single-thread");
-  for (const { data } of await readSheets(file)) {
+  const sheets = (await readSheets(file)).map((data) => {
     const rows = data.map((cells) =>
       cells.map((cell) =>
         cell == null ? "" : cell instanceof Date ? cell.toISOString() : String(cell).trim(),
       ),
     );
-    const titles = rows.slice(0, 10).findIndex((cells) => cells.some(namesProducts));
-    if (titles >= 0) {
-      return rowsToRecords(rows.slice(titles).filter((cells) => cells.some(Boolean)));
-    }
+    return { rows, titles: rows.slice(0, 10).findIndex((cells) => cells.some(namesProducts)) };
+  });
+  const sheet = sheets.find(({ titles }) => titles >= 0);
+  if (!sheet) {
+    throw new Error(
+      'No sheet has a "Product name" column. Add that title above the product names.',
+    );
   }
-  throw new Error('No sheet has a "Product name" column. Add that title above the product names.');
+  return rowsToRecords(sheet.rows.slice(sheet.titles).filter((cells) => cells.some(Boolean)));
 }
 
 export function parseJsonText(text: string): Record<string, string>[] {

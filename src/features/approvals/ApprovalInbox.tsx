@@ -640,13 +640,20 @@ export default function ApprovalInbox() {
                 <Button
                   variant="outline"
                   className="rounded-full"
-                  onClick={() => setBulkConfirm(false)}
+                  onClick={() => {
+                    setBulkConfirm(false);
+                  }}
                 >
                   Not now
                 </Button>
               </div>
             ) : (
-              <Button className="rounded-full" onClick={() => setBulkConfirm(true)}>
+              <Button
+                className="rounded-full"
+                onClick={() => {
+                  setBulkConfirm(true);
+                }}
+              >
                 Approve all {uploaded.length}
               </Button>
             )}

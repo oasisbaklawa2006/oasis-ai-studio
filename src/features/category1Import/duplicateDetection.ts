@@ -66,12 +66,18 @@ type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null
 
 async function readAll<T>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
   const rows: T[] = [];
-  for (;;) {
-    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+  try {
+    for (;;) {
+      const answer = await page(rows.length, rows.length + PAGE - 1);
+      if (answer.error) throw new Error(answer.error.message);
+      const found = answer.data ?? [];
+      rows.push(...found);
+      if (found.length < PAGE) return rows;
+    }
+  } catch (error) {
     // Without a complete list an existing product would look new, so stop here.
-    if (error) throw new Error(`Could not check for existing products: ${error.message}`);
-    rows.push(...(data ?? []));
-    if ((data?.length ?? 0) < PAGE) return rows;
+    const reason = error instanceof Error ? error.message : "no answer";
+    throw new Error(`Could not check for existing products: ${reason}`, { cause: error });
   }
 }
 

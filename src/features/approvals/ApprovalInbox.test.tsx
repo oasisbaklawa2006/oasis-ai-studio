@@ -125,7 +125,7 @@ it("formats only trusted scalar pricing values", () => {
 
 const buttonNamed = (label: string | RegExp) =>
   Array.from(document.querySelectorAll("button")).find((b) =>
-    typeof label === "string" ? b.textContent === label : label.test(b.textContent ?? ""),
+    typeof label === "string" ? b.textContent === label : label.test(b.textContent),
   );
 const uploaded = (id: string, sku: string | null = null) => ({
   id,
@@ -156,14 +156,18 @@ const approvedResult = (_name: string, args: { draft_id: string }) =>
 
 it("offers approval for an uploaded product whose code Core will issue", async () => {
   onlyFrom("catalogue_product_drafts", [uploaded("a")]);
-  await act(async () => root.render(renderInbox()));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   expect(buttonNamed("Approve")?.disabled).toBe(false);
   expect(container.textContent).not.toContain("not in the Oasis format");
 });
 
 it("still blocks a draft that carries a wrong product code", async () => {
   onlyFrom("catalogue_product_drafts", [uploaded("a", "ABC-1")]);
-  await act(async () => root.render(renderInbox()));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   expect(buttonNamed(/^Approve all/)).toBeUndefined();
   await act(async () => buttonNamed("Approve")?.click());
   expect(mocks.rpc).not.toHaveBeenCalled();
@@ -179,7 +183,9 @@ it("approves every uploaded product after one confirmation and names the ones th
       ? Promise.resolve({ error: { message: "Category is missing" }, data: null })
       : approvedResult(name, args),
   );
-  await act(async () => root.render(renderInbox()));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   await act(async () => buttonNamed(/^Approve all 3/)?.click());
   expect(mocks.rpc).not.toHaveBeenCalled();
   await act(async () => buttonNamed(/^(Yes, approve|Approve) (all )?3/)?.click());
@@ -202,7 +208,9 @@ it("shows what a price draft would change", async () => {
       },
     },
   ]);
-  await act(async () => root.render(renderInbox()));
+  await act(async () => {
+    root.render(renderInbox());
+  });
   expect(container.textContent).toContain("Product: Cashew Finger");
   expect(container.textContent).toContain("Price: ₹1200 per kg");
   expect(container.textContent).toContain("GST: Not set");

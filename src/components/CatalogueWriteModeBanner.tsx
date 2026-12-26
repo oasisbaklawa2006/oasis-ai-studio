@@ -8,17 +8,13 @@ const MODE_TEXT = {
 };
 
 export function CatalogueWriteModeBanner() {
-  const [mode, setMode] = useState<keyof typeof MODE_TEXT | null>(null);
+  const [text, setText] = useState("Checking your access…");
   useEffect(() => {
     (async () => {
-      if (await canWriteProductsDirectly()) return setMode("direct");
-      if (await isCatalogueContributor()) return setMode("draft");
-      setMode("readonly");
+      if (await canWriteProductsDirectly()) setText(MODE_TEXT.direct);
+      else if (await isCatalogueContributor()) setText(MODE_TEXT.draft);
+      else setText(MODE_TEXT.readonly);
     })();
   }, []);
-  return (
-    <p className="mb-4 rounded-md border bg-muted/30 px-3 py-2 text-sm">
-      {mode === null ? "Checking your access…" : MODE_TEXT[mode]}
-    </p>
-  );
+  return <p className="mb-4 rounded-md border bg-muted/30 px-3 py-2 text-sm">{text}</p>;
 }
