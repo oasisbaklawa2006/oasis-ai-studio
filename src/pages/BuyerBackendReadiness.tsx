@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { BuyerProductChecklist } from "@/features/buyerReadiness/BuyerProductChecklist";
 import {
   type BuyerBackendReadiness,
   buildBuyerReadinessCards,
@@ -168,221 +169,242 @@ const BuyerBackendReadinessPage = () => {
   return (
     <>
       <PageHeader
-        title="Buyer Backend Readiness"
-        subtitle="Live, governed readiness facts for the Buyer catalogue, commercial coverage, private label, packaging and Oasis Connect."
-        actions={
-          <Button variant="outline" onClick={() => void load()} disabled={loading || queueLoading}>
+        title="Buyer Readiness"
+        subtitle="What buyers can order today, and what every other product still needs."
+      />
+
+      <BuyerProductChecklist />
+
+      <details className="mt-10">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
+          System details: private label, packaging and Oasis Connect
+        </summary>
+        <div className="mt-6">
+          <Button
+            variant="outline"
+            className="mb-6"
+            onClick={() => void load()}
+            disabled={loading || queueLoading}
+          >
             <RefreshCw
               className={`mr-2 h-4 w-4 ${loading || queueLoading ? "animate-spin" : ""}`}
             />
             Refresh
           </Button>
-        }
-      />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
-          <div className="font-medium">Readiness unavailable</div>
-          <p className="mt-1 leading-relaxed">{error}</p>
-        </div>
-      )}
+          {error && (
+            <div className="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
+              <div className="font-medium">Readiness unavailable</div>
+              <p className="mt-1 leading-relaxed">{error}</p>
+            </div>
+          )}
 
-      {loading && !row && (
-        <div className="card-elevated p-6 text-sm text-muted-foreground">
-          Loading governed Core readiness facts…
-        </div>
-      )}
+          {loading && !row && (
+            <div className="card-elevated p-6 text-sm text-muted-foreground">
+              Loading governed Core readiness facts…
+            </div>
+          )}
 
-      {row && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            {cards.map((card) => {
-              const meta = statusMeta[card.status];
-              const Icon = meta.icon;
-              return (
-                <div key={card.key} className="card-elevated p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                      {card.label}
+          {row && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {cards.map((card) => {
+                  const meta = statusMeta[card.status];
+                  const Icon = meta.icon;
+                  return (
+                    <div key={card.key} className="card-elevated p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                          {card.label}
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium ${meta.className}`}
+                        >
+                          <Icon className="h-3 w-3" />
+                          {meta.label}
+                        </span>
+                      </div>
+                      <div className="mt-3 font-display text-3xl text-primary">{card.value}</div>
+                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                        {card.detail}
+                      </p>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium ${meta.className}`}
-                    >
-                      <Icon className="h-3 w-3" />
-                      {meta.label}
-                    </span>
-                  </div>
-                  <div className="mt-3 font-display text-3xl text-primary">{card.value}</div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    {card.detail}
+                  );
+                })}
+              </div>
+
+              <div className="mt-8 grid gap-6 lg:grid-cols-2">
+                <div className="card-elevated p-6">
+                  <h2 className="font-display text-xl">Current authority facts</h2>
+                  <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Published products</dt>
+                      <dd className="mt-1 font-medium">{row.published_product_count}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Approved B2B price rules</dt>
+                      <dd className="mt-1 font-medium">{row.approved_b2b_price_rule_count}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Connect profiles</dt>
+                      <dd className="mt-1 font-medium">{row.connect_profile_count}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Active Connect tokens</dt>
+                      <dd className="mt-1 font-medium">{row.active_connect_token_count}</dd>
+                    </div>
+                  </dl>
+                  <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                    This page is read-only. It never receives Connect token material, product
+                    cost/margin data or customer PII.
                   </p>
                 </div>
-              );
-            })}
-          </div>
 
-          <div className="mt-8 grid gap-6 lg:grid-cols-2">
-            <div className="card-elevated p-6">
-              <h2 className="font-display text-xl">Current authority facts</h2>
-              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-muted-foreground">Published products</dt>
-                  <dd className="mt-1 font-medium">{row.published_product_count}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Approved B2B price rules</dt>
-                  <dd className="mt-1 font-medium">{row.approved_b2b_price_rule_count}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Connect profiles</dt>
-                  <dd className="mt-1 font-medium">{row.connect_profile_count}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Active Connect tokens</dt>
-                  <dd className="mt-1 font-medium">{row.active_connect_token_count}</dd>
-                </div>
-              </dl>
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                This page is read-only. It never receives Connect token material, product
-                cost/margin data or customer PII.
-              </p>
-            </div>
-
-            <div className="card-elevated p-6">
-              <h2 className="font-display text-xl">Activation actions</h2>
-              {actions.length === 0 ? (
-                <p className="mt-4 text-sm text-muted-foreground">
-                  The represented backend lanes are fully populated according to the current Core
-                  readiness contract.
-                </p>
-              ) : (
-                <ol className="mt-4 space-y-3 text-sm">
-                  {actions.map((action, index) => (
-                    <li key={action} className="flex gap-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium">
-                        {index + 1}
-                      </span>
-                      <span className="leading-relaxed">{action}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          </div>
-        </>
-      )}
-
-      <section className="mt-8 card-elevated p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl">Owner data completion queue</h2>
-            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-              Exact product facts that still need an owner/catalogue decision before the Buyer
-              private-label or packaging surfaces can be fully populated.
-            </p>
-          </div>
-          <span className="rounded-full border bg-secondary px-3 py-1 text-xs font-medium">
-            Read-only · {ownerQueue.length} action item{ownerQueue.length === 1 ? "" : "s"}
-          </span>
-        </div>
-
-        <div className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-warning">
-          Stored legacy price and MOQ values are shown only as confirmation context. They are never
-          treated as governed Buyer commercial facts and are not copied into approved pricing by
-          this page.
-        </div>
-
-        {queueLoading ? (
-          <p className="mt-5 text-sm text-muted-foreground">Loading owner-data gaps…</p>
-        ) : queueError ? (
-          <div className="mt-5 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
-            <div className="font-medium">Owner-data queue unavailable</div>
-            <p className="mt-1">{queueError}</p>
-            <p className="mt-1">
-              Aggregate Core readiness above remains authoritative. Retry this supporting read when
-              Studio data access is available.
-            </p>
-          </div>
-        ) : ownerQueue.length === 0 ? (
-          <p className="mt-5 text-sm text-muted-foreground">
-            No active private-label or packaging product currently needs an owner-data decision.
-          </p>
-        ) : (
-          <div className="mt-5 space-y-4">
-            {ownerQueue.map((item) => (
-              <article key={`${item.lane}:${item.productId}`} className="rounded-xl border p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                      {item.lane === "private_label" ? "Private label" : "Packaging & decoration"}
-                    </div>
-                    <h3 className="mt-1 font-medium text-primary">{item.productName}</h3>
-                    <div className="mt-1 text-xs text-muted-foreground">{item.sku}</div>
-                  </div>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={`/products/${item.productId}`}>Open governed product editor</Link>
-                  </Button>
-                </div>
-
-                <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  <Fact label="Publication" value={item.published ? "Published" : "Not ready"} />
-                  <Fact label="Media" value={item.mediaApproved ? "Approved" : "Not approved"} />
-                  <Fact label="Governed B2B price" value={inr(item.governedB2bPrice)} />
-                  <Fact
-                    label="Lead time"
-                    value={item.leadTimeDays ? `${item.leadTimeDays} days` : "Not set"}
-                  />
-                  {item.lane === "private_label" ? (
-                    <>
-                      <Fact
-                        label="Private-label selling price"
-                        value={inr(item.privateLabelPrice)}
-                      />
-                      <Fact
-                        label="Private-label MOQ"
-                        value={
-                          item.privateLabelMoq === null
-                            ? "Not set"
-                            : `${item.privateLabelMoq} ${item.privateLabelMoqUom ?? ""}`.trim()
-                        }
-                      />
-                    </>
+                <div className="card-elevated p-6">
+                  <h2 className="font-display text-xl">Activation actions</h2>
+                  {actions.length === 0 ? (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      The represented backend lanes are fully populated according to the current
+                      Core readiness contract.
+                    </p>
                   ) : (
-                    <>
-                      <Fact
-                        label="Legacy B2B value · confirm only"
-                        value={inr(item.legacyB2bPrice)}
-                      />
-                      <Fact
-                        label="Legacy MOQ · confirm only"
-                        value={
-                          item.legacyMoq === null
-                            ? "Not set"
-                            : `${item.legacyMoq} ${item.uom ?? ""}`.trim()
-                        }
-                      />
-                    </>
+                    <ol className="mt-4 space-y-3 text-sm">
+                      {actions.map((action, index) => (
+                        <li key={action} className="flex gap-3">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium">
+                            {index + 1}
+                          </span>
+                          <span className="leading-relaxed">{action}</span>
+                        </li>
+                      ))}
+                    </ol>
                   )}
                 </div>
+              </div>
+            </>
+          )}
 
-                <div className="mt-4">
-                  <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Owner decisions required
-                  </div>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {item.missing.map((missing) => (
-                      <li key={missing} className="flex gap-2">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                        <span>{missing}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+          <section className="mt-8 card-elevated p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl">Owner data completion queue</h2>
+                <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                  Exact product facts that still need an owner/catalogue decision before the Buyer
+                  private-label or packaging surfaces can be fully populated.
+                </p>
+              </div>
+              <span className="rounded-full border bg-secondary px-3 py-1 text-xs font-medium">
+                Read-only · {ownerQueue.length} action item{ownerQueue.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-warning">
+              Stored legacy price and MOQ values are shown only as confirmation context. They are
+              never treated as governed Buyer commercial facts and are not copied into approved
+              pricing by this page.
+            </div>
+
+            {queueLoading ? (
+              <p className="mt-5 text-sm text-muted-foreground">Loading owner-data gaps…</p>
+            ) : queueError ? (
+              <div className="mt-5 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
+                <div className="font-medium">Owner-data queue unavailable</div>
+                <p className="mt-1">{queueError}</p>
+                <p className="mt-1">
+                  Aggregate Core readiness above remains authoritative. Retry this supporting read
+                  when Studio data access is available.
+                </p>
+              </div>
+            ) : ownerQueue.length === 0 ? (
+              <p className="mt-5 text-sm text-muted-foreground">
+                No active private-label or packaging product currently needs an owner-data decision.
+              </p>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {ownerQueue.map((item) => (
+                  <article key={`${item.lane}:${item.productId}`} className="rounded-xl border p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                          {item.lane === "private_label"
+                            ? "Private label"
+                            : "Packaging & decoration"}
+                        </div>
+                        <h3 className="mt-1 font-medium text-primary">{item.productName}</h3>
+                        <div className="mt-1 text-xs text-muted-foreground">{item.sku}</div>
+                      </div>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link to={`/products/${item.productId}`}>Open governed product editor</Link>
+                      </Button>
+                    </div>
+
+                    <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                      <Fact
+                        label="Publication"
+                        value={item.published ? "Published" : "Not ready"}
+                      />
+                      <Fact
+                        label="Media"
+                        value={item.mediaApproved ? "Approved" : "Not approved"}
+                      />
+                      <Fact label="Governed B2B price" value={inr(item.governedB2bPrice)} />
+                      <Fact
+                        label="Lead time"
+                        value={item.leadTimeDays ? `${item.leadTimeDays} days` : "Not set"}
+                      />
+                      {item.lane === "private_label" ? (
+                        <>
+                          <Fact
+                            label="Private-label selling price"
+                            value={inr(item.privateLabelPrice)}
+                          />
+                          <Fact
+                            label="Private-label MOQ"
+                            value={
+                              item.privateLabelMoq === null
+                                ? "Not set"
+                                : `${item.privateLabelMoq} ${item.privateLabelMoqUom ?? ""}`.trim()
+                            }
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <Fact
+                            label="Legacy B2B value · confirm only"
+                            value={inr(item.legacyB2bPrice)}
+                          />
+                          <Fact
+                            label="Legacy MOQ · confirm only"
+                            value={
+                              item.legacyMoq === null
+                                ? "Not set"
+                                : `${item.legacyMoq} ${item.uom ?? ""}`.trim()
+                            }
+                          />
+                        </>
+                      )}
+                    </div>
+
+                    <div className="mt-4">
+                      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Owner decisions required
+                      </div>
+                      <ul className="mt-2 space-y-1 text-sm">
+                        {item.missing.map((missing) => (
+                          <li key={missing} className="flex gap-2">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                            <span>{missing}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </details>
     </>
   );
 };

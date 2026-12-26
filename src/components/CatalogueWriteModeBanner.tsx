@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 
+const MODE_TEXT = {
+  direct: "Your changes are saved straight away.",
+  draft: "Your changes go to the owner for approval first.",
+  readonly: "You can look, but not change anything here.",
+};
+
 export function CatalogueWriteModeBanner() {
-  const [mode, setMode] = useState<"direct" | "draft" | "readonly">("readonly");
+  const [mode, setMode] = useState<keyof typeof MODE_TEXT | null>(null);
   useEffect(() => {
     (async () => {
       if (await canWriteProductsDirectly()) return setMode("direct");
@@ -12,21 +17,8 @@ export function CatalogueWriteModeBanner() {
     })();
   }, []);
   return (
-    <div className="mb-4 rounded-md border px-3 py-2 text-sm bg-muted/30 space-y-2">
-      <div>
-        {mode === "direct"
-          ? "Direct master write mode"
-          : mode === "draft"
-            ? "Draft submission mode — changes require approval"
-            : "Read-only mode"}
-      </div>
-      <AuthorityStatusBadges
-        show={{
-          authority_draft: mode === "draft",
-          central_live_write_disabled: true,
-          not_synced_to_central: mode !== "readonly",
-        }}
-      />
-    </div>
+    <p className="mb-4 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+      {mode === null ? "Checking your access…" : MODE_TEXT[mode]}
+    </p>
   );
 }

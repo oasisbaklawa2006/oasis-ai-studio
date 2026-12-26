@@ -11,22 +11,22 @@ export type AuthorityBadgeKind =
 const BADGE_META: Record<AuthorityBadgeKind, { label: string; className: string; title: string }> =
   {
     authority_draft: {
-      label: "AUTHORITY DRAFT",
+      label: "Draft: needs approval",
       className: "bg-warning/10 text-warning border-warning/40 dark:text-warning",
       title: "Changes are draft submissions or unsaved form state — not canonical master data.",
     },
     local_only: {
-      label: "LOCAL ONLY",
+      label: "Saved on this browser only",
       className: "bg-warning/10 text-warning border-warning/40 dark:text-warning",
       title: "Data is stored in this browser only and is not authoritative for Oasis Central.",
     },
     not_synced_to_central: {
-      label: "NOT SYNCED TO CENTRAL",
+      label: "Preview only",
       className: "bg-muted text-secondary-foreground border-border dark:text-secondary-foreground",
       title: "Snapshot or preview exists locally; Oasis Central has not received this version.",
     },
     central_live_write_disabled: {
-      label: "CENTRAL LIVE WRITE DISABLED",
+      label: "Central is not changed from here",
       className: "bg-muted text-muted-foreground border-border",
       title: "Outbound sync to Oasis Central is intentionally disabled in this build.",
     },

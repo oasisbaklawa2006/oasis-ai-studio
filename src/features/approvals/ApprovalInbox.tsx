@@ -15,6 +15,7 @@ import {
   isStagedPromotionCandidate,
   promoteMediaSubmission,
 } from "@/features/mediaWorkspace/mediaPromotion";
+import { fetchSubmissionProductNames } from "@/features/mediaWorkspace/mediaReviewDesk";
 import { evaluateMobileApprovalAction } from "@/features/mobileApproval/mobileApprovalAuthority";
 import {
   blockPilotApprovalMessage,
@@ -109,17 +110,22 @@ const CENTRAL_GOVERNED_SOURCES = [
   { type: "pricing", table: "catalogue_pricing_drafts" },
 ] as const;
 
+const OPERATION_LABELS: Record<string, string> = {
+  create: "New",
+  update: "Change",
+  delete_request: "Remove",
+};
+
 const TABS = [
-  { key: "pending_approval", label: "Awaiting Approval" },
+  { key: "pending_approval", label: "Waiting" },
   { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Rejection Bin" },
+  { key: "rejected", label: "Rejected" },
 ] as const;
 
 /** Fallback labels when payload has no `needs_admin_review_flags` (main inbox behavior). */
 const FLAG_CHIPS = ["SKU", "Pricing", "Nutrition", "Compliance", "BOM", "MOQ", "Department"];
 
-const getSubmittedBy = (item: ApprovalItem) =>
-  item.submitter_name || item.submitter_email || item.submitted_by || "Unknown";
+const getSubmittedBy = (item: ApprovalItem) => item.submitter_name || item.submitter_email || null;
 
 const formatAge = (dateStr?: string | null) => {
   if (!dateStr) return "Submitted recently";
@@ -175,8 +181,8 @@ const formatProductMoq = (payload: Record<string, unknown> | null | undefined) =
     .join(" ");
 
   if (!base && !increment) {
-    const legacy = read(payload, "moq");
-    return legacy !== "—" ? legacy : "—";
+    const legacy = nestedRead(payload, "moq");
+    return typeof legacy === "string" || typeof legacy === "number" ? String(legacy) || "—" : "—";
   }
   if (!increment) return base;
   return `${base}, increment ${increment}`;
@@ -219,6 +225,76 @@ const getDisplayReviewFlags = (payload: Record<string, unknown> | null | undefin
   return dynamic.length > 0 ? dynamic : FLAG_CHIPS;
 };
 
+/** What the draft says about the product, without the fields it leaves empty. */
+const productFacts = (payload: ApprovalItem["payload"]) =>
+  [
+    ["Product name", read(payload, "identity.product_name", "product_name", "name")],
+    ["Class", read(payload, "identity.product_class", "product_class", "class")],
+    ["Type", read(payload, "identity.product_type", "product_type", "type")],
+    ["Category", read(payload, "identity.category", "category")],
+    ["Subcategory", read(payload, "identity.subcategory", "subcategory")],
+    ["Store", read(payload, "identity.main_department", "main_department")],
+    ["Made by", read(payload, "identity.production_department", "production_department")],
+    ["Pack", read(payload, "packing.pack_preview", "packing.pack_size", "primary_pack")],
+    ["Minimum order", formatProductMoq(payload)],
+    ["Price", formatPricing(payload)],
+    ["Compliance check", read(payload, "compliance.review_needed", "compliance_review_needed")],
+    ["Material list", formatBom(payload)],
+  ].filter(([, value]) => value !== "—");
+
+const TYPE_WORDS: Record<string, string> = {
+  moq: "minimum order",
+  pricing: "price",
+  media: "photo",
+  bom: "material list",
+};
+
+const CHANNEL_WORDS: Record<string, string> = {
+  b2b: "Business buyers",
+  retail: "Retail",
+  export: "Export",
+  mrp: "MRP",
+};
+
+/** Price, minimum and photo drafts: which product, and what would change. */
+const draftFacts = (item: ApprovalItem, names: ReadonlyMap<string, string>) => {
+  const { payload } = item;
+  const productId = read(payload, "product_id");
+  const unit = (key: string) => {
+    const value = read(payload, key);
+    return value === "—" ? "" : ` ${value}`;
+  };
+  const amount = read(payload, "calculated_price", "base_price");
+  const minimum = read(payload, "moq_value");
+  const gst = read(payload, "gst_rate");
+  const channel = read(payload, "price_channel", "channel");
+  return [
+    ["Product", names.get(productId) ?? read(payload, "product_name", "product_id")],
+    ["For", CHANNEL_WORDS[channel.toLowerCase()] ?? channel],
+    ["Price", amount === "—" ? "—" : `₹${amount}${unit("uom").replace(" ", " per ")}`],
+    ["GST", item.draftType !== "pricing" ? "—" : gst === "—" ? "Not set" : `${gst}%`],
+    ["Minimum order", minimum === "—" ? "—" : `${minimum}${unit("moq_uom")}`],
+  ].filter(([, value]) => value !== "—");
+};
+
+/** Why a product draft cannot be approved because of its SKU; null when it can. */
+const productSkuBlock = (payload: ApprovalItem["payload"]): string | null => {
+  const sku = read(payload, "sku_draft.sku", "identity.sku", "sku");
+  // `read` answers "—" for nothing. Core issues the SKU of a new product from the draft's codes.
+  if (sku === "—") return null;
+  if (isDraftSku(sku)) return blockPilotApprovalMessage(sku) ?? "A DRAFT- SKU cannot be approved.";
+  return isStructuredOasisSku(sku)
+    ? null
+    : `SKU ${sku} is not in the Oasis format (OAS-…). Correct it before approving.`;
+};
+
+const isUploadedProduct = (item: ApprovalItem) =>
+  item.status === "pending_approval" &&
+  item.draftType === "product" &&
+  item.operation === "create" &&
+  nestedRead(item.payload, "category1_import") === true &&
+  productSkuBlock(item.payload) === null;
+
 export default function ApprovalInbox() {
   const { isReviewer, loading: reviewerLoading } = useCatalogueReviewer();
   const [searchParams] = useSearchParams();
@@ -229,9 +305,13 @@ export default function ApprovalInbox() {
 
   const actionLocks = useRef(new Set<string>());
   const loadSequence = useRef(0);
+  const [productNames, setProductNames] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [loading, setLoading] = useState(false);
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkFailures, setBulkFailures] = useState<string[]>([]);
   const fetchDraftRows = async (
     table: (typeof SOURCES)[number]["table"] | (typeof CENTRAL_GOVERNED_SOURCES)[number]["table"],
   ): Promise<Record<string, unknown>[]> => {
@@ -285,6 +365,8 @@ export default function ApprovalInbox() {
       if (sequence !== loadSequence.current) return;
       setItems(all.sort(newestSubmittedFirst));
       setLoadError(null);
+      const names = await fetchSubmissionProductNames(all).catch(() => new Map<string, string>());
+      if (sequence === loadSequence.current) setProductNames(names);
     } catch {
       if (sequence !== loadSequence.current) return;
       setItems([]);
@@ -323,6 +405,43 @@ export default function ApprovalInbox() {
     if (match) setActiveTab(match.status);
   }, [draftIdFilter, filteredItems]);
 
+  const uploaded = groupedByStatus.pending_approval.filter(isUploadedProduct);
+
+  /** Approves uploaded products one after another; a refused one stays in the list with its reason. */
+  const approveUploaded = async () => {
+    if (!uploaded.length || bulk || loading || loadError || actionLocks.current.size) return;
+    const failures: string[] = [];
+    try {
+      for (const [index, item] of uploaded.entries()) {
+        setBulk({ done: index, total: uploaded.length });
+        const name = read(item.payload, "identity.product_name");
+        try {
+          const { data, error } = await draftDb.rpc("approve_catalogue_product_draft", {
+            draft_id: item.id,
+          });
+          const outcome = error
+            ? { ok: false as const, message: error.message }
+            : validateReviewResult(data, {
+                action: "approved",
+                draftId: item.id,
+                draftTable: "catalogue_product_drafts",
+              });
+          if (!outcome.ok) failures.push(`${name}: ${outcome.message}`);
+        } catch {
+          failures.push(`${name}: no answer from the server, so check it before approving again`);
+        }
+      }
+    } finally {
+      setBulk(null);
+      setBulkConfirm(false);
+      setBulkFailures(failures);
+      const approved = uploaded.length - failures.length;
+      if (approved)
+        toast.success(`${approved} ${approved === 1 ? "product" : "products"} approved`);
+      await load();
+    }
+  };
+
   const approve = async (r: ApprovalItem) => {
     const gate = evaluateMobileApprovalAction("approve_contributor_draft", {
       isCatalogueReviewer: isReviewer,
@@ -333,7 +452,7 @@ export default function ApprovalInbox() {
       return;
     }
     if (r.governedByCentral || !r.approveFn) {
-      toast.error("Pricing and MOQ approvals happen in Central, not AI Studio.");
+      toast.error("Prices and minimum quantities are approved in Oasis Central.");
       return;
     }
     if (isMediaDraftApprovalUiBlocked(r.draftType, r.payload)) {
@@ -341,17 +460,9 @@ export default function ApprovalInbox() {
       return;
     }
     if (r.draftType === "product") {
-      const sku =
-        read(r.payload, "sku_draft.sku", "identity.sku", "sku") ??
-        read(r.payload, "sku_draft", "sku");
-      const skuStr = typeof sku === "string" ? sku : null;
-      if (isDraftSku(skuStr)) {
-        const msg = blockPilotApprovalMessage(skuStr) ?? "DRAFT-* SKU cannot be approved.";
-        toast.error(msg);
-        return;
-      }
-      if (skuStr && !isStructuredOasisSku(skuStr)) {
-        toast.error("Product approval blocked: assign structured OAS SKU before approve.");
+      const blocked = productSkuBlock(r.payload);
+      if (blocked) {
+        toast.error(blocked);
         return;
       }
     }
@@ -412,7 +523,7 @@ export default function ApprovalInbox() {
       return;
     }
     if (r.governedByCentral || !r.rejectFn) {
-      toast.error("Pricing and MOQ approvals happen in Central, not AI Studio.");
+      toast.error("Prices and minimum quantities are approved in Oasis Central.");
       return;
     }
     const reason = (reasons[r.id] || "").trim();
@@ -466,7 +577,7 @@ export default function ApprovalInbox() {
     <>
       <PageHeader
         title="Approval Inbox"
-        subtitle="Review desk for pending, approved, and rejected drafts"
+        subtitle="Check new and changed products, photos and names, then approve or reject them."
       />
 
       <div className="space-y-4">
@@ -477,9 +588,8 @@ export default function ApprovalInbox() {
             {filteredItems.length === 0 && !loading ? (
               <span>
                 {" "}
-                — not visible in this inbox. Confirm status tab (pending / approved / rejected),
-                catalogue reviewer authority for your account, and that Studio points at{" "}
-                <span className="font-mono">txtvhhteyifqcgqxdtsi</span>.
+                is not here. It may have been withdrawn, or your account may not be allowed to
+                review it.
               </span>
             ) : null}
           </div>
@@ -508,6 +618,51 @@ export default function ApprovalInbox() {
           })}
         </div>
 
+        {activeTab === "pending_approval" && uploaded.length > 1 && (
+          <div className="rounded-xl border border-border bg-secondary/20 p-4 space-y-3 text-sm">
+            <p>
+              <span className="font-medium text-foreground">
+                {uploaded.length} products from the menu upload are waiting.
+              </span>{" "}
+              Approving adds them to the product list with a new SKU. Buyers do not see them until
+              they have a photo, an approved price and are published.
+            </p>
+            {bulk ? (
+              <p role="status">
+                Approving {bulk.done + 1} of {bulk.total}. Keep this page open.
+              </p>
+            ) : bulkConfirm ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>Approve all {uploaded.length} now?</span>
+                <Button className="rounded-full" onClick={() => void approveUploaded()}>
+                  Yes, approve {uploaded.length}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setBulkConfirm(false)}
+                >
+                  Not now
+                </Button>
+              </div>
+            ) : (
+              <Button className="rounded-full" onClick={() => setBulkConfirm(true)}>
+                Approve all {uploaded.length}
+              </Button>
+            )}
+          </div>
+        )}
+        {bulkFailures.length > 0 && (
+          <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm">
+            <p className="font-medium">{bulkFailures.length} not approved:</p>
+            <ul className="list-disc pl-5">
+              {bulkFailures.map((failure) => (
+                <li key={failure}>{failure}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="space-y-4">
           {currentItems.length === 0 && (
             <div className="catalogue-empty py-10">
@@ -528,14 +683,8 @@ export default function ApprovalInbox() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm">
                     <div className="font-semibold capitalize text-foreground">
-                      {r.draftType} draft · {r.operation || "update"}
-                    </div>
-                    <div className="text-muted-foreground">
-                      Draft id: <span className="font-mono text-xs">{r.id}</span>
-                    </div>
-                    <div className="text-muted-foreground">
-                      {r.draftType === "alias" ? "Target alias" : "Target product"}:{" "}
-                      {r.target_record_id || "(new)"}
+                      {OPERATION_LABELS[r.operation ?? ""] ?? "Change"}:{" "}
+                      {TYPE_WORDS[r.draftType] ?? r.draftType}
                     </div>
                   </div>
 
@@ -554,7 +703,7 @@ export default function ApprovalInbox() {
 
                 <div className="text-sm text-muted-foreground space-y-1">
                   <div>{formatAge(r.submitted_at)}</div>
-                  <div>Submitted by: {getSubmittedBy(r)}</div>
+                  {getSubmittedBy(r) && <div>Submitted by: {getSubmittedBy(r)}</div>}
                   {isRejected && (
                     <div className="text-destructive font-medium">
                       Reason: {r.rejection_reason || "No reason provided"}
@@ -567,76 +716,17 @@ export default function ApprovalInbox() {
 
                 {r.draftType === "product" ? (
                   <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 text-sm space-y-2">
-                    <div>
-                      <span className="font-medium text-foreground">Product Name:</span>{" "}
-                      {read(r.payload, "identity.product_name", "product_name", "name")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Product Class:</span>{" "}
-                      {read(r.payload, "identity.product_class", "product_class", "class")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Product Type:</span>{" "}
-                      {read(r.payload, "identity.product_type", "product_type", "type")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Category:</span>{" "}
-                      {read(r.payload, "identity.category", "category")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Subcategory:</span>{" "}
-                      {read(r.payload, "identity.subcategory", "subcategory")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Department Route:</span>{" "}
-                      {`${read(r.payload, "identity.main_department", "main_department")} → ${read(r.payload, "identity.production_department", "production_department")}`}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Primary Pack:</span>{" "}
-                      {read(r.payload, "packing.pack_preview", "primary_pack")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">MOQ:</span>{" "}
-                      {formatProductMoq(r.payload)}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Pricing:</span>{" "}
-                      {formatPricing(r.payload)}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Compliance Review Needed:</span>{" "}
-                      {read(r.payload, "compliance.review_needed", "compliance_review_needed")}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">BOM:</span>{" "}
-                      {formatBom(r.payload)}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Submitted By:</span>{" "}
-                      {getSubmittedBy(r)}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Submitted At:</span>{" "}
-                      {r.submitted_at ? new Date(r.submitted_at).toLocaleString() : "—"}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Draft id:</span>{" "}
-                      <span className="font-mono text-xs">{r.id}</span>
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Target product:</span>{" "}
-                      {r.target_record_id || "(new)"}
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">Operation:</span>{" "}
-                      {r.operation || "update"}
-                    </div>
+                    {productFacts(r.payload).map(([label, value]) => (
+                      <div key={label}>
+                        <span className="font-medium text-foreground">{label}:</span> {value}
+                      </div>
+                    ))}
                     <div className="pt-1">
                       <Link
                         className="text-accent underline underline-offset-2"
                         to={productBuilderDraftReceiptPath(r.id, r.target_record_id)}
                       >
-                        Open builder draft receipt (QA carton / storage)
+                        Open in the product editor
                       </Link>
                     </div>
 
@@ -668,16 +758,22 @@ export default function ApprovalInbox() {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-sm text-muted-foreground">
-                    Draft type:{" "}
-                    <span className="font-medium capitalize text-foreground">{r.draftType}</span>
+                  <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 text-sm space-y-2">
+                    {draftFacts(r, productNames).map(([label, value]) => (
+                      <div key={label}>
+                        <span className="font-medium text-foreground">{label}:</span> {value}
+                      </div>
+                    ))}
                   </div>
                 )}
 
                 <details className="text-sm group">
                   <summary className="cursor-pointer text-muted-foreground hover:text-foreground transition-colors">
-                    View technical payload
+                    Technical details
                   </summary>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Draft {r.id}, for {r.target_record_id || "a new record"}
+                  </p>
                   <pre className="mt-2 text-xs bg-muted/50 border border-border/60 p-3 rounded-lg overflow-auto max-h-56">
                     {JSON.stringify(r.payload, null, 2)}
                   </pre>
@@ -698,8 +794,8 @@ export default function ApprovalInbox() {
 
                 {isPending && r.governedByCentral && (
                   <div className="rounded-md border border-dashed bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                    Pricing and MOQ are Central/Core-governed commercial authority. This proposal is
-                    awaiting approval in Central, not AI Studio.
+                    Prices and minimum quantities are approved in Oasis Central, under Catalogue
+                    approvals.
                   </div>
                 )}
 
@@ -718,7 +814,9 @@ export default function ApprovalInbox() {
                         className="rounded-full"
                         onClick={() => reject(r)}
                         disabled={
-                          !(reasons[r.id] || "").trim() || inFlight.has(`${r.draftType}:${r.id}`)
+                          !(reasons[r.id] || "").trim() ||
+                          bulk !== null ||
+                          inFlight.has(`${r.draftType}:${r.id}`)
                         }
                       >
                         Reject
@@ -727,7 +825,7 @@ export default function ApprovalInbox() {
                         <Button
                           className="rounded-full"
                           onClick={() => approve(r)}
-                          disabled={inFlight.has(`${r.draftType}:${r.id}`)}
+                          disabled={bulk !== null || inFlight.has(`${r.draftType}:${r.id}`)}
                         >
                           Approve
                         </Button>

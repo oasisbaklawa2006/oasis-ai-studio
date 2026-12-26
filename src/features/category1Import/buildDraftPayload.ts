@@ -79,7 +79,7 @@ export function buildCategory1DraftPayload(args: {
       unit_conversion_note: "Imported from Category 1 authority file",
     },
     packing: {
-      primary_pack_type: payload.primary_pack_type || "NA",
+      primary_pack_type: payload.primary_pack_type || null,
       pack_uom: payload.primary_pack_uom,
       qty_per_pack: payload.qty_per_pack,
       qty_content_uom: payload.qty_content_uom,

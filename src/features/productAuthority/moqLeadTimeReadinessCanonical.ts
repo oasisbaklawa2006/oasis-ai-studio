@@ -84,6 +84,8 @@ export type Point36FulfillmentReadinessSnapshot = {
   };
 };
 
+const PRIVATE_LABEL_MOQ_BLOCKER = "Private label MOQ and UOM required";
+
 function normalizeRuleType(raw: unknown): string | null {
   const s = String(raw ?? "")
     .trim()
@@ -150,7 +152,7 @@ export function evaluateProductMoqAuthority(
     const plUom = hasText(input.private_label_moq_uom);
     if (!plMoq || !plUom) {
       if (req.requiresMoqCartonLogic) {
-        publicationBlockers.push("Private label MOQ and UOM required");
+        publicationBlockers.push(PRIVATE_LABEL_MOQ_BLOCKER);
       }
       return {
         state: req.requiresMoqCartonLogic ? "missing" : "invalid",
@@ -173,7 +175,7 @@ export function evaluateProductMoqAuthority(
     const plMoq = positiveNum(input.private_label_moq);
     const plUom = hasText(input.private_label_moq_uom);
     if (!plMoq || !plUom) {
-      publicationBlockers.push("Private label MOQ and UOM required");
+      publicationBlockers.push(PRIVATE_LABEL_MOQ_BLOCKER);
     }
   }
 
@@ -426,6 +428,20 @@ export interface PublicationReadinessInput {
   bomMaxLeadTimeDays?: number | null;
 }
 
+/**
+ * Core gives buyers the B2B channel rule's minimum first and only falls back to the product row, so
+ * a complete channel rule must not make the owner type the same minimum again on the product.
+ * A product that carries its own MOQ rule is still held to it, so a contradiction stays visible.
+ */
+function b2bChannelMoqAnswersRow(input: PublicationReadinessInput): boolean {
+  if (input.saleType !== "b2b_horeca" || normalizeRuleType(input.moq.moq_rule_type)) return false;
+  const rule = (input.channelMoqRules ?? []).find((r) => r.channel.toLowerCase() === "b2b");
+  if (!rule) return false;
+  return (
+    rule.moqApplicable === false || (positiveNum(rule.moqValue) != null && hasText(rule.moqUom))
+  );
+}
+
 export function evaluatePublicationReadiness(input: PublicationReadinessInput): {
   moq: MoqAuthorityResult;
   leadTime: LeadTimeAuthorityResult;
@@ -437,12 +453,15 @@ export function evaluatePublicationReadiness(input: PublicationReadinessInput): 
     productLeadTimeDays: input.productLeadTimeDays ?? null,
     bomMaxLeadTimeDays: input.bomMaxLeadTimeDays ?? null,
   });
+  const moqBlockers = b2bChannelMoqAnswersRow(input)
+    ? moq.publicationBlockers.filter((blocker) => blocker === PRIVATE_LABEL_MOQ_BLOCKER)
+    : moq.publicationBlockers;
   const channelBlockers = channelMoqPublicationBlockers(
     input.channelMoqRules ?? [],
     input.pricedChannels ?? [],
   );
   const publicationBlockers = Array.from(
-    new Set([...moq.publicationBlockers, ...channelBlockers, ...leadTime.publicationBlockers]),
+    new Set([...moqBlockers, ...channelBlockers, ...leadTime.publicationBlockers]),
   );
 
   return {

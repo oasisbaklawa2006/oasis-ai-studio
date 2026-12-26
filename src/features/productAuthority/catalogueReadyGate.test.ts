@@ -380,6 +380,22 @@ describe("evaluateCatalogueReadyGate ignorePendingPackagingAuthority (Bugbot reg
     expect(result.blockers).toContain("MOQ UOM required when MOQ value is set");
   });
 
+  it("accepts the B2B channel minimum when the product row has no MOQ rule of its own", () => {
+    const input = {
+      ...READY_INPUT,
+      saleType: "b2b_horeca" as const,
+      pricing: resolvePricing({ price_b2b: 2800 }),
+      moq: { moq_value: 1, moq_uom: null },
+      pricedChannels: ["b2b"],
+    };
+    const rule = { channel: "b2b", moqApplicable: true, moqValue: 3, moqUom: "kg" };
+    expect(evaluateCatalogueReadyGate({ ...input, channelMoqRules: [rule] }).blockers).toEqual([]);
+    expect(
+      evaluateCatalogueReadyGate({ ...input, channelMoqRules: [{ ...rule, moqUom: null }] })
+        .allowed,
+    ).toBe(false);
+  });
+
   it("blocks when channel pricing exists without channel MOQ rule", () => {
     const result = evaluateCatalogueReadyGate({
       ...READY_INPUT,

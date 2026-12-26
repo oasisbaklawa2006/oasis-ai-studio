@@ -42,7 +42,7 @@ type NavItem = {
 const nav: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
   { to: "/products", label: "Products", icon: Package, page: "products" },
-  { to: "/admin/import/category-1", label: "Cat 1 Import", icon: Upload, page: "category1_import" },
+  { to: "/admin/import/category-1", label: "Menu Upload", icon: Upload, page: "category1_import" },
   { to: "/media", label: "Media Library", icon: Image, page: "media" },
   { to: "/media/review", label: "Media Review", icon: ShieldCheck, page: "media" },
   { to: "/catalogues", label: "Catalogues", icon: BookOpen, page: "catalogues" },
@@ -170,7 +170,7 @@ export const AppLayout = () => {
                 <div key={to} className="group flex items-center gap-1">
                   <NavLink
                     to={to}
-                    end={to === "/"}
+                    end={nav.some((item) => item.to !== to && item.to.startsWith(to))}
                     onClick={() => setOpen(false)}
                     className={({ isActive }) =>
                       cn(

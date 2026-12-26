@@ -122,3 +122,88 @@ it("formats only trusted scalar pricing values", () => {
   expect(formatPricing({ pricing: { mrp: "   " } })).toBe("—");
   expect(formatPricing({ pricing: "   " })).toBe("—");
 });
+
+const buttonNamed = (label: string | RegExp) =>
+  Array.from(document.querySelectorAll("button")).find((b) =>
+    typeof label === "string" ? b.textContent === label : label.test(b.textContent ?? ""),
+  );
+const uploaded = (id: string, sku: string | null = null) => ({
+  id,
+  status: "pending_approval",
+  operation: "create",
+  submitted_at: "2026-12-25T07:00:00+00:00",
+  payload: {
+    category1_import: true,
+    identity: { product_name: `Product ${id}`, sku },
+    sku_draft: { sku },
+  },
+});
+const onlyFrom = (source: string, data: unknown[]) =>
+  mocks.rows.mockImplementation(async (table) => ({
+    error: null,
+    data: table === source ? data : [],
+  }));
+const approvedResult = (_name: string, args: { draft_id: string }) =>
+  Promise.resolve({
+    error: null,
+    data: {
+      ok: true,
+      action: "approved",
+      draft_id: args.draft_id,
+      draft_table: "catalogue_product_drafts",
+    },
+  });
+
+it("offers approval for an uploaded product whose code Core will issue", async () => {
+  onlyFrom("catalogue_product_drafts", [uploaded("a")]);
+  await act(async () => root.render(renderInbox()));
+  expect(buttonNamed("Approve")?.disabled).toBe(false);
+  expect(container.textContent).not.toContain("not in the Oasis format");
+});
+
+it("still blocks a draft that carries a wrong product code", async () => {
+  onlyFrom("catalogue_product_drafts", [uploaded("a", "ABC-1")]);
+  await act(async () => root.render(renderInbox()));
+  expect(buttonNamed(/^Approve all/)).toBeUndefined();
+  await act(async () => buttonNamed("Approve")?.click());
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  expect(mocks.error).toHaveBeenCalledWith(
+    expect.stringContaining("SKU ABC-1 is not in the Oasis format"),
+  );
+});
+
+it("approves every uploaded product after one confirmation and names the ones that failed", async () => {
+  onlyFrom("catalogue_product_drafts", [uploaded("a"), uploaded("b"), uploaded("c")]);
+  mocks.rpc.mockImplementation((name: string, args: { draft_id: string }) =>
+    args.draft_id === "b"
+      ? Promise.resolve({ error: { message: "Category is missing" }, data: null })
+      : approvedResult(name, args),
+  );
+  await act(async () => root.render(renderInbox()));
+  await act(async () => buttonNamed(/^Approve all 3/)?.click());
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  await act(async () => buttonNamed(/^(Yes, approve|Approve) (all )?3/)?.click());
+  expect(mocks.rpc.mock.calls.map(([, args]) => args.draft_id).sort()).toEqual(["a", "b", "c"]);
+  expect(document.body.textContent).toContain("Product b");
+  expect(document.body.textContent).toContain("Category is missing");
+});
+
+it("shows what a price draft would change", async () => {
+  onlyFrom("catalogue_pricing_drafts", [
+    {
+      id: "price",
+      status: "pending_approval",
+      payload: {
+        product_name: "Cashew Finger",
+        price_channel: "b2b",
+        calculated_price: 1200,
+        uom: "kg",
+        gst_rate: null,
+      },
+    },
+  ]);
+  await act(async () => root.render(renderInbox()));
+  expect(container.textContent).toContain("Product: Cashew Finger");
+  expect(container.textContent).toContain("Price: ₹1200 per kg");
+  expect(container.textContent).toContain("GST: Not set");
+});
