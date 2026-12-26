@@ -125,7 +125,7 @@ it("formats only trusted scalar pricing values", () => {
 
 const buttonNamed = (label: string | RegExp) =>
   Array.from(document.querySelectorAll("button")).find((b) =>
-    typeof label === "string" ? b.textContent === label : label.test(b.textContent),
+    typeof label === "string" ? b.textContent === label : label.test(b.innerHTML),
   );
 const uploaded = (id: string, sku: string | null = null) => ({
   id,
