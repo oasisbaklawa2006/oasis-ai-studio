@@ -4,9 +4,15 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MediaReview from "./MediaReview";
 
-const desk = vi.hoisted(() => ({ fetch: vi.fn(), reject: vi.fn(), approve: vi.fn() }));
+const desk = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  names: vi.fn(),
+  reject: vi.fn(),
+  approve: vi.fn(),
+}));
 vi.mock("@/features/mediaWorkspace/mediaReviewDesk", () => ({
   fetchMediaSubmissions: desk.fetch,
+  fetchSubmissionProductNames: desk.names,
   rejectMediaSubmission: desk.reject,
   approveMediaSubmission: desk.approve,
 }));
@@ -19,6 +25,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  desk.names.mockResolvedValue(new Map());
   desk.fetch.mockResolvedValue([
     {
       id: "fixture",
@@ -118,4 +125,10 @@ it("keeps private staging reviewable without offering unsupported approval", asy
   expect(button("Approve")).toBeUndefined();
   expect(button("Reject")).toBeDefined();
   expect(desk.approve).not.toHaveBeenCalled();
+});
+it("shows the product's name instead of its id", async () => {
+  desk.names.mockResolvedValue(new Map([["canonical-id", "Cashew Finger"]]));
+  await render();
+  expect(container.textContent).toContain("Cashew Finger");
+  expect(container.textContent).not.toContain("canonical-id");
 });

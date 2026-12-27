@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   normalizeNamePackKey,
   normalizeProductName,
@@ -53,119 +54,108 @@ export function detectInFileDuplicates(staged: StagedCategory1Row[]): {
   return results;
 }
 
-/** Names per query, small enough to keep the request URL short. */
-const NAME_BATCH = 50;
+const PAGE = 1000;
 
 type ExistingProduct = {
   id: string;
-  sku?: string | null;
-  product_name?: string | null;
-  name?: string | null;
-  pack_size?: string | null;
+  sku: string | null;
+  name: string | null;
+  pack_size: string | null;
 };
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
-function productLabel(p: ExistingProduct): string {
-  return productCollisionLabel(p);
-}
-
-function stagedSkuValues(staged: StagedCategory1Row[]): string[] {
-  const seen = new Set<string>();
-  const values: string[] = [];
-  for (const entry of staged) {
-    const trimmed = entry.row.sku?.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    values.push(trimmed);
+async function readAll<T>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
+  const rows: T[] = [];
+  try {
+    for (;;) {
+      const answer = await page(rows.length, rows.length + PAGE - 1);
+      if (answer.error) throw new Error(answer.error.message);
+      const found = answer.data ?? [];
+      rows.push(...found);
+      if (found.length < PAGE) return rows;
+    }
+  } catch (error) {
+    // Without a complete list an existing product would look new, so stop here.
+    const reason = error instanceof Error ? error.message : "no answer";
+    throw new Error(`Could not check for existing products: ${reason}`, { cause: error });
   }
-  return values;
 }
 
 /**
- * Read-only duplicate check against master `products` — no writes.
- * Exact SKU collisions fail closed; name/pack matches remain review-only warnings.
+ * Compares the rows with the product list and with drafts still waiting for approval. Read only.
+ * An existing SKU blocks the row. The same name only warns, since it can be a new pack size; the page leaves
+ * such rows unticked.
  */
 export async function detectExistingProductDuplicates(
   staged: StagedCategory1Row[],
 ): Promise<StagedCategory1Row[]> {
-  const skuValues = stagedSkuValues(staged);
-
-  let existing: ExistingProduct[] = [];
-
-  if (skuValues.length) {
-    const { data: bySku } = await supabase
-      .from("products")
-      .select("id, sku, name, pack_size")
-      .in("sku", skuValues);
-
-    existing = [...(bySku ?? [])];
-  }
-
-  const names = [...new Set(staged.map((s) => s.row.product_name.trim()).filter(Boolean))];
-
-  for (let start = 0; start < names.length; start += NAME_BATCH) {
-    const { data: byName, error } = await supabase
-      .from("products")
-      .select("id, sku, name, pack_size")
-      .in("name", names.slice(start, start + NAME_BATCH));
-    if (error) throw new Error(`Duplicate check failed: ${error.message}`);
-
-    for (const row of byName ?? []) {
-      if (!existing.some((e) => e.id === row.id)) existing.push(row);
-    }
-  }
+  const [products, drafts] = await Promise.all([
+    readAll<ExistingProduct>((from, to) =>
+      supabase.from("products").select("id, sku, name, pack_size").order("id").range(from, to),
+    ),
+    readAll<{ name: string | null }>((from, to) =>
+      // The generated types do not list the draft tables.
+      (supabase as unknown as SupabaseClient)
+        .from("catalogue_product_drafts")
+        .select("name:payload->identity->>product_name")
+        .eq("status", "pending_approval")
+        .eq("operation", "create")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
 
   const skuIndex = new Map<string, ExistingProduct>();
-  const nameIndex = new Map<string, ExistingProduct[]>();
-
-  for (const p of existing) {
-    const sku = normalizeProductSku(p.sku);
-    if (sku) skuIndex.set(sku, p);
-    const name = normalizeProductName(p.product_name ?? p.name);
-    if (name) {
-      const list = nameIndex.get(name) ?? [];
-      list.push(p);
-      nameIndex.set(name, list);
-    }
+  const nameIndex = new Map<string, ExistingProduct>();
+  for (const product of products) {
+    const sku = normalizeProductSku(product.sku);
+    if (sku) skuIndex.set(sku, product);
+    const name = normalizeProductName(product.name);
+    if (name && !nameIndex.has(name)) nameIndex.set(name, product);
   }
+  const waiting = new Set(drafts.map((draft) => normalizeProductName(draft.name)));
 
   return staged.map((entry) => {
     const duplicates = [...entry.duplicates];
     const issues = [...entry.issues];
 
     const sku = normalizeProductSku(entry.row.sku);
-    const match = sku ? skuIndex.get(sku) : undefined;
-    if (match) {
+    const name = normalizeProductName(entry.row.product_name);
+    const bySku = sku ? skuIndex.get(sku) : undefined;
+    const byName = name ? nameIndex.get(name) : undefined;
+    if (bySku) {
+      const label = productCollisionLabel(bySku);
       duplicates.push({
         kind: "existing_sku",
-        matchedValue: entry.row.sku ?? sku ?? "",
-        existingProductId: match.id,
-        existingLabel: productLabel(match),
+        matchedValue: entry.row.sku ?? "",
+        existingProductId: bySku.id,
+        existingLabel: label,
       });
       issues.push({
         level: "error",
         code: "duplicate_existing_sku",
-        message: `SKU already exists: ${productLabel(match)}`,
+        message: `SKU already exists: ${label}`,
       });
-    }
-
-    const nameKey = normalizeProductName(entry.row.product_name);
-    const nameMatches = nameKey ? (nameIndex.get(nameKey) ?? []) : [];
-    const packMatch = nameMatches.find(
-      (p) =>
-        (p.pack_size ?? "").trim().toLowerCase() ===
-        (entry.row.pack_size ?? "").trim().toLowerCase(),
-    );
-    if (packMatch && !duplicates.some((d) => d.kind === "existing_sku")) {
+    } else if (byName) {
+      const label = productCollisionLabel(byName);
       duplicates.push({
         kind: "existing_name",
         matchedValue: entry.row.product_name,
-        existingProductId: packMatch.id,
-        existingLabel: productLabel(packMatch),
+        existingProductId: byName.id,
+        existingLabel: label,
       });
       issues.push({
         level: "warning",
         code: "duplicate_existing_name",
-        message: `Possible existing product: ${productLabel(packMatch)}`,
+        message: `Already in the product list: ${label}${byName.pack_size ? `, ${byName.pack_size}` : ""}`,
+      });
+    }
+    if (name && waiting.has(name)) {
+      duplicates.push({ kind: "waiting_draft", matchedValue: entry.row.product_name });
+      issues.push({
+        level: "warning",
+        code: "duplicate_waiting_draft",
+        message: "Already sent and waiting for approval",
       });
     }
 

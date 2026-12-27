@@ -24,6 +24,7 @@ import { isStagedPromotionCandidate } from "@/features/mediaWorkspace/mediaPromo
 import {
   approveMediaSubmission,
   fetchMediaSubmissions,
+  fetchSubmissionProductNames,
   type MediaSubmissionRow,
   type MediaSubmissionStatus,
   rejectMediaSubmission,
@@ -45,6 +46,7 @@ const MediaReview = () => {
   const [reasons, setReasons] = useState<Map<string, string>>(() => new Map());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
+  const [productNames, setProductNames] = useState<ReadonlyMap<string, string>>(() => new Map());
   const actionLocks = useRef(new Set<string>());
   const loadSequence = useRef(0);
   const mounted = useRef(true);
@@ -59,6 +61,8 @@ const MediaReview = () => {
       if (sequence !== loadSequence.current) return;
       setItems(rows);
       setLoadError(null);
+      const names = await fetchSubmissionProductNames(rows);
+      if (sequence === loadSequence.current) setProductNames(names);
     } catch (e) {
       if (sequence !== loadSequence.current) return;
       setItems([]);
@@ -182,7 +186,7 @@ const MediaReview = () => {
     <>
       <PageHeader
         title="Media Review"
-        subtitle="Governed approval desk for catalogue media submissions — product identity preserved from payload only."
+        subtitle="Approve or reject the photos your team sent. Approved photos go onto the product."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link to="/media">Media Library</Link>
@@ -246,18 +250,20 @@ const MediaReview = () => {
               <div key={row.id} className="luxe-panel space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="text-sm space-y-1">
-                    <div className="font-semibold text-foreground">
-                      {summary.typeLabel} · {summary.operationIntent}
-                    </div>
+                    <div className="font-semibold text-foreground">{summary.typeLabel}</div>
                     <div className="text-muted-foreground">
-                      Product: {mediaSubmissionProductLabel(summary.productId)}
+                      Product:{" "}
+                      {productNames.get(summary.productId ?? "") ??
+                        mediaSubmissionProductLabel(summary.productId)}
                     </div>
                     <div className="text-muted-foreground">
                       {formatSubmissionAge(row.submitted_at)}
                     </div>
-                    <div className="text-muted-foreground">
-                      Submitted by: {formatSubmitterDisplay(row)}
-                    </div>
+                    {(row.submitter_name || row.submitter_email) && (
+                      <div className="text-muted-foreground">
+                        Submitted by: {formatSubmitterDisplay(row)}
+                      </div>
+                    )}
                   </div>
                   <span className="badge-soft catalogue-status-review">
                     {mediaSubmissionStatusLabel(row.status)}
@@ -288,25 +294,19 @@ const MediaReview = () => {
                     <PrivateMediaPreview draftId={row.id} payload={row.payload} />
                   ) : (
                     <div className="text-xs text-muted-foreground rounded-lg border border-dashed p-4">
-                      No preview URL in submission payload.
+                      No preview for this one.
                     </div>
                   )}
 
                   <div className="text-sm space-y-1">
-                    <div>
-                      <span className="font-medium">Angle:</span> {summary.angle}
-                    </div>
-                    <div>
-                      <span className="font-medium">Alt text:</span> {summary.altText}
-                    </div>
-                    <div>
-                      <span className="font-medium">Operation:</span> {row.operation || "create"}
-                    </div>
-                    {summary.storagePath && (
-                      <div className="text-xs text-muted-foreground truncate">
-                        Storage: {summary.storagePath}
+                    {summary.angle !== "—" && (
+                      <div>
+                        <span className="font-medium">Angle:</span> {summary.angle}
                       </div>
                     )}
+                    <div>
+                      <span className="font-medium">File:</span> {summary.altText}
+                    </div>
                     {isRejected && (
                       <div className="text-destructive font-medium pt-1">
                         Reason: {row.rejection_reason || row.review_notes || "No reason provided"}

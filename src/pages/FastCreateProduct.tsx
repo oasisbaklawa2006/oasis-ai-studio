@@ -549,7 +549,7 @@ const FastCreateProduct = () => {
               Full editor
             </Button>
             <Button variant="outline" onClick={() => requestNavigation("/admin/import/category-1")}>
-              Category 1 import
+              Menu upload
             </Button>
           </div>
         }

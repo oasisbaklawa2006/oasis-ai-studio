@@ -35,6 +35,29 @@ export async function fetchMediaSubmissions(
   return (data ?? []) as MediaSubmissionRow[];
 }
 
+/** Product names for the submissions' own product ids. Display only: a failed read leaves the id. */
+export async function fetchSubmissionProductNames(
+  rows: Array<{ payload?: Record<string, unknown> | null }>,
+): Promise<Map<string, string>> {
+  const ids = [
+    ...new Set(rows.map((row) => row.payload?.product_id).filter((id) => typeof id === "string")),
+  ] as string[];
+  const names = new Map<string, string>();
+  for (let from = 0; from < ids.length; from += 100) {
+    const { data } = await supabase
+      .from("products")
+      .select("id, name, product_name")
+      .in("id", ids.slice(from, from + 100));
+    for (const row of (data ?? []) as Array<
+      Record<"id" | "name" | "product_name", string | null>
+    >) {
+      const name = row.product_name || row.name;
+      if (row.id && name) names.set(row.id, name);
+    }
+  }
+  return names;
+}
+
 export async function approveMediaSubmission(
   submissionId: string,
   payload?: Record<string, unknown> | null,

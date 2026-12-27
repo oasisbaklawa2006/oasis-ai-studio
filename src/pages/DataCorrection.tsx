@@ -22,12 +22,14 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { buyerPriceRule, indiaToday } from "@/features/buyerReadiness/buyerChecklist";
+import type { PricingRuleRow } from "@/features/productTruth/channelAuthorityMappers";
+import { groupRowsByProductId } from "@/features/readiness/productReadinessSnapshot";
 import { supabase } from "@/integrations/supabase/client";
 
 type FilterKey =
@@ -60,7 +62,8 @@ const isPdf = (u?: string | null) => !!u && u.includes("/_pdf_pages/");
 const productDisplayName = (p: CorrectionProduct) =>
   p?.name || p?.sku || p?.id || "Unnamed product";
 
-const getPrice = (p: CorrectionProduct) =>
+/** Old prices kept on the product itself. Buyers never see these. */
+const getListPrice = (p: CorrectionProduct) =>
   p.price_b2b ||
   p.price_bulk ||
   p.price_wholesale ||
@@ -73,6 +76,8 @@ const getMoq = (p: CorrectionProduct) => p.moq || p.moq_packs || p.private_label
 
 const DataCorrection = () => {
   const [rows, setRows] = useState<CorrectionProduct[]>([]);
+  /** Approved prices buyers get, by product; null when they could not be read. */
+  const [buyerPrices, setBuyerPrices] = useState<ReadonlyMap<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
@@ -104,10 +109,10 @@ const DataCorrection = () => {
     setLoading(true);
     setQueryError(null);
 
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("name", { ascending: true });
+    const [{ data, error }, prices] = await Promise.all([
+      supabase.from("products").select("*").order("name", { ascending: true }),
+      supabase.from("product_pricing_rules").select("*").eq("approval_status", "approved"),
+    ]);
 
     // Only the newest request on a still-mounted page may update state.
     if (!mountedRef.current || seq !== loadSeq.current) return;
@@ -120,6 +125,16 @@ const DataCorrection = () => {
       return;
     }
 
+    if (prices.error) toast.error("Buyer prices could not be read.");
+    const today = indiaToday();
+    const found = new Map<string, number>();
+    for (const [id, rules] of Object.entries(
+      groupRowsByProductId((prices.data ?? []) as PricingRuleRow[]),
+    )) {
+      const rule = buyerPriceRule(rules, today);
+      if (rule) found.set(id, Number(rule.calculated_price ?? rule.base_price));
+    }
+    setBuyerPrices(prices.error ? null : found);
     setRows(data ?? []);
     setLoading(false);
   }, []);
@@ -149,7 +164,7 @@ const DataCorrection = () => {
 
       if (q && !searchText.includes(q)) return false;
 
-      const noPrice = !getPrice(p);
+      const noPrice = buyerPrices !== null && !buyerPrices.has(p.id);
       const noMoq = !getMoq(p);
       const noCat = !p.category;
       const noDept = !p.department && !p.production_department;
@@ -180,7 +195,7 @@ const DataCorrection = () => {
           return true;
       }
     });
-  }, [rows, filter, search, reviewed]);
+  }, [rows, filter, search, reviewed, buyerPrices]);
 
   const clearPdfHero = async (p: CorrectionProduct) => {
     if (!confirm("Clear the PDF screenshot used as product image?")) return;
@@ -230,10 +245,8 @@ const DataCorrection = () => {
       />
 
       <div className="mb-4 space-y-1">
-        <AuthorityStatusBadges show={{ local_only: true }} />
         <p className="text-xs text-muted-foreground">
-          &quot;Reviewed&quot; checkmarks are stored in this browser only ({REVIEW_KEY}) — not
-          synced to Supabase or Oasis Central.
+          &quot;Reviewed&quot; ticks are saved only in this browser. Other people do not see them.
         </p>
       </div>
 
@@ -281,7 +294,8 @@ const DataCorrection = () => {
           {filtered.map((p) => {
             const displayName = productDisplayName(p);
             const needsPhoto = !p.image_url || isPdf(p.image_url);
-            const price = getPrice(p);
+            const price = buyerPrices?.get(p.id) ?? null;
+            const listPrice = getListPrice(p);
             const moq = getMoq(p);
             const noDept = !p.department && !p.production_department;
             const noLabel =
@@ -325,9 +339,9 @@ const DataCorrection = () => {
                           photo
                         </Badge>
                       )}
-                      {!price && (
+                      {buyerPrices && !price && (
                         <Badge variant="outline" className="text-[10px]">
-                          no price
+                          no buyer price
                         </Badge>
                       )}
                       {!moq && (
@@ -366,7 +380,13 @@ const DataCorrection = () => {
                 </div>
 
                 <div className="text-xs text-muted-foreground mt-3 grid grid-cols-2 gap-1">
-                  <div>B2B: {price ? `₹${price}` : "—"}</div>
+                  <div>
+                    {price
+                      ? `Buyer price: ₹${price}`
+                      : listPrice
+                        ? `Old list price: ₹${listPrice}`
+                        : "Buyer price: —"}
+                  </div>
                   <div>MOQ: {moq ? `${moq} ${p.uom || ""}` : "—"}</div>
                   <div className="truncate">Category: {p.category || "—"}</div>
                   <div className="truncate">

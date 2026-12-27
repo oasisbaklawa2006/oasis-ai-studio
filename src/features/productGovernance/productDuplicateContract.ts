@@ -16,7 +16,7 @@ export function normalizeProductBarcode(barcode: string | null | undefined): str
 
 /** Canonical normalization for product display name identity. */
 export function normalizeProductName(name: string | null | undefined): string | null {
-  const v = name?.trim().toLowerCase();
+  const v = name?.trim().replace(/\s+/g, " ").toLowerCase();
   return v || null;
 }
 
