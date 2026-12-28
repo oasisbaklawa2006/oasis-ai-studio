@@ -21,6 +21,8 @@ export type ProductQualityQueueRow = {
   sku: string;
   productName: string;
   isActive: boolean;
+  hsnCode: string | null;
+  gstRate: number | null;
   issues: ProductQualityIssue[];
   duplicateSignals: ProductDuplicateSignal[];
   editPath: string;
@@ -112,6 +114,8 @@ export function buildProductQualityQueue(args: {
       sku,
       productName,
       isActive,
+      hsnCode: text(row.hsn_code),
+      gstRate: num(row.gst_rate ?? row.gst_percentage),
       issues: [...new Set(issues)],
       duplicateSignals,
       editPath: `/products/${id}`,
@@ -152,4 +156,36 @@ export function normalizeBulkQualityUpdate(
     return { ok: false, error: "HSN should be 4–8 digits." };
   }
   return { ok: true, field: payload.field, value: raw, productIds: ids };
+}
+
+export type BulkQualityChange = {
+  productId: string;
+  productName: string;
+  from: string | number | null;
+  to: string;
+};
+
+/** What a bulk apply would do. Products that already have a value are left alone unless asked. */
+export function planBulkQualityUpdate(
+  rows: ProductQualityQueueRow[],
+  update: { productIds: string[]; field: BulkQualityField; value: string },
+  overwrite: boolean,
+): { changes: BulkQualityChange[]; kept: BulkQualityChange[] } {
+  const changes: BulkQualityChange[] = [];
+  const kept: BulkQualityChange[] = [];
+  const ids = new Set(update.productIds);
+  for (const row of rows) {
+    if (!ids.has(row.productId)) continue;
+    const from = update.field === "gst_rate" ? row.gstRate : row.hsnCode;
+    if (from !== null && String(from) === update.value) continue;
+    const change = {
+      productId: row.productId,
+      productName: row.productName,
+      from,
+      to: update.value,
+    };
+    if (from === null || overwrite) changes.push(change);
+    else kept.push(change);
+  }
+  return { changes, kept };
 }

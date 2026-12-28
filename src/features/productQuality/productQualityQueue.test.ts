@@ -3,6 +3,8 @@ import type { ProductGovernanceRow } from "@/features/productGovernance/types";
 import {
   buildProductQualityQueue,
   normalizeBulkQualityUpdate,
+  type ProductQualityQueueRow,
+  planBulkQualityUpdate,
 } from "@/features/productQuality/productQualityQueue";
 
 const activeProduct = (id: string, sku: string, productName: string): ProductGovernanceRow =>
@@ -41,5 +43,26 @@ describe("productQualityQueue", () => {
     if (result.ok) {
       expect(result.productIds).toEqual(["x", "y"]);
     }
+  });
+});
+
+describe("planBulkQualityUpdate", () => {
+  const row = (productId: string, gstRate: number | null) =>
+    ({ productId, productName: productId, gstRate, hsnCode: null }) as ProductQualityQueueRow;
+  const rows = [row("blank", null), row("other", 18), row("same", 5)];
+  const update = { productIds: ["blank", "other", "same"], field: "gst_rate" as const, value: "5" };
+
+  it("fills blanks only", () => {
+    const plan = planBulkQualityUpdate(rows, update, false);
+    expect(plan.changes.map((c) => c.productId)).toEqual(["blank"]);
+    expect(plan.kept.map((c) => c.productId)).toEqual(["other"]);
+  });
+
+  it("overwrites only when asked, and shows the old value", () => {
+    const plan = planBulkQualityUpdate(rows, update, true);
+    expect(plan.changes.map((c) => [c.productId, c.from])).toEqual([
+      ["blank", null],
+      ["other", 18],
+    ]);
   });
 });

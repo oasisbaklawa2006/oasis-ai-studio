@@ -22,6 +22,10 @@ export async function loadProductQualityQueue(): Promise<ProductQualityQueueRow[
   if (error) throw new Error(error);
 
   const bundle = await fetchProductAuthorityBundle();
+  // A failed price or photo read would show every product as missing one.
+  if (bundle.hadErrors) {
+    throw new Error("Could not read prices, photos or MOQ rules. Refresh to try again.");
+  }
   const mediaByProduct = bundle.mediaByProduct;
   const pricingByProduct = bundle.pricingByProduct;
   const moqByProduct = bundle.moqByProduct;
@@ -38,12 +42,8 @@ export async function loadProductQualityQueue(): Promise<ProductQualityQueueRow[
   }
 
   return buildProductQualityQueue({
-    products: products.map((p) => ({
-      id: p.id,
-      sku: p.sku,
-      product_name: (p as { product_name?: string }).product_name ?? null,
-      name: (p as { name?: string }).name ?? null,
-    })),
+    // Whole rows: the queue reads is_active, weights, HSN and GST from them.
+    products,
     labelRows: bundle.labelRows,
     bundlesByProduct,
   });

@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ProductQualityQueueRow } from "@/features/productQuality/productQualityQueue";
 import {
+  type BulkQualityChange,
   type BulkQualityField,
   normalizeBulkQualityUpdate,
+  planBulkQualityUpdate,
 } from "@/features/productQuality/productQualityQueue";
 import {
   loadProductQualityQueue,
@@ -36,6 +38,34 @@ function issueLabel(issue: ProductQualityIssue): string {
   return issue;
 }
 
+type BulkPreview = {
+  inputKey: string;
+  field: BulkQualityField;
+  changes: BulkQualityChange[];
+  kept: BulkQualityChange[];
+};
+
+/** Writes one change, only while the product still holds the value shown in the preview. */
+async function writeBulkChange(
+  field: BulkQualityField,
+  change: BulkQualityChange,
+): Promise<string | null> {
+  const rate = Number(change.to);
+  const patch =
+    field === "gst_rate" ? { gst_rate: rate, gst_percentage: rate } : { hsn_code: change.to };
+  const update = supabase.from("products").update(patch).eq("id", change.productId);
+  const guarded =
+    change.from === null
+      ? // An empty HSN may be stored as "" rather than null.
+        field === "gst_rate"
+        ? update.is("gst_rate", null)
+        : update.or("hsn_code.is.null,hsn_code.eq.")
+      : field === "gst_rate"
+        ? update.eq("gst_rate", Number(change.from))
+        : update.eq("hsn_code", String(change.from));
+  return writeFailure(await guarded.select("id"));
+}
+
 const ProductQualityQueuePage = () => {
   const { roles } = useAuth();
   const canBulkWrite = canAccessPage(roles, "products_write");
@@ -48,6 +78,13 @@ const ProductQualityQueuePage = () => {
   const [bulkField, setBulkField] = useState<BulkQualityField>("gst_rate");
   const [bulkValue, setBulkValue] = useState("");
   const [bulkApplying, setBulkApplying] = useState(false);
+  const [overwrite, setOverwrite] = useState(false);
+  const [draftPreview, setPreview] = useState<BulkPreview | null>(null);
+  const [failures, setFailures] = useState<string[]>([]);
+
+  // A preview describes one selection and value; changing either hides it.
+  const inputKey = JSON.stringify([[...selected].sort(), bulkField, bulkValue, overwrite]);
+  const preview = draftPreview?.inputKey === inputKey ? draftPreview : null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +126,7 @@ const ProductQualityQueuePage = () => {
     });
   };
 
-  const applyBulk = async () => {
+  const reviewBulk = () => {
     const normalized = normalizeBulkQualityUpdate({
       productIds: [...selected],
       field: bulkField,
@@ -99,31 +136,29 @@ const ProductQualityQueuePage = () => {
       toast.error(normalized.error);
       return;
     }
-    if (
-      !confirm(
-        `Apply ${normalized.field} = ${normalized.value} to ${normalized.productIds.length} product(s)? You are responsible for these values — nothing is invented by AI.`,
-      )
-    ) {
-      return;
-    }
+    setFailures([]);
+    setPreview({
+      inputKey,
+      field: normalized.field,
+      ...planBulkQualityUpdate(rows, normalized, overwrite),
+    });
+  };
 
+  const applyBulk = async () => {
+    if (!preview) return;
     setBulkApplying(true);
-    let ok = 0;
-    let failed = 0;
-    for (const productId of normalized.productIds) {
-      const gstNumeric = Number(normalized.value);
-      const patch =
-        normalized.field === "gst_rate"
-          ? { gst_rate: gstNumeric, gst_percentage: gstNumeric }
-          : { hsn_code: normalized.value };
-      const result = await supabase.from("products").update(patch).eq("id", productId).select("id");
-      const failure = writeFailure(result);
-      if (failure) failed += 1;
-      else ok += 1;
+    const failed: string[] = [];
+    for (const change of preview.changes) {
+      const reason = await writeBulkChange(preview.field, change);
+      if (reason) failed.push(`${change.productName}: ${reason}`);
     }
     setBulkApplying(false);
-    toast.message(`Bulk apply finished: ${ok} updated, ${failed} failed.`);
-    void load();
+    setPreview(null);
+    toast.message(
+      `Bulk apply finished: ${preview.changes.length - failed.length} updated, ${failed.length} failed.`,
+    );
+    await load();
+    setFailures(failed);
   };
 
   const openSelectedEditors = () => {
@@ -224,22 +259,82 @@ const ProductQualityQueuePage = () => {
                 onChange={(e) => {
                   setBulkValue(e.target.value);
                 }}
-                placeholder={bulkField === "gst_rate" ? "e.g. 5" : "e.g. 19059090"}
+                placeholder={bulkField === "gst_rate" ? "e.g. 5" : "e.g. 21069099"}
               />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 disabled={bulkApplying || selected.size === 0}
-                onClick={() => void applyBulk()}
+                onClick={reviewBulk}
               >
-                Apply to selected ({selected.size})
+                Review changes for selected ({selected.size})
               </Button>
               <Button type="button" variant="outline" onClick={openSelectedEditors}>
                 Open editors
               </Button>
             </div>
           </div>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={overwrite}
+              onChange={(e) => {
+                setOverwrite(e.target.checked);
+              }}
+            />
+            Also overwrite products that already have a value
+          </label>
+          {preview ? (
+            <div className="rounded-md border p-3 space-y-2" data-testid="bulk-preview">
+              <p className="text-sm font-medium">
+                {preview.changes.length} to change, {preview.kept.length} left as they are
+              </p>
+              <ul className="max-h-48 overflow-auto text-xs space-y-1">
+                {preview.changes.map((c) => (
+                  <li key={c.productId}>
+                    {c.productName}: {c.from ?? "blank"} → {c.to}
+                  </li>
+                ))}
+                {preview.kept.map((c) => (
+                  <li key={c.productId} className="text-muted-foreground">
+                    {c.productName}: keeps {c.from}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={bulkApplying || preview.changes.length === 0}
+                  onClick={() => {
+                    void applyBulk();
+                  }}
+                >
+                  Confirm {preview.changes.length} change{preview.changes.length === 1 ? "" : "s"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={bulkApplying}
+                  onClick={() => {
+                    setPreview(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {failures.length > 0 ? (
+            <div role="alert" className="text-xs text-destructive">
+              <p className="font-medium">Not saved:</p>
+              <ul>
+                {failures.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       ) : (
         <p className="mb-4 text-xs text-muted-foreground">
