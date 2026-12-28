@@ -96,7 +96,7 @@ const ProductQualityQueuePage = () => {
   const [failures, setFailures] = useState<string[]>([]);
 
   const bulkFields = BULK_FIELDS.filter((f) => (f.value === "price" ? canPrice : canWrite));
-  const activeField = bulkFields.find((f) => f.value === chosenField) ?? bulkFields[0];
+  const activeField = bulkFields.find((f) => f.value === chosenField) ?? bulkFields.at(0);
   const bulkField = activeField?.value ?? chosenField;
 
   // A preview describes one selection and value; changing either hides it.

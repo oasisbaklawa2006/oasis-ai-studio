@@ -115,11 +115,15 @@ export function QueueRowFix({
             from: t.from,
             to: t.result.value,
           }),
-          () => (t.field === "hsn_code" ? setHsn("") : setGst("")),
+          () => {
+            (t.field === "hsn_code" ? setHsn : setGst)("");
+          },
         );
       }
       if (weight.trim()) {
-        note("Weight", await writeWeight(row, basis, weight), () => setWeight(""));
+        note("Weight", await writeWeight(row, basis, weight), () => {
+          setWeight("");
+        });
       }
       if (sendingPrice) {
         const result = await submitPrice(row, price);
@@ -128,7 +132,10 @@ export function QueueRowFix({
           failed.push(
             `Price not sent: a ${channel.toUpperCase()} price is already waiting in Central. Approve or reject that one first.`,
           );
-        } else note("Price sent for approval", null, () => setAmount(""));
+        } else
+          note("Price sent for approval", null, () => {
+            setAmount("");
+          });
       }
       // Last, because the other writes do not depend on the name.
       if (renaming) note("Name", await renameProduct(row, name));
@@ -165,7 +172,13 @@ export function QueueRowFix({
       <div className="flex flex-wrap items-end gap-3">
         {canWrite && needs("duplicate_name") ? (
           <Field label="Name">
-            <Input className="h-9 w-64" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              className="h-9 w-64"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
           </Field>
         ) : null}
         {canPrice && needs("missing_price") ? (
@@ -197,13 +210,17 @@ export function QueueRowFix({
                 placeholder="₹"
                 value={amount}
                 disabled={priceWaiting}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                }}
               />
               <select
                 aria-label="Price is per"
                 className={SELECT}
                 value={price.uom}
-                onChange={(e) => setUnit(e.target.value)}
+                onChange={(e) => {
+                  setUnit(e.target.value);
+                }}
               >
                 <option value="">per…</option>
                 {PRICE_UNITS.map((u) => (
@@ -218,13 +235,17 @@ export function QueueRowFix({
                 inputMode="decimal"
                 placeholder={row.gstRate === null ? "GST %" : `GST ${row.gstRate}%`}
                 value={priceGstValue}
-                onChange={(e) => setPriceGstValue(e.target.value)}
+                onChange={(e) => {
+                  setPriceGstValue(e.target.value);
+                }}
               />
               <select
                 aria-label="GST in price"
                 className={SELECT}
                 value={taxInclusive ? "included" : "extra"}
-                onChange={(e) => setTaxInclusive(e.target.value === "included")}
+                onChange={(e) => {
+                  setTaxInclusive(e.target.value === "included");
+                }}
               >
                 <option value="extra">GST extra</option>
                 <option value="included">GST included</option>
@@ -241,13 +262,17 @@ export function QueueRowFix({
                 inputMode="decimal"
                 placeholder="grams"
                 value={weight}
-                onChange={(e) => setWeight(e.target.value)}
+                onChange={(e) => {
+                  setWeight(e.target.value);
+                }}
               />
               <select
                 aria-label="Weight is for"
                 className={SELECT}
                 value={basis}
-                onChange={(e) => setBasis(e.target.value as WeightBasis)}
+                onChange={(e) => {
+                  setBasis(e.target.value as WeightBasis);
+                }}
               >
                 <option value="piece">g per piece</option>
                 <option value="pack">g per pack</option>
@@ -261,7 +286,9 @@ export function QueueRowFix({
               className="h-9 w-32"
               inputMode="numeric"
               value={hsn}
-              onChange={(e) => setHsn(e.target.value)}
+              onChange={(e) => {
+                setHsn(e.target.value);
+              }}
             />
           </Field>
         ) : null}
@@ -271,7 +298,9 @@ export function QueueRowFix({
               className="h-9 w-20"
               inputMode="decimal"
               value={gst}
-              onChange={(e) => setGst(e.target.value)}
+              onChange={(e) => {
+                setGst(e.target.value);
+              }}
             />
           </Field>
         ) : null}
@@ -281,7 +310,14 @@ export function QueueRowFix({
           </Button>
         ) : null}
         {needs("missing_photo") ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => setPhotoOpen(true)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPhotoOpen(true);
+            }}
+          >
             Add photo
           </Button>
         ) : null}
