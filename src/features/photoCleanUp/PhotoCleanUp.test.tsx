@@ -50,7 +50,7 @@ afterEach(async () => {
 
 const button = (label: string) => {
   const found = Array.from(container.querySelectorAll("button")).find(
-    (b) => b.textContent.trim() === label,
+    (b) => String(b.textContent).trim() === label,
   );
   if (!found) throw new Error(`Missing button ${label}`);
   return found;
