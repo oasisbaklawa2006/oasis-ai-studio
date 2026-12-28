@@ -61,8 +61,8 @@ const type = (selector: string, value: string) => {
   const input = document.querySelector<HTMLInputElement>(selector);
   if (!input) throw new Error(`no input ${selector}`);
   act(() => {
-    // The native setter, so React notices the change.
-    Reflect.set(HTMLInputElement.prototype, "value", value, input);
+    // Unlike assigning .value, this leaves React's change tracking able to see the edit.
+    input.setRangeText(value, 0, input.value.length);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };

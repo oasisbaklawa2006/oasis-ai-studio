@@ -571,16 +571,11 @@ function setSelectValue(select: HTMLSelectElement, value: string) {
 }
 
 function selectContaining(optionText: string): HTMLSelectElement {
-  const categoryField = host.querySelector("#fast-create-category") as HTMLSelectElement | null;
-  if (categoryField) {
-    const match = Array.from(categoryField.options).some((o) =>
-      String(o.textContent).includes(optionText),
-    );
-    if (match) return categoryField;
-  }
-  const found = Array.from(host.querySelectorAll("select")).find((sel) =>
-    Array.from(sel.options).some((o) => String(o.textContent).includes(optionText)),
-  );
+  const isCategory = (sel: HTMLSelectElement) => Number(sel.id === "fast-create-category");
+  // The category select wins when several offer the same option.
+  const found = Array.from(host.querySelectorAll("select"))
+    .sort((a, b) => isCategory(b) - isCategory(a))
+    .find((sel) => Array.from(sel.options).some((o) => String(o.textContent).includes(optionText)));
   if (!found) throw new Error(`select with option "${optionText}" not rendered`);
   return found;
 }
