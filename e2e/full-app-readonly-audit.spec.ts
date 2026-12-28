@@ -15,6 +15,7 @@ const routes = [
   ["dashboard", "/"],
   ["products", "/products"],
   ["fast-create", "/products/new/fast"],
+  ["product-quality-queue", "/products/quality-queue"],
   ["fast-create-media", "/products/new/fast/media"],
   ["full-editor", "/products/new"],
   ["category-1-import", "/admin/import/category-1"],

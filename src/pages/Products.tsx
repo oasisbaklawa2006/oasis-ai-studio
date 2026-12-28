@@ -388,6 +388,9 @@ const Products = () => {
                 Full editor
               </Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link to="/products/quality-queue">Quality queue</Link>
+            </Button>
           </div>
         }
       />

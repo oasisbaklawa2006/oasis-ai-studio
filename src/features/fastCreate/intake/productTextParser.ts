@@ -67,6 +67,13 @@ function inferCategory(text: string): FastCreateCategoryKey | null {
   return null;
 }
 
+/** Heuristic product-line hint from free text — suggestion only, never authoritative. */
+export function inferCategoryFromProductText(text: string): FastCreateCategoryKey | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  return inferCategory(trimmed);
+}
+
 function stripNamePrefix(line: string): string {
   const lower = line.toLowerCase();
   for (const prefix of ["product name:", "product:", "item:", "name:"]) {
