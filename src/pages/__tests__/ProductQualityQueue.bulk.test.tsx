@@ -18,6 +18,7 @@ vi.mock("@/features/productQuality/productQualityQueueLoader", () => ({
       sku: row.productId,
       legacyName: row.productName,
       storedProductName: row.productName,
+      storedGst: { rate: row.gstRate, percentage: row.gstRate },
       pcsPerKg: null,
       heroUrl: null,
       unitFields: {},

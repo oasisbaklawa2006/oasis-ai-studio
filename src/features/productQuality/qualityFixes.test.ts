@@ -161,7 +161,20 @@ describe("stale edits", () => {
   });
 
   it("does not fill a blank GST over a percentage saved meanwhile", async () => {
-    await writeTaxField("gst_rate", { productId: "p1", from: null, to: "5" });
+    const storedGst = { rate: null, percentage: null };
+    await writeTaxField("gst_rate", { productId: "p1", from: null, to: "5", storedGst });
     expect(db.calls).toContainEqual(["is", "gst_percentage", null]);
+  });
+
+  it("overwrites GST only while both rate columns still hold what was loaded", async () => {
+    const change = { productId: "p1", from: 18, to: "5" };
+    await writeTaxField("gst_rate", { ...change, storedGst: { rate: 18, percentage: 12 } });
+    expect(db.calls).toContainEqual(["eq", "gst_rate", 18]);
+    expect(db.calls).toContainEqual(["eq", "gst_percentage", 12]);
+    db.calls.length = 0;
+    // An older row holds the rate only in gst_percentage.
+    await writeTaxField("gst_rate", { ...change, storedGst: { rate: null, percentage: 18 } });
+    expect(db.calls).toContainEqual(["is", "gst_rate", null]);
+    expect(db.calls).toContainEqual(["eq", "gst_percentage", 18]);
   });
 });

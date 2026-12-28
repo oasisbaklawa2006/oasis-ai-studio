@@ -4,6 +4,7 @@ import { reciprocalConflict } from "@/features/productAuthority/unitConversion";
 import type {
   BulkQualityField,
   ProductQualityQueueRow,
+  StoredGst,
 } from "@/features/productQuality/productQualityQueue";
 import { supabase } from "@/integrations/supabase/client";
 import { writeFailure } from "@/lib/verifiedWrite";
@@ -63,25 +64,30 @@ export function priceError(row: ProductQualityQueueRow, input: PriceInput): stri
   return null;
 }
 
-/** Writes HSN or GST, only while the product still holds the value shown. */
+/** Writes HSN or GST, only while the product still holds what was loaded. */
 export async function writeTaxField(
   field: BulkQualityField,
-  change: { productId: string; from: string | number | null; to: string },
+  change: { productId: string; from: string | number | null; to: string; storedGst: StoredGst },
 ): Promise<string | null> {
   const rate = Number(change.to);
   const patch =
     field === "gst_rate" ? { gst_rate: rate, gst_percentage: rate } : { hsn_code: change.to };
-  const update = supabase.from("products").update(patch).eq("id", change.productId);
-  const guarded =
-    change.from === null
-      ? // An empty HSN may be stored as "" rather than null.
-        field === "gst_rate"
-        ? // Older rows keep the rate in gst_percentage.
-          update.is("gst_rate", null).is("gst_percentage", null)
-        : update.or("hsn_code.is.null,hsn_code.eq.")
-      : field === "gst_rate"
-        ? update.eq("gst_rate", Number(change.from))
-        : update.eq("hsn_code", String(change.from));
+  let guarded = supabase.from("products").update(patch).eq("id", change.productId);
+  if (field === "gst_rate") {
+    // Both columns are written, so both must be unchanged.
+    for (const [column, stored] of [
+      ["gst_rate", change.storedGst.rate],
+      ["gst_percentage", change.storedGst.percentage],
+    ] as const) {
+      guarded = stored === null ? guarded.is(column, null) : guarded.eq(column, stored);
+    }
+  } else {
+    guarded =
+      change.from === null
+        ? // An empty HSN may be stored as "" rather than null.
+          guarded.or("hsn_code.is.null,hsn_code.eq.")
+        : guarded.eq("hsn_code", String(change.from));
+  }
   return writeFailure(await guarded.select("id"));
 }
 

@@ -114,6 +114,7 @@ export function QueueRowFix({
             productId: row.productId,
             from: t.from,
             to: t.result.value,
+            storedGst: row.storedGst,
           }),
           () => {
             (t.field === "hsn_code" ? setHsn : setGst)("");
