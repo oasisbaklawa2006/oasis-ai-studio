@@ -57,13 +57,13 @@ async function submitCleanedHero(retry = false) {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
   try {
-    await act(async () =>
+    await act(async () => {
       root.render(
         <MemoryRouter>
           <Media />
         </MemoryRouter>,
-      ),
-    );
+      );
+    });
     await act(async () => button("Add Media")?.click());
     await choose("#media-product", "p1");
     await choose('[aria-label="Media type"]', "hero_image");
