@@ -72,7 +72,7 @@ function duplicateNameIssues(signals: ProductDuplicateSignal[]): ProductQualityI
 export function buildProductQualityQueue(args: {
   products: ProductGovernanceRow[];
   labelRows: ProductLabelBarcodeRow[];
-  bundlesByProduct: Record<string, Partial<ProductAuthorityBundle>>;
+  bundlesByProduct: Map<string, Partial<ProductAuthorityBundle>>;
 }): ProductQualityQueueRow[] {
   const duplicateMap = detectProductMasterDuplicates(args.products, args.labelRows);
   const out: ProductQualityQueueRow[] = [];
@@ -85,7 +85,7 @@ export function buildProductQualityQueue(args: {
     const isActive = row.is_active === true;
     if (!isActive) continue;
 
-    const bundle = args.bundlesByProduct[id] ?? {};
+    const bundle = args.bundlesByProduct.get(id) ?? {};
     const snapshot = buildProductReadinessSnapshot(row, bundle);
     const issues: ProductQualityIssue[] = [];
 

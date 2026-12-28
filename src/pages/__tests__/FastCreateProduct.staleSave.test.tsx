@@ -161,7 +161,7 @@ async function mountPageWithOriginalDraft() {
 
 function generateSuggestionsButton(within: ParentNode = host): HTMLButtonElement {
   const found = Array.from(within.querySelectorAll("button")).find((b) =>
-    b.textContent?.includes("Generate suggestions"),
+    b.textContent.includes("Generate suggestions"),
   );
   if (!found) throw new Error("Generate suggestions button not rendered");
   return found as HTMLButtonElement;
@@ -571,22 +571,27 @@ function setSelectValue(select: HTMLSelectElement, value: string) {
 }
 
 function selectContaining(optionText: string): HTMLSelectElement {
-  const category = host.querySelector("#fast-create-category") as HTMLSelectElement | null;
-  if (category) {
-    const match = Array.from(category.options).some((o) => o.textContent?.includes(optionText));
-    if (match) return category;
+  const categorySelect = host.querySelector("#fast-create-category") as HTMLSelectElement | null;
+  if (categorySelect) {
+    const match = Array.from(categorySelect.options).some((o) =>
+      o.textContent.includes(optionText),
+    );
+    if (match) return categorySelect;
   }
   const found = Array.from(host.querySelectorAll("select")).find((sel) =>
-    Array.from(sel.options).some((o) => o.textContent?.includes(optionText)),
+    Array.from(sel.options).some((o) => o.textContent.includes(optionText)),
   );
   if (!found) throw new Error(`select with option "${optionText}" not rendered`);
   return found;
 }
 
-function productNameInput(): HTMLInputElement {
+function fastCreateProductNameField(): HTMLInputElement {
   const input = host.querySelector('input[aria-label="Product name"]');
   if (!input) throw new Error("Product name input not rendered");
-  return input as HTMLInputElement;
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error("Product name field is not an input");
+  }
+  return input;
 }
 
 const PACKAGING_RULES = [
@@ -720,7 +725,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     });
     await flush();
     await act(async () => {
-      setInputValue(productNameInput(), "Edited product name");
+      setInputValue(fastCreateProductNameField(), "Edited product name");
     });
     await flush();
     await act(async () => {
@@ -775,7 +780,7 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     expect(h.requireSku).toHaveBeenCalledTimes(1);
     h.requireSku.mockClear();
     await act(async () => {
-      setInputValue(productNameInput(), "Edited during SKU step");
+      setInputValue(fastCreateProductNameField(), "Edited during SKU step");
     });
     await flush();
     await act(async () => {

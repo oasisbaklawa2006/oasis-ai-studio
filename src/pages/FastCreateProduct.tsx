@@ -672,7 +672,9 @@ const FastCreateProduct = () => {
                   ? acceptCategorySuggestion
                   : undefined
               }
-              onStartEdit={() => setCategorySuggestionEditing((v) => !v)}
+              onStartEdit={() => {
+                setCategorySuggestionEditing((v) => !v);
+              }}
               displayValue={
                 draft.categoryKey
                   ? FAST_CREATE_PRODUCT_LINES.find((c) => c.key === draft.categoryKey)?.label

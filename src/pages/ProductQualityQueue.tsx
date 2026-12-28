@@ -21,13 +21,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { canAccessPage } from "@/lib/permissions";
 import { writeFailure } from "@/lib/verifiedWrite";
 
-const ISSUE_LABELS: Record<ProductQualityIssue, string> = {
-  missing_price: "Missing price",
-  missing_weight: "Missing weight",
-  missing_gst_hsn: "Missing GST / HSN",
-  missing_photo: "Missing photo",
-  duplicate_name: "Duplicate / similar name",
-};
+const ISSUE_OPTIONS: { key: ProductQualityIssue; label: string }[] = [
+  { key: "missing_price", label: "Missing price" },
+  { key: "missing_weight", label: "Missing weight" },
+  { key: "missing_gst_hsn", label: "Missing GST / HSN" },
+  { key: "missing_photo", label: "Missing photo" },
+  { key: "duplicate_name", label: "Duplicate / similar name" },
+];
+
+function issueLabel(issue: ProductQualityIssue): string {
+  for (const option of ISSUE_OPTIONS) {
+    if (option.key === issue) return option.label;
+  }
+  return issue;
+}
 
 const ProductQualityQueuePage = () => {
   const { roles } = useAuth();
@@ -166,15 +173,19 @@ const ProductQualityQueuePage = () => {
         <div className="flex flex-wrap gap-1.5">
           <FilterChip
             active={filter === "all"}
-            onClick={() => setFilter("all")}
+            onClick={() => {
+              setFilter("all");
+            }}
             label="All issues"
           />
-          {(Object.keys(ISSUE_LABELS) as ProductQualityIssue[]).map((key) => (
+          {ISSUE_OPTIONS.map(({ key, label }) => (
             <FilterChip
               key={key}
               active={filter === key}
-              onClick={() => setFilter(key)}
-              label={ISSUE_LABELS[key]}
+              onClick={() => {
+                setFilter(key);
+              }}
+              label={label}
             />
           ))}
         </div>
@@ -197,7 +208,9 @@ const ProductQualityQueuePage = () => {
                 id="bulk-field"
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                 value={bulkField}
-                onChange={(e) => setBulkField(e.target.value as BulkQualityField)}
+                onChange={(e) => {
+                  setBulkField(e.target.value as BulkQualityField);
+                }}
               >
                 <option value="gst_rate">GST %</option>
                 <option value="hsn_code">HSN code</option>
@@ -208,7 +221,9 @@ const ProductQualityQueuePage = () => {
               <Input
                 id="bulk-value"
                 value={bulkValue}
-                onChange={(e) => setBulkValue(e.target.value)}
+                onChange={(e) => {
+                  setBulkValue(e.target.value);
+                }}
                 placeholder={bulkField === "gst_rate" ? "e.g. 5" : "e.g. 19059090"}
               />
             </div>
@@ -257,7 +272,9 @@ const ProductQualityQueuePage = () => {
                   type="button"
                   className="mt-1 shrink-0 text-muted-foreground"
                   aria-label={`Select ${row.productName}`}
-                  onClick={() => toggleOne(row.productId)}
+                  onClick={() => {
+                    toggleOne(row.productId);
+                  }}
                 >
                   {selected.has(row.productId) ? (
                     <CheckSquare className="h-4 w-4" />
@@ -271,7 +288,7 @@ const ProductQualityQueuePage = () => {
                   <div className="mt-2 flex flex-wrap gap-1">
                     {row.issues.map((issue) => (
                       <Badge key={issue} variant="outline" className="text-[10px]">
-                        {ISSUE_LABELS[issue]}
+                        {issueLabel(issue)}
                       </Badge>
                     ))}
                   </div>

@@ -13,10 +13,10 @@ describe("productQualityQueue", () => {
     const rows = buildProductQualityQueue({
       products: [activeProduct("a", "OAS-A", "Misr Box"), activeProduct("b", "OAS-B", "Misr Box")],
       labelRows: [],
-      bundlesByProduct: {
-        a: {},
-        b: {},
-      },
+      bundlesByProduct: new Map([
+        ["a", {}],
+        ["b", {}],
+      ]),
     });
 
     expect(rows.length).toBeGreaterThan(0);
