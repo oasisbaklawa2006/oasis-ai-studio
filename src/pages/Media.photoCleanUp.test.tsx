@@ -46,7 +46,9 @@ async function submitCleanedHero(retry = false) {
   document.body.appendChild(host);
   const root = createRoot(host);
   const button = (label: string) =>
-    Array.from(document.querySelectorAll("button")).find((b) => String(b.textContent).trim() === label);
+    Array.from(document.querySelectorAll("button")).find(
+      (b) => String(b.textContent).trim() === label,
+    );
   const choose = (selector: string, value: string) =>
     act(async () => {
       const select = document.querySelector<HTMLSelectElement>(selector);
