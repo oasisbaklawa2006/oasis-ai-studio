@@ -13,7 +13,11 @@ type SubmitPricingDraftRpc = (
   error: { message: string } | null;
 }>;
 
-const submitPricingDraftRpc = supabase.rpc.bind(supabase) as unknown as SubmitPricingDraftRpc;
+/** Core's governed price proposal. One pending draft per product and channel. */
+export function submitCataloguePricingDraft(args: Parameters<SubmitPricingDraftRpc>[1]) {
+  const rpc = supabase.rpc.bind(supabase) as unknown as SubmitPricingDraftRpc;
+  return rpc("submit_catalogue_pricing_draft_v1", args);
+}
 
 /**
  * Point 27, Finding 2: AI Studio must never write product_pricing_rules
@@ -55,7 +59,7 @@ export async function syncChannelPricingFromForm(
       source: row.source ?? null,
       approval_status: "draft",
     };
-    const { data, error } = await submitPricingDraftRpc("submit_catalogue_pricing_draft_v1", {
+    const { data, error } = await submitCataloguePricingDraft({
       p_operation: existingId ? "update" : "create",
       p_target_record_id: existingId,
       p_payload: payload,
