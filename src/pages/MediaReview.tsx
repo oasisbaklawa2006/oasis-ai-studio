@@ -29,6 +29,7 @@ import {
   type MediaSubmissionStatus,
   rejectMediaSubmission,
 } from "@/features/mediaWorkspace/mediaReviewDesk";
+import { AI_CLEAN_UP_SOURCE } from "@/features/photoCleanUp/photoCleanUpClient";
 
 const TABS: { key: MediaSubmissionStatus; label: string }[] = [
   { key: "pending_approval", label: "Awaiting approval" },
@@ -39,6 +40,41 @@ const TABS: { key: MediaSubmissionStatus; label: string }[] = [
 /** Reviewer desk for catalogue media submissions. Access is enforced entirely by the
  * router-level `CatalogueReviewerGate` wrapping this route in App.tsx — this component
  * assumes access is already granted and only loads/displays data (#228). */
+function CleanedPhotoOriginal({
+  original,
+  onShow,
+}: {
+  original?: MediaSubmissionRow;
+  onShow: (original: MediaSubmissionRow) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="font-medium">Cleaned up with AI. Compare it with its original.</div>
+      {!original ? (
+        <div className="text-destructive">
+          Its original submission was not found. Do not approve without it.
+        </div>
+      ) : original.status === "pending_approval" && isStagedPromotionCandidate(original.payload) ? (
+        <PrivateMediaPreview draftId={original.id} payload={original.payload} />
+      ) : (
+        <div>
+          Original: {mediaSubmissionStatusLabel(original.status)},{" "}
+          {formatSubmissionAge(original.submitted_at)}{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              onShow(original);
+            }}
+          >
+            Show the original
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const MediaReview = () => {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<MediaSubmissionRow[]>([]);
@@ -94,6 +130,16 @@ const MediaReview = () => {
     }),
     [items],
   );
+
+  // A new object on every request, so asking for the same submission again scrolls again.
+  const [shown, setShown] = useState<{ id: string } | null>(null);
+  const showSubmission = (submission: MediaSubmissionRow) => {
+    setActiveTab(submission.status as MediaSubmissionStatus);
+    setShown({ id: submission.id });
+  };
+  useEffect(() => {
+    if (shown) document.getElementById(`media-submission-${shown.id}`)?.scrollIntoView();
+  }, [shown]);
 
   const currentItems = useMemo(() => {
     switch (activeTab) {
@@ -247,7 +293,7 @@ const MediaReview = () => {
             const previewUrl = safeDisplayableMediaUrl(summary.fileUrl);
 
             return (
-              <div key={row.id} className="luxe-panel space-y-3">
+              <div key={row.id} id={`media-submission-${row.id}`} className="luxe-panel space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="text-sm space-y-1">
                     <div className="font-semibold text-foreground">{summary.typeLabel}</div>
@@ -299,6 +345,12 @@ const MediaReview = () => {
                   )}
 
                   <div className="text-sm space-y-1">
+                    {row.payload?.source === AI_CLEAN_UP_SOURCE && (
+                      <CleanedPhotoOriginal
+                        original={items.find((i) => i.id === row.payload?.original_draft_id)}
+                        onShow={showSubmission}
+                      />
+                    )}
                     {summary.angle !== "—" && (
                       <div>
                         <span className="font-medium">Angle:</span> {summary.angle}

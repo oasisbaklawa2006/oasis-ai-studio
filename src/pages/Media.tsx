@@ -32,6 +32,11 @@ import {
   mediaRowStatusLabel,
   safeDisplayableMediaUrl,
 } from "@/features/mediaWorkspace/mediaLibraryDisplay";
+import { PhotoCleanUp } from "@/features/photoCleanUp/PhotoCleanUp";
+import {
+  AI_CLEAN_UP_SOURCE,
+  isPhotoCleanUpEnabled,
+} from "@/features/photoCleanUp/photoCleanUpClient";
 import {
   formatMediaStorageError,
   insertProductMediaRow,
@@ -72,6 +77,8 @@ const Media = () => {
   const dialogSession = useRef(0);
   const mounted = useRef(false);
   const mediaLoadRequest = useRef(0);
+  // An original already submitted while its cleaned copy is still waiting to be retried.
+  const savedOriginal = useRef<{ file: File; productId: string; draftId: string } | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -143,7 +150,8 @@ const Media = () => {
 
   const allowedMimeTypes = form.type === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
 
-  const handleFiles = async (files: FileList | readonly File[] | null) => {
+  /** `aiOriginal` is the real photo behind an AI-cleaned one: both are submitted, the original first. */
+  const handleFiles = async (files: FileList | readonly File[] | null, aiOriginal?: File) => {
     if (!files || files.length === 0 || !canMutate || uploading) return;
     const session = dialogSession.current;
     const isCurrent = () => mounted.current && dialogSession.current === session;
@@ -166,12 +174,28 @@ const Media = () => {
           toast.error("Select a product before submitting media for approval.");
           return;
         }
+        const items = validFiles.map((file) => ({
+          file,
+          type: form.type,
+          source: aiOriginal ? AI_CLEAN_UP_SOURCE : "upload",
+        }));
+        const saved = savedOriginal.current;
+        let originalDraftId =
+          aiOriginal && saved?.file === aiOriginal && saved.productId === form.product_id
+            ? saved.draftId
+            : undefined;
+        if (aiOriginal && !originalDraftId) {
+          items.unshift({ file: aiOriginal, type: "raw_photo", source: "upload" });
+        }
+        let cleanedPending = Boolean(aiOriginal);
         let submitted = 0;
-        for (const file of validFiles) {
+        for (const { file, type, source } of items) {
           const path = buildStagingMediaPath(folder, file.name);
           const { error: upErr } = await uploadMediaFileToStorage(path, file);
           if (upErr) {
             toast.error(formatMediaStorageError(upErr));
+            // A cleaned photo is never submitted without its original.
+            if (aiOriginal) break;
             continue;
           }
           // The bytes are in the PRIVATE staging bucket: never mint a public URL for them.
@@ -184,17 +208,29 @@ const Media = () => {
               operationIntent: "create",
               fileUrl: null,
               storagePath: path,
-              type: form.type,
+              type,
               angle: form.angle,
               altText: form.alt_text || file.name,
               status: "raw",
-              source: "upload",
-              requestedHero: form.type === "hero_image",
+              source,
+              requestedHero: type === "hero_image",
+              originalDraftId: source === AI_CLEAN_UP_SOURCE ? originalDraftId : undefined,
             },
             null,
           );
           if (res.ok) {
             submitted += 1;
+            if (source === AI_CLEAN_UP_SOURCE) {
+              cleanedPending = false;
+              savedOriginal.current = null;
+            } else if (aiOriginal && res.draftId) {
+              originalDraftId = res.draftId;
+              savedOriginal.current = {
+                file: aiOriginal,
+                productId: form.product_id,
+                draftId: res.draftId,
+              };
+            }
             if (!isCurrent()) continue;
             setPendingNotices((prev) => [
               ...prev,
@@ -202,6 +238,7 @@ const Media = () => {
             ]);
           } else {
             toast.error(res.message);
+            if (aiOriginal) break;
           }
         }
         if (submitted > 0) {
@@ -209,7 +246,8 @@ const Media = () => {
             `${submitted} media submission${submitted === 1 ? "" : "s"} uploaded and submitted for approval.`,
           );
           load();
-          if (!isCurrent()) return;
+          // A failed cleaned copy stays on screen so it can be submitted again.
+          if (!isCurrent() || cleanedPending) return;
           changeDialogOpen(false);
           setForm({
             file_url: "",
@@ -520,7 +558,20 @@ const Media = () => {
                       accept="image/*,video/*"
                       multiple
                       hidden
-                      onChange={(e) => handleFiles(e.target.files)}
+                      onChange={(e) => {
+                        const files = e.currentTarget.files;
+                        const only = files?.length === 1 ? files[0] : undefined;
+                        if (
+                          isPhotoCleanUpEnabled() &&
+                          form.type !== "video" &&
+                          only?.type.startsWith("image/")
+                        ) {
+                          previewCameraFile(only);
+                          e.currentTarget.value = "";
+                        } else {
+                          void handleFiles(files);
+                        }
+                      }}
                     />
                     <input
                       ref={cameraRef}
@@ -541,6 +592,15 @@ const Media = () => {
                           alt="Camera capture preview"
                           className="max-h-48 w-full rounded-md object-contain"
                         />
+                        {isPhotoCleanUpEnabled() && shouldStageMediaUpload(writeMode) && (
+                          <PhotoCleanUp
+                            photo={capturedPhoto.file}
+                            photoUrl={capturedPhoto.url}
+                            productId={form.product_id}
+                            disabled={uploading}
+                            onUse={(cleaned) => void handleFiles([cleaned], capturedPhoto.file)}
+                          />
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <Button
                             type="button"

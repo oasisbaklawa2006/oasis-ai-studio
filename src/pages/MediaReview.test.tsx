@@ -126,6 +126,30 @@ it("keeps private staging reviewable without offering unsupported approval", asy
   expect(button("Reject")).toBeDefined();
   expect(desk.approve).not.toHaveBeenCalled();
 });
+
+it("shows each cleaned photo its own original by reference, not by submission order", async () => {
+  const cleaned = (id: string, original: string) => ({
+    id,
+    status: "pending_approval",
+    payload: { product_id: id, source: "ai_photo_cleanup", original_draft_id: original },
+  });
+  desk.fetch.mockResolvedValue([
+    cleaned("cleaned-a", "original-a"),
+    cleaned("cleaned-b", "gone"),
+    { id: "original-a", status: "approved", payload: { product_id: "original-a" } },
+  ]);
+  await render();
+  expect(container.textContent).toContain("Original: Approved");
+  expect(container.textContent).toContain("Its original submission was not found");
+  expect(container.textContent).not.toContain("Product: original-a");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  await act(async () => button("Show the original")?.click());
+  expect(container.querySelector("#media-submission-original-a")).not.toBeNull();
+  await act(async () => button("Awaiting approval (2)")?.click());
+  await act(async () => button("Show the original")?.click());
+  expect(scroll).toHaveBeenCalledTimes(2);
+});
 it("shows the product's name instead of its id", async () => {
   desk.names.mockResolvedValue(new Map([["canonical-id", "Cashew Finger"]]));
   await render();
