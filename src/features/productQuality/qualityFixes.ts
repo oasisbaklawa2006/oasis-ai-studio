@@ -76,7 +76,8 @@ export async function writeTaxField(
     change.from === null
       ? // An empty HSN may be stored as "" rather than null.
         field === "gst_rate"
-        ? update.is("gst_rate", null)
+        ? // Older rows keep the rate in gst_percentage.
+          update.is("gst_rate", null).is("gst_percentage", null)
         : update.or("hsn_code.is.null,hsn_code.eq.")
       : field === "gst_rate"
         ? update.eq("gst_rate", Number(change.from))
@@ -99,6 +100,7 @@ export async function writeWeight(
       .update({ net_weight_g: grams })
       .eq("id", row.productId)
       .or("net_weight_g.is.null,net_weight_g.lte.0")
+      .or("net_weight_grams.is.null,net_weight_grams.lte.0")
       .select("id");
     return writeFailure(result);
   }
@@ -109,13 +111,18 @@ export async function writeWeight(
     row.pcsPerKg === null
       ? { grams_per_piece: grams, pcs_per_kg: Number((1000 / grams).toFixed(2)) }
       : { grams_per_piece: grams };
-  const result = await supabase
+  const update = supabase
     .from("products")
     .update(patch as never)
     .eq("id", row.productId)
     .or("grams_per_piece.is.null,grams_per_piece.lte.0")
-    .select("id");
-  return writeFailure(result);
+    .or("weight_per_pc_grams.is.null,weight_per_pc_grams.lte.0");
+  // Pieces per kg was checked above against what was loaded, so it must not have moved since.
+  const guarded =
+    row.pcsPerKg === null
+      ? update.is("pcs_per_kg" as never, null)
+      : update.eq("pcs_per_kg" as never, row.pcsPerKg as never);
+  return writeFailure(await guarded.select("id"));
 }
 
 export async function renameProduct(
@@ -128,7 +135,11 @@ export async function renameProduct(
     .from("products")
     .update({ name: next, product_name: next } as never)
     .eq("id", row.productId);
-  const guarded = row.legacyName === null ? update : update.eq("name", row.legacyName);
+  const byName = row.legacyName === null ? update : update.eq("name", row.legacyName);
+  const guarded =
+    row.storedProductName === null
+      ? byName.is("product_name" as never, null)
+      : byName.eq("product_name" as never, row.storedProductName as never);
   return writeFailure(await guarded.select("id"));
 }
 

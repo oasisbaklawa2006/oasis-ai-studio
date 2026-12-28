@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductQualityQueueRow } from "./productQualityQueue";
-import { priceError, renameProduct, submitPrice, weightError, writeWeight } from "./qualityFixes";
+import {
+  priceError,
+  renameProduct,
+  submitPrice,
+  weightError,
+  writeTaxField,
+  writeWeight,
+} from "./qualityFixes";
 
 const db = vi.hoisted(() => ({
   calls: [] as unknown[][],
@@ -16,7 +23,7 @@ vi.mock("@/integrations/supabase/client", () => {
       return chain;
     };
   const chain: Record<string, unknown> = Object.fromEntries(
-    ["from", "update", "eq", "or"].map((name) => [name, record(name)]),
+    ["from", "update", "eq", "is", "or"].map((name) => [name, record(name)]),
   );
   // Writes end in select("id"); the rule lookup ends in select("id, price_channel").eq().
   chain.select = (columns: string) =>
@@ -34,6 +41,7 @@ const row = {
   productId: "p1",
   productName: "Midya",
   legacyName: "Midya",
+  storedProductName: "Midya",
   pcsPerKg: null,
   gstRate: 5,
 } as ProductQualityQueueRow;
@@ -121,5 +129,39 @@ describe("weight and name", () => {
       { name: "Midya Frozen", product_name: "Midya Frozen" },
     ]);
     expect(db.calls).toContainEqual(["eq", "name", "Midya"]);
+  });
+});
+
+// Someone else may fill or change a field after this queue was loaded.
+describe("stale edits", () => {
+  it("writes pieces per kg only while it still holds what was loaded", async () => {
+    await writeWeight(row, "piece", "25");
+    expect(db.calls).toContainEqual(["is", "pcs_per_kg", null]);
+    db.calls.length = 0;
+    await writeWeight({ ...row, pcsPerKg: 40 }, "piece", "25");
+    expect(db.calls).toContainEqual(["eq", "pcs_per_kg", 40]);
+  });
+
+  it("does not add a weight beside one saved in another weight column", async () => {
+    await writeWeight(row, "piece", "25");
+    expect(db.calls).toContainEqual([
+      "or",
+      "weight_per_pc_grams.is.null,weight_per_pc_grams.lte.0",
+    ]);
+    await writeWeight(row, "pack", "500");
+    expect(db.calls).toContainEqual(["or", "net_weight_grams.is.null,net_weight_grams.lte.0"]);
+  });
+
+  it("renames only while both stored names are unchanged", async () => {
+    await renameProduct(row, "Midya Frozen");
+    expect(db.calls).toContainEqual(["eq", "product_name", "Midya"]);
+    db.calls.length = 0;
+    await renameProduct({ ...row, storedProductName: null }, "Midya Frozen");
+    expect(db.calls).toContainEqual(["is", "product_name", null]);
+  });
+
+  it("does not fill a blank GST over a percentage saved meanwhile", async () => {
+    await writeTaxField("gst_rate", { productId: "p1", from: null, to: "5" });
+    expect(db.calls).toContainEqual(["is", "gst_percentage", null]);
   });
 });

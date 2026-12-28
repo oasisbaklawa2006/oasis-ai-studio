@@ -17,6 +17,7 @@ vi.mock("@/features/productQuality/productQualityQueueLoader", () => ({
       ...row,
       sku: row.productId,
       legacyName: row.productName,
+      storedProductName: row.productName,
       pcsPerKg: null,
       heroUrl: null,
       unitFields: {},

@@ -25,6 +25,8 @@ export type ProductQualityQueueRow = {
   gstRate: number | null;
   /** `products.name`, which a rename is guarded on. */
   legacyName: string | null;
+  /** `products.product_name` as stored; a rename is guarded on it too. */
+  storedProductName: string | null;
   pcsPerKg: number | null;
   heroUrl: string | null;
   /** Unit columns, used to prefill the selling unit of a new price. */
@@ -123,6 +125,7 @@ export function buildProductQualityQueue(args: {
       hsnCode: text(row.hsn_code),
       gstRate: num(row.gst_rate ?? row.gst_percentage),
       legacyName: typeof row.name === "string" ? row.name : null,
+      storedProductName: typeof row.product_name === "string" ? row.product_name : null,
       pcsPerKg: num(row.pcs_per_kg),
       heroUrl: text(row.hero_image_url ?? row.image_url),
       unitFields: {
