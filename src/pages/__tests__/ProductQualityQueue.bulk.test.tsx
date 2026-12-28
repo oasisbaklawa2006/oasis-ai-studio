@@ -26,13 +26,15 @@ vi.mock("@/features/productQuality/productQualityQueueLoader", () => ({
     })),
 }));
 vi.mock("@/integrations/supabase/client", () => {
-  const chain: Record<string, unknown> = {};
-  for (const name of ["from", "update", "eq", "is", "or"]) {
-    chain[name] = (...args: unknown[]) => {
+  const record =
+    (name: string) =>
+    (...args: unknown[]) => {
       db.calls.push([name, ...args]);
       return chain;
     };
-  }
+  const chain: Record<string, unknown> = Object.fromEntries(
+    ["from", "update", "eq", "is", "or"].map((name) => [name, record(name)]),
+  );
   // A blocked write: no error, no rows.
   chain.select = async () => ({ data: [], error: null });
   return { supabase: chain };
@@ -42,7 +44,7 @@ const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve
 
 const button = (label: string) => {
   const found = [...document.querySelectorAll("button")].find((b) =>
-    (b.textContent ?? "").includes(label),
+    String(b.textContent).includes(label),
   );
   if (!found) throw new Error(`no button ${label}`);
   return found;
@@ -57,10 +59,11 @@ const press = async (label: string) => {
 
 const type = (selector: string, value: string) => {
   const input = document.querySelector<HTMLInputElement>(selector);
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  if (!input) throw new Error(`no input ${selector}`);
   act(() => {
-    setter?.call(input, value);
-    input?.dispatchEvent(new Event("input", { bubbles: true }));
+    // The native setter, so React notices the change.
+    Reflect.set(HTMLInputElement.prototype, "value", value, input);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
 

@@ -161,7 +161,7 @@ async function mountPageWithOriginalDraft() {
 
 function generateSuggestionsButton(within: ParentNode = host): HTMLButtonElement {
   const found = Array.from(within.querySelectorAll("button")).find((b) =>
-    (b.textContent ?? "").includes("Generate suggestions"),
+    String(b.textContent).includes("Generate suggestions"),
   );
   if (!found) throw new Error("Generate suggestions button not rendered");
   return found as HTMLButtonElement;
@@ -571,15 +571,15 @@ function setSelectValue(select: HTMLSelectElement, value: string) {
 }
 
 function selectContaining(optionText: string): HTMLSelectElement {
-  const categorySelect = host.querySelector("#fast-create-category") as HTMLSelectElement | null;
-  if (categorySelect) {
-    const match = Array.from(categorySelect.options).some((o) =>
-      (o.textContent ?? "").includes(optionText),
+  const categoryField = host.querySelector("#fast-create-category") as HTMLSelectElement | null;
+  if (categoryField) {
+    const match = Array.from(categoryField.options).some((o) =>
+      String(o.textContent).includes(optionText),
     );
-    if (match) return categorySelect;
+    if (match) return categoryField;
   }
   const found = Array.from(host.querySelectorAll("select")).find((sel) =>
-    Array.from(sel.options).some((o) => (o.textContent ?? "").includes(optionText)),
+    Array.from(sel.options).some((o) => String(o.textContent).includes(optionText)),
   );
   if (!found) throw new Error(`select with option "${optionText}" not rendered`);
   return found;
