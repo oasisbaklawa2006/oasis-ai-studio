@@ -3,11 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { QueueRowFix } from "@/components/productQuality/QueueRowFix";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import { draftTableMap } from "@/features/catalogueDrafts/draftTableMap";
+import { resolveChannelRuleWriteMode } from "@/features/productAuthority/channelRuleWriteMode";
 import type { ProductQualityQueueRow } from "@/features/productQuality/productQualityQueue";
 import {
   type BulkQualityChange,
@@ -19,9 +22,21 @@ import {
   loadProductQualityQueue,
   type ProductQualityIssue,
 } from "@/features/productQuality/productQualityQueueLoader";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  defaultPriceUnit,
+  loadPendingPrices,
+  type PendingPrice,
+  PRICE_CHANNEL_OPTIONS,
+  PRICE_UNITS,
+  pendingPriceLabel,
+  priceError,
+  priceGst,
+  submitPrice,
+  weightError,
+  writeTaxField,
+  writeWeight,
+} from "@/features/productQuality/qualityFixes";
 import { canAccessPage } from "@/lib/permissions";
-import { writeFailure } from "@/lib/verifiedWrite";
 
 const ISSUE_OPTIONS: { key: ProductQualityIssue; label: string }[] = [
   { key: "missing_price", label: "Missing price" },
@@ -38,60 +53,74 @@ function issueLabel(issue: ProductQualityIssue): string {
   return issue;
 }
 
-type BulkPreview = {
-  inputKey: string;
-  field: BulkQualityField;
-  changes: BulkQualityChange[];
-  kept: BulkQualityChange[];
+type BulkField = BulkQualityField | "price" | "piece_weight" | "pack_weight";
+
+const BULK_FIELDS: { value: BulkField; label: string; placeholder: string }[] = [
+  { value: "price", label: "Price (sent for approval)", placeholder: "₹ amount" },
+  { value: "piece_weight", label: "Weight of one piece (g)", placeholder: "grams" },
+  { value: "pack_weight", label: "Net weight of one pack (g)", placeholder: "grams" },
+  { value: "gst_rate", label: "GST %", placeholder: "e.g. 5" },
+  { value: "hsn_code", label: "HSN code", placeholder: "e.g. 21069099" },
+];
+
+/** One product's part of a bulk apply. `write` returns why it failed, or null. */
+type BulkStep = {
+  productId: string;
+  productName: string;
+  text: string;
+  write?: () => Promise<string | null>;
 };
 
-/** Writes one change, only while the product still holds the value shown in the preview. */
-async function writeBulkChange(
-  field: BulkQualityField,
-  change: BulkQualityChange,
-): Promise<string | null> {
-  const rate = Number(change.to);
-  const patch =
-    field === "gst_rate" ? { gst_rate: rate, gst_percentage: rate } : { hsn_code: change.to };
-  const update = supabase.from("products").update(patch).eq("id", change.productId);
-  const guarded =
-    change.from === null
-      ? // An empty HSN may be stored as "" rather than null.
-        field === "gst_rate"
-        ? update.is("gst_rate", null)
-        : update.or("hsn_code.is.null,hsn_code.eq.")
-      : field === "gst_rate"
-        ? update.eq("gst_rate", Number(change.from))
-        : update.eq("hsn_code", String(change.from));
-  return writeFailure(await guarded.select("id"));
-}
+type BulkPreview = { inputKey: string; changes: BulkStep[]; kept: BulkStep[] };
 
 const ProductQualityQueuePage = () => {
   const { roles } = useAuth();
-  const canBulkWrite = canAccessPage(roles, "products_write");
+  const canWrite = canAccessPage(roles, "products_write");
+  const [canPrice, setCanPrice] = useState(false);
+  const [pendingPrices, setPendingPrices] = useState<Map<string, PendingPrice[]>>(new Map());
 
   const [rows, setRows] = useState<ProductQualityQueueRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<ProductQualityIssue | "all">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkField, setBulkField] = useState<BulkQualityField>("gst_rate");
+  const [chosenField, setBulkField] = useState<BulkField>("price");
+  const [bulkChannel, setBulkChannel] = useState("b2b");
+  const [bulkUnit, setBulkUnit] = useState("");
+  const [bulkGst, setBulkGst] = useState("");
+  const [bulkTaxInclusive, setBulkTaxInclusive] = useState(false);
   const [bulkValue, setBulkValue] = useState("");
   const [bulkApplying, setBulkApplying] = useState(false);
   const [overwrite, setOverwrite] = useState(false);
   const [draftPreview, setPreview] = useState<BulkPreview | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
 
+  const bulkFields = BULK_FIELDS.filter((f) => (f.value === "price" ? canPrice : canWrite));
+  const activeField = bulkFields.find((f) => f.value === chosenField) ?? bulkFields.at(0);
+  const bulkField = activeField?.value ?? chosenField;
+
   // A preview describes one selection and value; changing either hides it.
-  const inputKey = JSON.stringify([[...selected].sort(), bulkField, bulkValue, overwrite]);
+  const inputKey = JSON.stringify([
+    [...selected].sort(),
+    bulkField,
+    bulkValue,
+    overwrite,
+    bulkChannel,
+    bulkUnit,
+    bulkGst,
+    bulkTaxInclusive,
+  ]);
   const preview = draftPreview?.inputKey === inputKey ? draftPreview : null;
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  // A quiet reload keeps the list, the scroll position and what is half typed.
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
-      setRows(await loadProductQualityQueue());
-      setSelected(new Set());
+      const [next, waiting] = await Promise.all([loadProductQualityQueue(), loadPendingPrices()]);
+      setRows(next);
+      setPendingPrices(waiting);
+      setSelected((prev) => (quiet ? prev : new Set()));
     } catch (e) {
       setRows([]);
       setError(e instanceof Error ? e.message : "Could not load quality queue.");
@@ -103,6 +132,17 @@ const ProductQualityQueuePage = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check permission when roles change
+  useEffect(() => {
+    let current = true;
+    void resolveChannelRuleWriteMode(draftTableMap.pricing.permission).then((mode) => {
+      if (current) setCanPrice(mode === "draft");
+    });
+    return () => {
+      current = false;
+    };
+  }, [roles]);
 
   const filtered = useMemo(() => {
     if (filter === "all") return rows;
@@ -126,22 +166,105 @@ const ProductQualityQueuePage = () => {
     });
   };
 
-  const reviewBulk = () => {
+  const planTax = (field: BulkQualityField): Omit<BulkPreview, "inputKey"> | string => {
     const normalized = normalizeBulkQualityUpdate({
       productIds: [...selected],
-      field: bulkField,
+      field,
       value: bulkValue,
     });
-    if (!normalized.ok) {
-      toast.error(normalized.error);
+    if (!normalized.ok) return normalized.error;
+    const plan = planBulkQualityUpdate(rows, normalized, overwrite);
+    const step = (c: BulkQualityChange): BulkStep => ({
+      productId: c.productId,
+      productName: c.productName,
+      text: `${c.from ?? "blank"} → ${c.to}`,
+      write: () => writeTaxField(field, c),
+    });
+    return {
+      changes: plan.changes.map(step),
+      kept: plan.kept.map((c) => ({
+        productId: c.productId,
+        productName: c.productName,
+        text: `keeps ${c.from}`,
+      })),
+    };
+  };
+
+  const planWeightOrPrice = (): Omit<BulkPreview, "inputKey"> | string => {
+    if (selected.size === 0) return "Select at least one product.";
+    if (!bulkValue.trim()) return "Enter a value — the system will not guess it.";
+    if (bulkField !== "price") {
+      const invalid = weightError(bulkValue);
+      if (invalid) return invalid;
+    }
+    const changes: BulkStep[] = [];
+    const kept: BulkStep[] = [];
+    for (const row of rows) {
+      if (!selected.has(row.productId)) continue;
+      const base = { productId: row.productId, productName: row.productName };
+      if (bulkField === "piece_weight" || bulkField === "pack_weight") {
+        const basis = bulkField === "piece_weight" ? "piece" : "pack";
+        if (!row.issues.includes("missing_weight")) {
+          kept.push({ ...base, text: "already has a weight" });
+          continue;
+        }
+        changes.push({
+          ...base,
+          text: `${Number(bulkValue)} g per ${basis}`,
+          write: () => writeWeight(row, basis, bulkValue),
+        });
+        continue;
+      }
+      if (!row.issues.includes("missing_price")) {
+        kept.push({ ...base, text: "already has a price" });
+        continue;
+      }
+      const waiting = pendingPrices.get(row.productId)?.find((p) => p.channel === bulkChannel);
+      if (waiting) {
+        kept.push({ ...base, text: pendingPriceLabel(waiting) });
+        continue;
+      }
+      const input = {
+        channel: bulkChannel,
+        amount: bulkValue,
+        uom: bulkUnit || defaultPriceUnit(row, bulkChannel),
+        gstRate: bulkGst,
+        taxInclusive: bulkTaxInclusive,
+      };
+      const invalid = priceError(row, input);
+      if (invalid) {
+        kept.push({ ...base, text: `not sent: ${invalid}` });
+        continue;
+      }
+      const gst = priceGst(row, bulkGst);
+      changes.push({
+        ...base,
+        text: `${bulkChannel.toUpperCase()} ₹${Number(bulkValue)} per ${input.uom}, GST ${
+          gst === null ? "not set" : `${gst}%`
+        } ${bulkTaxInclusive ? "included" : "extra"}`,
+        write: async () => {
+          const result = await submitPrice(row, input);
+          if (!result.ok) return result.reason;
+          return result.alreadyPending
+            ? "not sent, a price is already waiting for approval in Central"
+            : null;
+        },
+      });
+    }
+    return { changes, kept };
+  };
+
+  const reviewBulk = () => {
+    const plan =
+      bulkField === "gst_rate" || bulkField === "hsn_code"
+        ? planTax(bulkField)
+        : planWeightOrPrice();
+    if (typeof plan === "string") {
+      toast.error(plan);
       return;
     }
     setFailures([]);
-    setPreview({
-      inputKey,
-      field: normalized.field,
-      ...planBulkQualityUpdate(rows, normalized, overwrite),
-    });
+    setPreview({ inputKey, ...plan });
   };
 
   const applyBulk = async () => {
@@ -149,31 +272,23 @@ const ProductQualityQueuePage = () => {
     setBulkApplying(true);
     const failed: string[] = [];
     for (const change of preview.changes) {
-      const reason = await writeBulkChange(preview.field, change);
+      let reason: string | null | undefined;
+      try {
+        reason = await change.write?.();
+      } catch (e) {
+        reason = e instanceof Error ? e.message : "could not be confirmed";
+      }
       if (reason) failed.push(`${change.productName}: ${reason}`);
     }
     setBulkApplying(false);
     setPreview(null);
+    const verb = bulkField === "price" ? "sent for approval" : "updated";
     toast.message(
-      `Bulk apply finished: ${preview.changes.length - failed.length} updated, ${failed.length} failed.`,
+      `Bulk apply finished: ${preview.changes.length - failed.length} ${verb}, ${failed.length} failed.`,
     );
-    await load();
+    await load(true);
+    setSelected(new Set());
     setFailures(failed);
-  };
-
-  const openSelectedEditors = () => {
-    const ids = [...selected];
-    if (ids.length === 0) {
-      toast.error("Select at least one product.");
-      return;
-    }
-    const maxTabs = 5;
-    for (const id of ids.slice(0, maxTabs)) {
-      window.open(`/products/${id}`, "_blank", "noopener,noreferrer");
-    }
-    if (ids.length > maxTabs) {
-      toast.message(`Opened first ${maxTabs} editors — continue from the list for the rest.`);
-    }
   };
 
   return (
@@ -190,7 +305,8 @@ const ProductQualityQueuePage = () => {
       />
 
       <p className="mb-4 text-xs text-muted-foreground">
-        Publishing and catalogue-ready approval still happen in{" "}
+        Prices are approved in Oasis Central. Publishing and catalogue-ready approval still happen
+        in{" "}
         <Link to="/approvals" className="underline underline-offset-2">
           Approval Inbox
         </Link>{" "}
@@ -219,6 +335,10 @@ const ProductQualityQueuePage = () => {
               active={filter === key}
               onClick={() => {
                 setFilter(key);
+                // The bulk field follows what is being looked at.
+                if (key === "missing_price") setBulkField("price");
+                if (key === "missing_weight") setBulkField("piece_weight");
+                if (key === "missing_gst_hsn") setBulkField("hsn_code");
               }}
               label={label}
             />
@@ -229,12 +349,12 @@ const ProductQualityQueuePage = () => {
         </div>
       </div>
 
-      {canBulkWrite ? (
+      {canWrite || canPrice ? (
         <section className="luxe-panel mb-4 space-y-3" aria-label="Bulk fix">
           <h2 className="text-sm font-medium">Bulk fix (operator values only)</h2>
           <p className="text-xs text-muted-foreground">
-            HSN and GST updates write directly to Product Master for selected rows. Prices and
-            weights must be fixed in Full Editor — the system will not guess them.
+            One value for all selected products. Weight, HSN and GST save straight away; prices are
+            sent to Central for approval. Names and photos are fixed on each product below.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
             <div className="space-y-1">
@@ -244,11 +364,15 @@ const ProductQualityQueuePage = () => {
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                 value={bulkField}
                 onChange={(e) => {
-                  setBulkField(e.target.value as BulkQualityField);
+                  setBulkField(e.target.value as BulkField);
+                  setBulkValue("");
                 }}
               >
-                <option value="gst_rate">GST %</option>
-                <option value="hsn_code">HSN code</option>
+                {bulkFields.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="space-y-1">
@@ -259,32 +383,89 @@ const ProductQualityQueuePage = () => {
                 onChange={(e) => {
                   setBulkValue(e.target.value);
                 }}
-                placeholder={bulkField === "gst_rate" ? "e.g. 5" : "e.g. 21069099"}
+                placeholder={activeField?.placeholder}
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                disabled={bulkApplying || selected.size === 0}
-                onClick={reviewBulk}
-              >
-                Review changes for selected ({selected.size})
-              </Button>
-              <Button type="button" variant="outline" onClick={openSelectedEditors}>
-                Open editors
-              </Button>
-            </div>
           </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={overwrite}
-              onChange={(e) => {
-                setOverwrite(e.target.checked);
-              }}
-            />
-            Also overwrite products that already have a value
-          </label>
+          {bulkField === "price" ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <select
+                aria-label="Bulk price type"
+                className="h-9 rounded-md border bg-background px-2"
+                value={bulkChannel}
+                onChange={(e) => {
+                  setBulkChannel(e.target.value);
+                  setBulkTaxInclusive(
+                    PRICE_CHANNEL_OPTIONS.find((o) => o.value === e.target.value)?.taxInclusive ??
+                      false,
+                  );
+                }}
+              >
+                {PRICE_CHANNEL_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Bulk price is per"
+                className="h-9 rounded-md border bg-background px-2"
+                value={bulkUnit}
+                onChange={(e) => {
+                  setBulkUnit(e.target.value);
+                }}
+              >
+                <option value="">each product's unit</option>
+                {PRICE_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    per {u}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label="Bulk price GST %"
+                className="h-9 w-48"
+                inputMode="decimal"
+                placeholder="GST % (blank: product's)"
+                value={bulkGst}
+                onChange={(e) => {
+                  setBulkGst(e.target.value);
+                }}
+              />
+              <select
+                aria-label="Bulk GST in price"
+                className="h-9 rounded-md border bg-background px-2"
+                value={bulkTaxInclusive ? "included" : "extra"}
+                onChange={(e) => {
+                  setBulkTaxInclusive(e.target.value === "included");
+                }}
+              >
+                <option value="extra">GST extra</option>
+                <option value="included">GST included</option>
+              </select>
+            </div>
+          ) : null}
+          {bulkField === "gst_rate" || bulkField === "hsn_code" ? (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={overwrite}
+                onChange={(e) => {
+                  setOverwrite(e.target.checked);
+                }}
+              />
+              Also overwrite products that already have a value
+            </label>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={bulkApplying || selected.size === 0}
+              onClick={reviewBulk}
+            >
+              Review changes for selected ({selected.size})
+            </Button>
+          </div>
           {preview ? (
             <div className="rounded-md border p-3 space-y-2" data-testid="bulk-preview">
               <p className="text-sm font-medium">
@@ -293,12 +474,12 @@ const ProductQualityQueuePage = () => {
               <ul className="max-h-48 overflow-auto text-xs space-y-1">
                 {preview.changes.map((c) => (
                   <li key={c.productId}>
-                    {c.productName}: {c.from ?? "blank"} → {c.to}
+                    {c.productName}: {c.text}
                   </li>
                 ))}
                 {preview.kept.map((c) => (
                   <li key={c.productId} className="text-muted-foreground">
-                    {c.productName}: keeps {c.from}
+                    {c.productName}: {c.text}
                   </li>
                 ))}
               </ul>
@@ -338,8 +519,8 @@ const ProductQualityQueuePage = () => {
         </section>
       ) : (
         <p className="mb-4 text-xs text-muted-foreground">
-          Bulk HSN/GST apply requires product_manager or admin. You can still open each product to
-          fix fields manually.
+          Editing from this queue requires product_manager or admin. You can still open each product
+          in Full Editor.
         </p>
       )}
 
@@ -396,21 +577,19 @@ const ProductQualityQueuePage = () => {
                         .join("; ")}
                     </p>
                   ) : null}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button asChild size="sm" variant="secondary">
-                      <Link to={row.editPath}>Full Editor</Link>
-                    </Button>
-                    {row.issues.includes("missing_gst_hsn") ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={row.complianceTabPath}>Compliance tab</Link>
-                      </Button>
-                    ) : null}
-                    {row.issues.includes("missing_photo") ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={row.mediaPath}>Add photo</Link>
-                      </Button>
-                    ) : null}
-                  </div>
+                  <QueueRowFix
+                    row={row}
+                    pending={pendingPrices.get(row.productId) ?? []}
+                    canWrite={canWrite}
+                    canPrice={canPrice}
+                    onSaved={() => load(true)}
+                  />
+                  <Link
+                    to={row.editPath}
+                    className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2"
+                  >
+                    Full Editor
+                  </Link>
                 </div>
               </div>
             </article>

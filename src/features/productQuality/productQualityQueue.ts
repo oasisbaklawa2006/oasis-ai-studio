@@ -23,6 +23,12 @@ export type ProductQualityQueueRow = {
   isActive: boolean;
   hsnCode: string | null;
   gstRate: number | null;
+  /** `products.name`, which a rename is guarded on. */
+  legacyName: string | null;
+  pcsPerKg: number | null;
+  heroUrl: string | null;
+  /** Unit columns, used to prefill the selling unit of a new price. */
+  unitFields: Record<string, unknown>;
   issues: ProductQualityIssue[];
   duplicateSignals: ProductDuplicateSignal[];
   editPath: string;
@@ -116,6 +122,16 @@ export function buildProductQualityQueue(args: {
       isActive,
       hsnCode: text(row.hsn_code),
       gstRate: num(row.gst_rate ?? row.gst_percentage),
+      legacyName: typeof row.name === "string" ? row.name : null,
+      pcsPerKg: num(row.pcs_per_kg),
+      heroUrl: text(row.hero_image_url ?? row.image_url),
+      unitFields: {
+        primary_uom: row.primary_uom,
+        retail_uom: row.retail_uom,
+        b2b_uom: row.b2b_uom,
+        retail_price_basis: row.retail_price_basis,
+        b2b_price_basis: row.b2b_price_basis,
+      },
       issues: [...new Set(issues)],
       duplicateSignals,
       editPath: `/products/${id}`,
