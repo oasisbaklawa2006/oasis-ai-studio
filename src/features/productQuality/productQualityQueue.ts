@@ -134,7 +134,9 @@ export type BulkQualityUpdatePayload = {
 /** Values are operator-supplied only — never invented defaults. */
 export function normalizeBulkQualityUpdate(
   payload: BulkQualityUpdatePayload,
-): { ok: true; field: BulkQualityField; value: string; productIds: string[] } | { ok: false; error: string } {
+):
+  | { ok: true; field: BulkQualityField; value: string; productIds: string[] }
+  | { ok: false; error: string } {
   const ids = [...new Set(payload.productIds.filter((id) => id.trim()))];
   if (ids.length === 0) return { ok: false, error: "Select at least one product." };
   const raw = payload.value.trim();

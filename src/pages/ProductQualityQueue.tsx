@@ -8,15 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import type { ProductQualityQueueRow } from "@/features/productQuality/productQualityQueue";
+import {
+  type BulkQualityField,
+  normalizeBulkQualityUpdate,
+} from "@/features/productQuality/productQualityQueue";
 import {
   loadProductQualityQueue,
   type ProductQualityIssue,
 } from "@/features/productQuality/productQualityQueueLoader";
-import type { ProductQualityQueueRow } from "@/features/productQuality/productQualityQueue";
-import {
-  normalizeBulkQualityUpdate,
-  type BulkQualityField,
-} from "@/features/productQuality/productQualityQueue";
 import { supabase } from "@/integrations/supabase/client";
 import { canAccessPage } from "@/lib/permissions";
 import { writeFailure } from "@/lib/verifiedWrite";
@@ -102,7 +102,7 @@ const ProductQualityQueuePage = () => {
 
     setBulkApplying(true);
     let ok = 0;
-  let failed = 0;
+    let failed = 0;
     for (const productId of normalized.productIds) {
       const gstNumeric = Number(normalized.value);
       const patch =
@@ -164,7 +164,11 @@ const ProductQualityQueuePage = () => {
 
       <div className="luxe-panel mb-4 space-y-3">
         <div className="flex flex-wrap gap-1.5">
-          <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label="All issues" />
+          <FilterChip
+            active={filter === "all"}
+            onClick={() => setFilter("all")}
+            label="All issues"
+          />
           {(Object.keys(ISSUE_LABELS) as ProductQualityIssue[]).map((key) => (
             <FilterChip
               key={key}
@@ -183,8 +187,8 @@ const ProductQualityQueuePage = () => {
         <section className="luxe-panel mb-4 space-y-3" aria-label="Bulk fix">
           <h2 className="text-sm font-medium">Bulk fix (operator values only)</h2>
           <p className="text-xs text-muted-foreground">
-            HSN and GST updates write directly to Product Master for selected rows. Prices and weights must
-            be fixed in Full Editor — the system will not guess them.
+            HSN and GST updates write directly to Product Master for selected rows. Prices and
+            weights must be fixed in Full Editor — the system will not guess them.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
             <div className="space-y-1">
@@ -224,8 +228,8 @@ const ProductQualityQueuePage = () => {
         </section>
       ) : (
         <p className="mb-4 text-xs text-muted-foreground">
-          Bulk HSN/GST apply requires product_manager or admin. You can still open each product to fix fields
-          manually.
+          Bulk HSN/GST apply requires product_manager or admin. You can still open each product to
+          fix fields manually.
         </p>
       )}
 
@@ -315,7 +319,12 @@ function FilterChip({
   onClick: () => void;
 }) {
   return (
-    <Button size="sm" variant={active ? "default" : "outline"} className="text-xs" onClick={onClick}>
+    <Button
+      size="sm"
+      variant={active ? "default" : "outline"}
+      className="text-xs"
+      onClick={onClick}
+    >
       {label}
     </Button>
   );

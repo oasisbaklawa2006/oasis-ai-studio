@@ -25,9 +25,9 @@ describe("productQualityQueue", () => {
   });
 
   it("rejects bulk GST without operator value", () => {
-    expect(
-      normalizeBulkQualityUpdate({ productIds: ["x"], field: "gst_rate", value: "" }).ok,
-    ).toBe(false);
+    expect(normalizeBulkQualityUpdate({ productIds: ["x"], field: "gst_rate", value: "" }).ok).toBe(
+      false,
+    );
   });
 
   it("accepts operator-entered HSN for bulk apply", () => {

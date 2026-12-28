@@ -32,9 +32,14 @@ export function SuggestionField({
   className,
 }: SuggestionFieldProps) {
   return (
-    <div className={cn("rounded-md border p-3 space-y-2", className)} data-testid="suggestion-field">
+    <div
+      className={cn("rounded-md border p-3 space-y-2", className)}
+      data-testid="suggestion-field"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </div>
         {suggested ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent-foreground">
             <Sparkles className="h-3 w-3" aria-hidden />

@@ -1,8 +1,8 @@
-import { cn } from "@/lib/utils";
 import {
   GUIDED_FAST_CREATE_STEPS,
   type GuidedFastCreateStepId,
 } from "@/features/fastCreate/guidedFastCreateFlow";
+import { cn } from "@/lib/utils";
 
 type Props = {
   current: GuidedFastCreateStepId;

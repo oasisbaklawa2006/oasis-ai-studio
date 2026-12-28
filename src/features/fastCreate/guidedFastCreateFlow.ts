@@ -16,7 +16,9 @@ export type GuidedCategorySuggestion = {
   source: "name_heuristic" | "intake";
 };
 
-export function suggestCategoryFromDraft(draft: FastCreateDraftSnapshot): GuidedCategorySuggestion | null {
+export function suggestCategoryFromDraft(
+  draft: FastCreateDraftSnapshot,
+): GuidedCategorySuggestion | null {
   if (draft.categoryKey) return null;
   const fromName = inferCategoryFromProductText(draft.productName);
   if (!fromName) return null;
