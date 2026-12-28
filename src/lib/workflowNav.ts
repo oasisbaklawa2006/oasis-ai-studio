@@ -16,6 +16,7 @@ const WORKFLOW_STAGE_ORDER: readonly WorkflowStage[] = ["create", "review", "stu
 const STAGE_BY_ROUTE: Record<string, WorkflowStage> = {
   "/products": "create",
   "/products/new/fast": "create",
+  "/products/quality-queue": "create",
   "/products/new": "create",
   "/admin/import/category-1": "create",
   "/catalogues": "create",
@@ -37,6 +38,7 @@ const ROUTE_SUBTITLES: Record<string, string> = {
   "/": "Today's overview",
   "/products": "Find a product or start a new one",
   "/products/new/fast": "Add a product in a minute",
+  "/products/quality-queue": "Fix missing product facts in bulk",
   "/products/new": "Enter every detail yourself",
   "/admin/import/category-1": "Upload a prepared product file",
   "/catalogues": "Bring in a supplier or source catalogue",

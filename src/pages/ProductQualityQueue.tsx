@@ -1,0 +1,337 @@
+import { AlertTriangle, CheckSquare, RefreshCw, Square } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  loadProductQualityQueue,
+  type ProductQualityIssue,
+} from "@/features/productQuality/productQualityQueueLoader";
+import type { ProductQualityQueueRow } from "@/features/productQuality/productQualityQueue";
+import {
+  normalizeBulkQualityUpdate,
+  type BulkQualityField,
+} from "@/features/productQuality/productQualityQueue";
+import { supabase } from "@/integrations/supabase/client";
+import { canAccessPage } from "@/lib/permissions";
+import { writeFailure } from "@/lib/verifiedWrite";
+
+const ISSUE_LABELS: Record<ProductQualityIssue, string> = {
+  missing_price: "Missing price",
+  missing_weight: "Missing weight",
+  missing_gst_hsn: "Missing GST / HSN",
+  missing_photo: "Missing photo",
+  duplicate_name: "Duplicate / similar name",
+};
+
+const ProductQualityQueuePage = () => {
+  const { roles } = useAuth();
+  const canBulkWrite = canAccessPage(roles, "products_write");
+
+  const [rows, setRows] = useState<ProductQualityQueueRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ProductQualityIssue | "all">("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkField, setBulkField] = useState<BulkQualityField>("gst_rate");
+  const [bulkValue, setBulkValue] = useState("");
+  const [bulkApplying, setBulkApplying] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(await loadProductQualityQueue());
+      setSelected(new Set());
+    } catch (e) {
+      setRows([]);
+      setError(e instanceof Error ? e.message : "Could not load quality queue.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    if (filter === "all") return rows;
+    return rows.filter((r) => r.issues.includes(filter));
+  }, [rows, filter]);
+
+  const toggleAll = () => {
+    if (selected.size === filtered.length) {
+      setSelected(new Set());
+      return;
+    }
+    setSelected(new Set(filtered.map((r) => r.productId)));
+  };
+
+  const toggleOne = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const applyBulk = async () => {
+    const normalized = normalizeBulkQualityUpdate({
+      productIds: [...selected],
+      field: bulkField,
+      value: bulkValue,
+    });
+    if (!normalized.ok) {
+      toast.error(normalized.error);
+      return;
+    }
+    if (
+      !confirm(
+        `Apply ${normalized.field} = ${normalized.value} to ${normalized.productIds.length} product(s)? You are responsible for these values — nothing is invented by AI.`,
+      )
+    ) {
+      return;
+    }
+
+    setBulkApplying(true);
+    let ok = 0;
+  let failed = 0;
+    for (const productId of normalized.productIds) {
+      const gstNumeric = Number(normalized.value);
+      const patch =
+        normalized.field === "gst_rate"
+          ? { gst_rate: gstNumeric, gst_percentage: gstNumeric }
+          : { hsn_code: normalized.value };
+      const result = await supabase.from("products").update(patch).eq("id", productId).select("id");
+      const failure = writeFailure(result);
+      if (failure) failed += 1;
+      else ok += 1;
+    }
+    setBulkApplying(false);
+    toast.message(`Bulk apply finished: ${ok} updated, ${failed} failed.`);
+    void load();
+  };
+
+  const openSelectedEditors = () => {
+    const ids = [...selected];
+    if (ids.length === 0) {
+      toast.error("Select at least one product.");
+      return;
+    }
+    const maxTabs = 5;
+    for (const id of ids.slice(0, maxTabs)) {
+      window.open(`/products/${id}`, "_blank", "noopener,noreferrer");
+    }
+    if (ids.length > maxTabs) {
+      toast.message(`Opened first ${maxTabs} editors — continue from the list for the rest.`);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Product quality queue"
+        subtitle="Fix missing price, weight, GST/HSN, photos, and duplicate names. Values are never invented — a person approves every change."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="h-4 w-4 mr-1" />
+            Refresh
+          </Button>
+        }
+      />
+
+      <p className="mb-4 text-xs text-muted-foreground">
+        Publishing and catalogue-ready approval still happen in{" "}
+        <Link to="/approvals" className="underline underline-offset-2">
+          Approval Inbox
+        </Link>{" "}
+        and Full Editor readiness gates — this queue is for staff cleanup only.
+      </p>
+
+      {error ? (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <ReleaseText message={error} />
+        </div>
+      ) : null}
+
+      <div className="luxe-panel mb-4 space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label="All issues" />
+          {(Object.keys(ISSUE_LABELS) as ProductQualityIssue[]).map((key) => (
+            <FilterChip
+              key={key}
+              active={filter === key}
+              onClick={() => setFilter(key)}
+              label={ISSUE_LABELS[key]}
+            />
+          ))}
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {filtered.length} product{filtered.length === 1 ? "" : "s"} need attention
+        </div>
+      </div>
+
+      {canBulkWrite ? (
+        <section className="luxe-panel mb-4 space-y-3" aria-label="Bulk fix">
+          <h2 className="text-sm font-medium">Bulk fix (operator values only)</h2>
+          <p className="text-xs text-muted-foreground">
+            HSN and GST updates write directly to Product Master for selected rows. Prices and weights must
+            be fixed in Full Editor — the system will not guess them.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
+            <div className="space-y-1">
+              <Label htmlFor="bulk-field">Field</Label>
+              <select
+                id="bulk-field"
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={bulkField}
+                onChange={(e) => setBulkField(e.target.value as BulkQualityField)}
+              >
+                <option value="gst_rate">GST %</option>
+                <option value="hsn_code">HSN code</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bulk-value">Value you approve</Label>
+              <Input
+                id="bulk-value"
+                value={bulkValue}
+                onChange={(e) => setBulkValue(e.target.value)}
+                placeholder={bulkField === "gst_rate" ? "e.g. 5" : "e.g. 19059090"}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={bulkApplying || selected.size === 0}
+                onClick={() => void applyBulk()}
+              >
+                Apply to selected ({selected.size})
+              </Button>
+              <Button type="button" variant="outline" onClick={openSelectedEditors}>
+                Open editors
+              </Button>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Bulk HSN/GST apply requires product_manager or admin. You can still open each product to fix fields
+          manually.
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Loading queue…</p>
+      ) : (
+        <div className="space-y-2">
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={toggleAll}
+          >
+            {selected.size === filtered.length && filtered.length > 0 ? (
+              <CheckSquare className="h-4 w-4" />
+            ) : (
+              <Square className="h-4 w-4" />
+            )}
+            Select all visible
+          </button>
+
+          {filtered.map((row) => (
+            <article key={row.productId} className="luxe-panel min-w-0">
+              <div className="flex gap-3 min-w-0">
+                <button
+                  type="button"
+                  className="mt-1 shrink-0 text-muted-foreground"
+                  aria-label={`Select ${row.productName}`}
+                  onClick={() => toggleOne(row.productId)}
+                >
+                  {selected.has(row.productId) ? (
+                    <CheckSquare className="h-4 w-4" />
+                  ) : (
+                    <Square className="h-4 w-4" />
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate">{row.productName}</div>
+                  <div className="text-xs font-mono text-muted-foreground truncate">{row.sku}</div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {row.issues.map((issue) => (
+                      <Badge key={issue} variant="outline" className="text-[10px]">
+                        {ISSUE_LABELS[issue]}
+                      </Badge>
+                    ))}
+                  </div>
+                  {row.duplicateSignals.length > 0 ? (
+                    <p className="mt-2 text-[11px] text-warning">
+                      Compare with:{" "}
+                      {row.duplicateSignals
+                        .slice(0, 3)
+                        .map((s) => s.otherLabel)
+                        .join("; ")}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="secondary">
+                      <Link to={row.editPath}>Full Editor</Link>
+                    </Button>
+                    {row.issues.includes("missing_gst_hsn") ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link to={row.complianceTabPath}>Compliance tab</Link>
+                      </Button>
+                    ) : null}
+                    {row.issues.includes("missing_photo") ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link to={row.mediaPath}>Add photo</Link>
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+
+function FilterChip({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button size="sm" variant={active ? "default" : "outline"} className="text-xs" onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
+function ReleaseText({ message }: { message: string }) {
+  const coreHint =
+    message.includes("column") || message.includes("permission")
+      ? " If this is a schema or permission gap, route the contract to Core (no migrations in AI Studio)."
+      : "";
+  return (
+    <span>
+      {message}
+      {coreHint}
+    </span>
+  );
+}
+
+export default ProductQualityQueuePage;

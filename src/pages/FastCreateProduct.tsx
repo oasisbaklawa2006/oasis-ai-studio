@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { AutoFilledNote } from "@/components/AutoFilledNote";
 import { BuildMeterBar } from "@/components/BuildMeterBar";
 import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner";
+import { GuidedFastCreateStepper } from "@/components/fastCreate/GuidedFastCreateStepper";
+import { SuggestionField } from "@/components/fastCreate/SuggestionField";
 import { FastCreateIntakePanel } from "@/components/FastCreateIntakePanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,13 @@ import {
   enrichSuggestionsWithAi,
   type FastCreateSuggestions,
 } from "@/features/fastCreate/fastCreateSuggestions";
+import {
+  canLeaveGuidedStep,
+  nextGuidedStep,
+  previousGuidedStep,
+  suggestCategoryFromDraft,
+  type GuidedFastCreateStepId,
+} from "@/features/fastCreate/guidedFastCreateFlow";
 import {
   FAST_CREATE_SKU_BLOCK_MESSAGE,
   requireFastCreateSku,
@@ -108,6 +117,11 @@ const FastCreateProduct = () => {
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
   const [packagingRules, setPackagingRules] = useState<SkuCodeRule[]>([]);
   const [packagingRulesError, setPackagingRulesError] = useState<string | null>(null);
+  const [guidedStep, setGuidedStep] = useState<GuidedFastCreateStepId>("capture");
+  const [categorySuggestion, setCategorySuggestion] =
+    useState<FastCreateCategoryKey | null>(null);
+  const [categorySuggestionAccepted, setCategorySuggestionAccepted] = useState(false);
+  const [categorySuggestionEditing, setCategorySuggestionEditing] = useState(false);
   const [addOptionOpen, setAddOptionOpen] = useState(false);
   const [newOptionCode, setNewOptionCode] = useState("");
   const [newOptionLabel, setNewOptionLabel] = useState("");
@@ -475,6 +489,47 @@ const FastCreateProduct = () => {
   const descriptionText =
     draft.editedDescription ?? String(suggestions?.formPatch.description ?? "");
 
+  const activeCategorySuggestion =
+    categorySuggestion ?? suggestCategoryFromDraft(draft)?.suggestedKey ?? null;
+
+  const tryAdvanceGuided = async () => {
+    const gate = canLeaveGuidedStep(guidedStep, draft, { readyToCreate, missingRequired });
+    if (!gate.ok) {
+      toast.error(gate.reason ?? "Complete this step before continuing.");
+      return;
+    }
+    if (guidedStep === "capture") {
+      if (!draft.categoryKey && activeCategorySuggestion) {
+        setCategorySuggestion(activeCategorySuggestion);
+      }
+    }
+    if (guidedStep === "capture" || guidedStep === "suggestions") {
+      if (draft.productName.trim() && draft.categoryKey && !draft.suggestions) {
+        await generate();
+      }
+    }
+    const next = nextGuidedStep(guidedStep);
+    if (next) setGuidedStep(next);
+  };
+
+  const tryBackGuided = () => {
+    const prev = previousGuidedStep(guidedStep);
+    if (prev) setGuidedStep(prev);
+  };
+
+  const acceptCategorySuggestion = () => {
+    if (!activeCategorySuggestion) return;
+    patchDraft({
+      categoryKey: activeCategorySuggestion,
+      suggestions: null,
+      resolvedSku: null,
+    });
+    setCategorySuggestionAccepted(true);
+    setCategorySuggestionEditing(false);
+  };
+
+  const showGuided = (step: GuidedFastCreateStepId) => guidedStep === step;
+
   return (
     <>
       <CatalogueWriteModeBanner />
@@ -528,10 +583,13 @@ const FastCreateProduct = () => {
         </div>
       )}
       <PageHeader
-        title="Fast Create"
-        subtitle="Fast draft inputs — the system fills compliance, search, and packaging defaults; you review and create a draft."
+        title="Add product (guided)"
+        subtitle="Photo and name → review AI suggestions → create a draft for human approval. Nothing publishes automatically."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/products/quality-queue">Quality queue</Link>
+            </Button>
             {hasUnsavedWork && (
               <Button variant="ghost" onClick={() => setDiscardConfirmOpen(true)}>
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
@@ -555,6 +613,8 @@ const FastCreateProduct = () => {
         }
       />
 
+      <GuidedFastCreateStepper current={guidedStep} />
+
       <div className="mb-4">
         <BuildMeterBar score={readinessScore} categories={readinessCategories} />
         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -566,12 +626,114 @@ const FastCreateProduct = () => {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-5">
-          <div className="flex items-center gap-2 text-accent">
-            <Zap className="h-5 w-5" />
-            <h2 className="font-display text-xl">Fast draft inputs</h2>
-          </div>
+          {showGuided("capture") ? (
+            <>
+              <div className="flex items-center gap-2 text-accent">
+                <Zap className="h-5 w-5" />
+                <h2 className="font-display text-xl">Step 1 — Photo &amp; name</h2>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Use the intake tabs to scan a label or upload a photo for OCR. Enter the product name staff
+                will search for. Photos for publication are submitted after a person approves the draft.
+              </p>
+              <FastCreateIntakePanel
+                draft={draft}
+                onApply={(next) => {
+                  abandonInFlightWork();
+                  setDraft(next);
+                  setRestoredFromDraft(false);
+                  if (next.categoryKey) {
+                    setCategorySuggestionAccepted(true);
+                    setCategorySuggestionEditing(false);
+                  }
+                }}
+              />
+              <div className="space-y-2">
+                <Label>Product name</Label>
+                <Input
+                  aria-label="Product name"
+                  value={draft.productName}
+                  onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
+                  placeholder="Misr 15 / Cashew Pyramid Gift Box"
+                  autoFocus
+                />
+              </div>
+            </>
+          ) : null}
 
-          <div className="space-y-2">
+          {showGuided("suggestions") ? (
+            <>
+              <h2 className="font-display text-xl">Step 2 — Review suggestions</h2>
+              <SuggestionField
+                label="Product line (category)"
+                suggested={!!activeCategorySuggestion && !draft.categoryKey}
+                accepted={categorySuggestionAccepted || !!draft.categoryKey}
+                editing={categorySuggestionEditing || !draft.categoryKey}
+                onAccept={
+                  activeCategorySuggestion && !draft.categoryKey ? acceptCategorySuggestion : undefined
+                }
+                onStartEdit={() => setCategorySuggestionEditing((v) => !v)}
+                displayValue={
+                  draft.categoryKey
+                    ? FAST_CREATE_PRODUCT_LINES.find((c) => c.key === draft.categoryKey)?.label
+                    : activeCategorySuggestion
+                      ? FAST_CREATE_PRODUCT_LINES.find((c) => c.key === activeCategorySuggestion)?.label
+                      : null
+                }
+                hint="Suggested from the product name — accept only if it matches what you sell."
+              >
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  id="fast-create-category"
+                  required
+                  value={draft.categoryKey || activeCategorySuggestion || ""}
+                  onChange={(e) =>
+                    patchDraft({
+                      categoryKey: e.target.value as FastCreateCategoryKey,
+                      suggestions: null,
+                      resolvedSku: null,
+                    })
+                  }
+                >
+                  <option value="" disabled>
+                    Select a product line
+                  </option>
+                  {FAST_CREATE_PRODUCT_LINES.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </SuggestionField>
+              <AutoFilledNote categoryKey={draft.categoryKey} />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={generating || !draft.productName.trim() || !draft.categoryKey}
+                  onClick={() => void generate()}
+                >
+                  {generating ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 mr-1" />
+                  )}
+                  Generate suggestions
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {showGuided("details") || showGuided("submit") ? (
+            <>
+              <div className="flex items-center gap-2 text-accent">
+                <Zap className="h-5 w-5" />
+                <h2 className="font-display text-xl">
+                  {showGuided("details") ? "Step 3 — Sale details" : "Step 4 — Approve & create draft"}
+                </h2>
+              </div>
+
+              <div className="space-y-2">
             <Label>Sale type / product use</Label>
             <select
               className="w-full h-10 px-3 rounded-md border bg-background text-sm"
@@ -612,59 +774,7 @@ const FastCreateProduct = () => {
             )}
           </div>
 
-          <FastCreateIntakePanel
-            draft={draft}
-            onApply={(next) => {
-              // Intake replaces the draft: nothing in flight for the old draft may touch it.
-              abandonInFlightWork();
-              setDraft(next);
-              setRestoredFromDraft(false);
-            }}
-          />
-
-          <div className="space-y-2">
-            <Label>Product name</Label>
-            <Input
-              aria-label="Product name"
-              value={draft.productName}
-              onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
-              placeholder="Misr 15 / Cashew Pyramid Gift Box"
-              autoFocus
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="fast-create-category">Category</Label>
-            <select
-              className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-              id="fast-create-category"
-              required
-              value={draft.categoryKey}
-              onChange={(e) =>
-                patchDraft({
-                  categoryKey: e.target.value as FastCreateCategoryKey,
-                  ...(isWeightBasedFastCreateCategory(e.target.value) &&
-                  draft.packContentUnit === "pcs"
-                    ? { packContentUnit: "g" as const, qtyPerPack: "" }
-                    : {}),
-                  suggestions: null,
-                  resolvedSku: null,
-                })
-              }
-            >
-              <option value="" disabled>
-                Select a product line
-              </option>
-              {FAST_CREATE_PRODUCT_LINES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <AutoFilledNote categoryKey={draft.categoryKey} />
-
+          {showGuided("details") ? (
           <details className="rounded-md border p-3" data-testid="fast-create-product-builder">
             <summary className="cursor-pointer text-sm font-medium">
               Product Builder details (optional)
@@ -678,8 +788,9 @@ const FastCreateProduct = () => {
               />
             </div>
           </details>
+          ) : null}
 
-          {requirements.requiresPackaging && (
+          {showGuided("details") && requirements.requiresPackaging && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label>Packaging type</Label>
@@ -730,7 +841,7 @@ const FastCreateProduct = () => {
             </div>
           )}
 
-          {requirements.requiresQtyPerPack && (
+          {showGuided("details") && requirements.requiresQtyPerPack && (
             <div className="space-y-2">
               <Label>Pack content</Label>
               <div className="flex gap-2">
@@ -778,7 +889,7 @@ const FastCreateProduct = () => {
             </div>
           )}
 
-          {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
+          {showGuided("details") && (requirements.requiresMrp || requirements.requiresB2bPrice) && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {requirements.requiresMrp && (
                 <div className="space-y-2">
@@ -808,14 +919,14 @@ const FastCreateProduct = () => {
               )}
             </div>
           )}
-          {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
+          {showGuided("details") && (requirements.requiresMrp || requirements.requiresB2bPrice) && (
             <p className="text-[10px] text-muted-foreground">
               Prices entered here carry into Full Editor and readiness checks — final channel
               pricing approval still happens in Sales Pricing Rules.
             </p>
           )}
 
-          {requirements.requiresHeroImage && (
+          {showGuided("submit") && requirements.requiresHeroImage && (
             <div className="space-y-2 rounded-md border border-dashed p-3">
               <h3 className="text-sm font-medium">Product photo — step 2</h3>
               <p className="text-xs text-muted-foreground">
@@ -826,7 +937,7 @@ const FastCreateProduct = () => {
             </div>
           )}
 
-          {requirements.requiresExportFields && (
+          {showGuided("details") && requirements.requiresExportFields && (
             <p className="text-[11px] text-muted-foreground rounded-md border border-dashed p-2">
               Export details (export price, carton dimensions, CBM, country labels) — complete in
               Full Editor after creating the draft.
@@ -874,42 +985,56 @@ const FastCreateProduct = () => {
 
           <p className="text-xs text-muted-foreground">{CATEGORY_PREFEED_DISCLAIMER}</p>
 
-          <div className="flex flex-wrap gap-2 pt-2">
+          {showGuided("submit") ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Creating a <strong>draft</strong> sends this product to the Approval Queue. A person must
+                approve before it is published or receives a live catalogue photo slot.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  type="button"
+                  disabled={!readyToCreate || saving}
+                  onClick={create}
+                  title={readyToCreate ? undefined : `Missing: ${missingRequired.join(", ")}`}
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4 mr-1" />
+                  )}
+                  Create Product Draft
+                </Button>
+              </div>
+              {!readyToCreate && missingRequired.length > 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Complete to create: {missingRequired.join(", ")}. Your input is kept as a session
+                  draft meanwhile.
+                </p>
+              )}
+            </>
+          ) : null}
+            </>
+          ) : null}
+
+          <div className="flex flex-wrap justify-between gap-2 pt-4 border-t">
             <Button
               type="button"
-              variant="secondary"
-              disabled={generating || !draft.productName.trim() || !draft.categoryKey}
-              onClick={generate}
+              variant="outline"
+              disabled={guidedStep === "capture"}
+              onClick={tryBackGuided}
             >
-              {generating ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4 mr-1" />
-              )}
-              Fill defaults (offline)
+              Back
             </Button>
-            <Button
-              type="button"
-              disabled={!readyToCreate || saving}
-              onClick={create}
-              title={readyToCreate ? undefined : `Missing: ${missingRequired.join(", ")}`}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <ArrowRight className="h-4 w-4 mr-1" />
-              )}
-              Create Product Draft
-            </Button>
+            {guidedStep !== "submit" ? (
+              <Button type="button" onClick={() => void tryAdvanceGuided()}>
+                Continue
+              </Button>
+            ) : null}
           </div>
-          {!readyToCreate && missingRequired.length > 0 && (
-            <p className="text-[11px] text-muted-foreground">
-              Complete to create: {missingRequired.join(", ")}. Your input is kept as a session
-              draft meanwhile.
-            </p>
-          )}
         </div>
 
+        {(showGuided("suggestions") || showGuided("submit")) && (
         <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-4">
           <h2 className="font-display text-xl">System suggestions (editable)</h2>
           {!suggestions ? (
@@ -1021,6 +1146,7 @@ const FastCreateProduct = () => {
             </div>
           )}
         </div>
+        )}
       </div>
 
       <Dialog open={!!pendingNavPath} onOpenChange={(open) => !open && setPendingNavPath(null)}>
