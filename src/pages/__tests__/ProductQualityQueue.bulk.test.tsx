@@ -16,6 +16,10 @@ vi.mock("@/features/productQuality/productQualityQueueLoader", () => ({
     ].map((row) => ({
       ...row,
       sku: row.productId,
+      legacyName: row.productName,
+      pcsPerKg: null,
+      heroUrl: null,
+      unitFields: {},
       hsnCode: null,
       isActive: true,
       issues: ["missing_gst_hsn"],
@@ -67,6 +71,15 @@ const type = (selector: string, value: string) => {
   });
 };
 
+const choose = (selector: string, value: string) => {
+  const select = document.querySelector<HTMLSelectElement>(selector);
+  if (!select) throw new Error(`no select ${selector}`);
+  act(() => {
+    for (const option of select.options) option.selected = option.value === value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+};
+
 describe("bulk fix", () => {
   it("previews first, writes blanks only, and names what failed", async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -81,12 +94,14 @@ describe("bulk fix", () => {
     });
     await settle();
     await press("Select all visible");
+    choose("#bulk-field", "gst_rate");
     type("#bulk-value", "5");
     await press("Review changes");
     const preview = () => host.querySelector('[data-testid="bulk-preview"]')?.textContent ?? "";
     expect(preview()).toContain("Blank one: blank → 5");
     expect(preview()).toContain("Other one: keeps 18");
-    expect(db.calls).toEqual([]);
+    // Reads happen on load; nothing is written before Confirm.
+    expect(db.calls.some(([name]) => name === "update")).toBe(false);
 
     await press("Confirm 1 change");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Blank one");
