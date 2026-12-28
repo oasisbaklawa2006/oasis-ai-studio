@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
+import type { ProductGovernanceRow } from "@/features/productGovernance/types";
 import {
   buildProductQualityQueue,
   normalizeBulkQualityUpdate,
 } from "@/features/productQuality/productQualityQueue";
 
+const activeProduct = (id: string, sku: string, productName: string): ProductGovernanceRow =>
+  ({ id, sku, product_name: productName, name: null, is_active: true }) as ProductGovernanceRow;
+
 describe("productQualityQueue", () => {
   it("flags missing GST/HSN and duplicate names", () => {
     const rows = buildProductQualityQueue({
-      products: [
-        { id: "a", sku: "OAS-A", product_name: "Misr Box", name: null, is_active: true },
-        { id: "b", sku: "OAS-B", product_name: "Misr Box", name: null, is_active: true },
-      ],
+      products: [activeProduct("a", "OAS-A", "Misr Box"), activeProduct("b", "OAS-B", "Misr Box")],
       labelRows: [],
       bundlesByProduct: {
         a: {},

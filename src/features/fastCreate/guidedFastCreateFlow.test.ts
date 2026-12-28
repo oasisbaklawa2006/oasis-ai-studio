@@ -15,9 +15,9 @@ describe("guidedFastCreateFlow", () => {
 
   it("blocks leaving capture without a name", () => {
     const draft = emptyFastCreateDraft();
-    expect(canLeaveGuidedStep("capture", draft, { readyToCreate: false, missingRequired: [] }).ok).toBe(
-      false,
-    );
+    expect(
+      canLeaveGuidedStep("capture", draft, { readyToCreate: false, missingRequired: [] }).ok,
+    ).toBe(false);
   });
 
   it("advances step order", () => {
