@@ -40,6 +40,7 @@ const ProductAliasesDeepLink = lazy(() =>
 );
 const Products = lazy(() => import("./pages/Products"));
 const ProductIntelligenceKnowledge = lazy(() => import("./pages/ProductIntelligenceKnowledge"));
+const ProductQualityQueue = lazy(() => import("./pages/ProductQualityQueue"));
 const ResolverPreview = lazy(() => import("./pages/ResolverPreview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const UsersAccess = lazy(() => import("./pages/UsersAccess"));
@@ -144,6 +145,14 @@ const App = () => (
                     element={
                       <RoleGate page="products">
                         <FastCreateProduct />
+                      </RoleGate>
+                    }
+                  />
+                  <Route
+                    path="/products/quality-queue"
+                    element={
+                      <RoleGate page="products">
+                        <ProductQualityQueue />
                       </RoleGate>
                     }
                   />

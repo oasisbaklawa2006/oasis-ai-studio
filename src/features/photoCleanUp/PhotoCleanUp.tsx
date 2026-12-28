@@ -67,13 +67,12 @@ export function PhotoCleanUp({ photo, photoUrl, productId, disabled, onUse }: Pr
             <input
               type="checkbox"
               checked={operations.includes(key)}
-              onChange={(event) =>
+              onChange={(event) => {
+                const { checked } = event.target;
                 setOperations((selected) =>
-                  event.target.checked
-                    ? [...selected, key]
-                    : selected.filter((item) => item !== key),
-                )
-              }
+                  checked ? [...selected, key] : selected.filter((item) => item !== key),
+                );
+              }}
             />
             {label}
           </label>
@@ -120,7 +119,9 @@ export function PhotoCleanUp({ photo, photoUrl, productId, disabled, onUse }: Pr
               type="checkbox"
               name="compared"
               checked={compared}
-              onChange={(event) => setCompared(event.target.checked)}
+              onChange={(event) => {
+                setCompared(event.target.checked);
+              }}
             />
             I compared both photos. The pieces, colours, packaging, text and logo are the same.
           </label>
@@ -128,7 +129,9 @@ export function PhotoCleanUp({ photo, photoUrl, productId, disabled, onUse }: Pr
             type="button"
             className="w-full"
             disabled={locked || !compared}
-            onClick={() => onUse(cleaned.file)}
+            onClick={() => {
+              onUse(cleaned.file);
+            }}
           >
             Submit cleaned photo
           </Button>

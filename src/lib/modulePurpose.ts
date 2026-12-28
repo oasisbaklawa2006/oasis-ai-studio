@@ -2,8 +2,10 @@ export const MODULE_PURPOSES: Record<string, string> = {
   "/": "Your operational overview: product totals, readiness signals and shortcuts into daily work.",
   "/products":
     "Search and review the governed product master, then open Fast Create or the Full Editor.",
+  "/products/quality-queue":
+    "Staff quality queue for missing price, weight, GST/HSN, photos, and duplicate names — operator values only, no AI invention.",
   "/admin/import/category-1":
-    "Validate a Category-1 authority file and submit accepted rows as approval drafts—never direct master writes.",
+    "Add many products at once from an Excel or CSV file. Each product waits for approval before anything changes.",
   "/media": "Review and manage governed product imagery and media-readiness evidence.",
   "/media/review":
     "Review catalogue media submissions with payload-only previews. Rejections remain available while Core approval mapping is unfinished.",

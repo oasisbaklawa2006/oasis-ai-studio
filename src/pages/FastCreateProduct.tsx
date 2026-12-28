@@ -6,6 +6,8 @@ import { AutoFilledNote } from "@/components/AutoFilledNote";
 import { BuildMeterBar } from "@/components/BuildMeterBar";
 import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner";
 import { FastCreateIntakePanel } from "@/components/FastCreateIntakePanel";
+import { GuidedFastCreateStepper } from "@/components/fastCreate/GuidedFastCreateStepper";
+import { SuggestionField } from "@/components/fastCreate/SuggestionField";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +48,13 @@ import {
   type FastCreateSuggestions,
 } from "@/features/fastCreate/fastCreateSuggestions";
 import {
+  canLeaveGuidedStep,
+  type GuidedFastCreateStepId,
+  nextGuidedStep,
+  previousGuidedStep,
+  suggestCategoryFromDraft,
+} from "@/features/fastCreate/guidedFastCreateFlow";
+import {
   FAST_CREATE_SKU_BLOCK_MESSAGE,
   requireFastCreateSku,
   resolveFastCreateSubmitReceipt,
@@ -69,6 +78,7 @@ import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryD
 import { CATEGORY_PREFEED_DISCLAIMER } from "@/features/productDefaults/categoryPrefeed";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchActiveSkuCodeRules, type SkuCodeRule } from "@/lib/skuCodeRules";
+import { cn } from "@/lib/utils";
 
 /** Sentinel for "the correct packaging is not in the taxonomy yet" — never a real code. */
 const PACKAGING_MISSING_SENTINEL = "__missing__";
@@ -108,6 +118,10 @@ const FastCreateProduct = () => {
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
   const [packagingRules, setPackagingRules] = useState<SkuCodeRule[]>([]);
   const [packagingRulesError, setPackagingRulesError] = useState<string | null>(null);
+  const [guidedStep, setGuidedStep] = useState<GuidedFastCreateStepId>("capture");
+  const [categorySuggestion, setCategorySuggestion] = useState<FastCreateCategoryKey | null>(null);
+  const [categorySuggestionAccepted, setCategorySuggestionAccepted] = useState(false);
+  const [_categorySuggestionEditing, setCategorySuggestionEditing] = useState(false);
   const [addOptionOpen, setAddOptionOpen] = useState(false);
   const [newOptionCode, setNewOptionCode] = useState("");
   const [newOptionLabel, setNewOptionLabel] = useState("");
@@ -475,6 +489,47 @@ const FastCreateProduct = () => {
   const descriptionText =
     draft.editedDescription ?? String(suggestions?.formPatch.description ?? "");
 
+  const activeCategorySuggestion =
+    categorySuggestion ?? suggestCategoryFromDraft(draft)?.suggestedKey ?? null;
+
+  const tryAdvanceGuided = async () => {
+    const gate = canLeaveGuidedStep(guidedStep, draft, { readyToCreate, missingRequired });
+    if (!gate.ok) {
+      toast.error(gate.reason ?? "Complete this step before continuing.");
+      return;
+    }
+    if (guidedStep === "capture") {
+      if (!draft.categoryKey && activeCategorySuggestion) {
+        setCategorySuggestion(activeCategorySuggestion);
+      }
+    }
+    if (guidedStep === "capture" || guidedStep === "suggestions") {
+      if (draft.productName.trim() && draft.categoryKey && !draft.suggestions) {
+        await generate();
+      }
+    }
+    const next = nextGuidedStep(guidedStep);
+    if (next) setGuidedStep(next);
+  };
+
+  const tryBackGuided = () => {
+    const prev = previousGuidedStep(guidedStep);
+    if (prev) setGuidedStep(prev);
+  };
+
+  const acceptCategorySuggestion = () => {
+    if (!activeCategorySuggestion) return;
+    patchDraft({
+      categoryKey: activeCategorySuggestion,
+      suggestions: null,
+      resolvedSku: null,
+    });
+    setCategorySuggestionAccepted(true);
+    setCategorySuggestionEditing(false);
+  };
+
+  const showGuided = (step: GuidedFastCreateStepId) => guidedStep === step;
+
   return (
     <>
       <CatalogueWriteModeBanner />
@@ -528,10 +583,13 @@ const FastCreateProduct = () => {
         </div>
       )}
       <PageHeader
-        title="Fast Create"
-        subtitle="Fast draft inputs — the system fills compliance, search, and packaging defaults; you review and create a draft."
+        title="Add product (guided)"
+        subtitle="Photo and name → review AI suggestions → create a draft for human approval. Nothing publishes automatically."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/products/quality-queue">Quality queue</Link>
+            </Button>
             {hasUnsavedWork && (
               <Button variant="ghost" onClick={() => setDiscardConfirmOpen(true)}>
                 <Trash2 className="h-4 w-4 mr-1" /> Clear
@@ -549,11 +607,13 @@ const FastCreateProduct = () => {
               Full editor
             </Button>
             <Button variant="outline" onClick={() => requestNavigation("/admin/import/category-1")}>
-              Category 1 import
+              Menu upload
             </Button>
           </div>
         }
       />
+
+      <GuidedFastCreateStepper current={guidedStep} />
 
       <div className="mb-4">
         <BuildMeterBar score={readinessScore} categories={readinessCategories} />
@@ -566,461 +626,537 @@ const FastCreateProduct = () => {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-5">
-          <div className="flex items-center gap-2 text-accent">
-            <Zap className="h-5 w-5" />
-            <h2 className="font-display text-xl">Fast draft inputs</h2>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Sale type / product use</Label>
-            <select
-              className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-              value={draft.saleType}
-              onChange={(e) =>
-                patchDraft({ saleType: e.target.value as SaleType, resolvedSku: null })
-              }
-            >
-              {[
-                ...FAST_CREATE_SALE_TYPES,
-                // A restored older draft may carry a type Fast Create no longer offers.
-                ...SALE_TYPES.filter(
-                  (t) =>
-                    t.key === draft.saleType &&
-                    !FAST_CREATE_SALE_TYPES.some((f) => f.key === t.key),
-                ),
-              ].map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-muted-foreground">
-              Creating Export, BOM, or Packaging Material?{" "}
-              <Link to="/products/new" className="underline underline-offset-2">
-                Open Full Editor
-              </Link>
+          <div className={cn(!showGuided("capture") && "hidden")}>
+            <div className="flex items-center gap-2 text-accent">
+              <Zap className="h-5 w-5" />
+              <h2 className="font-display text-xl">Step 1 — Photo &amp; name</h2>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Use the intake tabs to scan a label or upload a photo for OCR. Enter the product name
+              staff will search for. Photos for publication are submitted after a person approves
+              the draft.
             </p>
-            {draft.saleType === "retail_ready_pack" && (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={draft.b2bEnabled}
-                  onChange={(e) => patchDraft({ b2bEnabled: e.target.checked })}
-                />
-                Also sold B2B (requires B2B price)
-              </label>
-            )}
-          </div>
-
-          <FastCreateIntakePanel
-            draft={draft}
-            onApply={(next) => {
-              // Intake replaces the draft: nothing in flight for the old draft may touch it.
-              abandonInFlightWork();
-              setDraft(next);
-              setRestoredFromDraft(false);
-            }}
-          />
-
-          <div className="space-y-2">
-            <Label>Product name</Label>
-            <Input
-              aria-label="Product name"
-              value={draft.productName}
-              onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
-              placeholder="Misr 15 / Cashew Pyramid Gift Box"
-              autoFocus
+            <FastCreateIntakePanel
+              draft={draft}
+              onApply={(next) => {
+                abandonInFlightWork();
+                setDraft(next);
+                setRestoredFromDraft(false);
+                if (next.categoryKey) {
+                  setCategorySuggestionAccepted(true);
+                  setCategorySuggestionEditing(false);
+                }
+              }}
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="fast-create-category">Category</Label>
-            <select
-              className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-              id="fast-create-category"
-              required
-              value={draft.categoryKey}
-              onChange={(e) =>
-                patchDraft({
-                  categoryKey: e.target.value as FastCreateCategoryKey,
-                  ...(isWeightBasedFastCreateCategory(e.target.value) &&
-                  draft.packContentUnit === "pcs"
-                    ? { packContentUnit: "g" as const, qtyPerPack: "" }
-                    : {}),
-                  suggestions: null,
-                  resolvedSku: null,
-                })
-              }
-            >
-              <option value="" disabled>
-                Select a product line
-              </option>
-              {FAST_CREATE_PRODUCT_LINES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <AutoFilledNote categoryKey={draft.categoryKey} />
-
-          <details className="rounded-md border p-3" data-testid="fast-create-product-builder">
-            <summary className="cursor-pointer text-sm font-medium">
-              Product Builder details (optional)
-            </summary>
-            <div className="pt-3">
-              <ProductBuilderPanel
-                archetype={builderArchetype}
-                value={builderForm}
-                onChange={setBuilderForm}
-                disabled={saving}
+            <div className="space-y-2">
+              <Label>Product name</Label>
+              <Input
+                aria-label="Product name"
+                value={draft.productName}
+                onChange={(e) => patchDraft({ productName: e.target.value, suggestions: null })}
+                placeholder="Misr 15 / Cashew Pyramid Gift Box"
+                autoFocus
               />
             </div>
-          </details>
+          </div>
 
-          {requirements.requiresPackaging && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Packaging type</Label>
-                <Button type="button" size="sm" variant="ghost" onClick={openAddOptionDialog}>
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Add option
-                </Button>
-              </div>
+          <div className={cn(!showGuided("suggestions") && "hidden")}>
+            <h2 className="font-display text-xl">Step 2 — Review suggestions</h2>
+            <SuggestionField
+              label="Product line (category)"
+              suggested={!!activeCategorySuggestion && !draft.categoryKey}
+              accepted={categorySuggestionAccepted || !!draft.categoryKey}
+              editing
+              onAccept={
+                activeCategorySuggestion && !draft.categoryKey
+                  ? acceptCategorySuggestion
+                  : undefined
+              }
+              onStartEdit={() => {
+                setCategorySuggestionEditing((v) => !v);
+              }}
+              displayValue={
+                draft.categoryKey
+                  ? FAST_CREATE_PRODUCT_LINES.find((c) => c.key === draft.categoryKey)?.label
+                  : activeCategorySuggestion
+                    ? FAST_CREATE_PRODUCT_LINES.find((c) => c.key === activeCategorySuggestion)
+                        ?.label
+                    : null
+              }
+              hint="Suggested from the product name — accept only if it matches what you sell."
+            >
               <select
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-                value={
-                  draft.packagingCode ?? (packagingRules.length ? "" : PACKAGING_MISSING_SENTINEL)
-                }
-                onChange={(e) => {
-                  const code = e.target.value;
-                  if (code === PACKAGING_MISSING_SENTINEL || !code) {
-                    patchDraft({ packagingCode: null, packagingLabel: null, resolvedSku: null });
-                    return;
-                  }
-                  const rule = packagingRules.find((r) => r.code === code);
+                id="fast-create-category"
+                required
+                value={draft.categoryKey || activeCategorySuggestion || ""}
+                onChange={(e) =>
                   patchDraft({
-                    packagingCode: code,
-                    packagingLabel: rule?.label ?? code,
+                    categoryKey: e.target.value as FastCreateCategoryKey,
+                    suggestions: null,
                     resolvedSku: null,
-                  });
-                }}
+                  })
+                }
               >
-                <option value="">Select packaging…</option>
-                {packagingRules.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.label}
+                <option value="" disabled>
+                  Select a product line
+                </option>
+                {FAST_CREATE_PRODUCT_LINES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
                   </option>
                 ))}
-                <option value={PACKAGING_MISSING_SENTINEL}>
-                  My packaging is not listed — add it with “Add option”
-                </option>
               </select>
-              {packagingRulesError && (
-                <p className="text-[11px] text-warning dark:text-warning">
-                  Packaging options loaded with a warning: {packagingRulesError}
-                </p>
-              )}
-              {packagingBlocked && (
-                <p className="text-[11px] text-warning dark:text-warning">
-                  No packaging selected — SKU generation and create are blocked until packaging is
-                  chosen or a missing option is added to the taxonomy.
-                </p>
-              )}
-            </div>
-          )}
-
-          {requirements.requiresQtyPerPack && (
-            <div className="space-y-2">
-              <Label>Pack content</Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  min="0"
-                  step={draft.packContentUnit === "pcs" ? "1" : "any"}
-                  inputMode={draft.packContentUnit === "pcs" ? "numeric" : "decimal"}
-                  aria-label={
-                    draft.packContentUnit === "pcs"
-                      ? "Quantity per pack in pieces"
-                      : `Pack content in ${draft.packContentUnit === "g" ? "grams" : "kilograms"}`
-                  }
-                  value={draft.qtyPerPack}
-                  onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
-                  placeholder={draft.packContentUnit === "pcs" ? "6" : "500"}
-                />
-                <select
-                  className="h-10 rounded-md border bg-background px-3 text-sm"
-                  aria-label="Pack content unit"
-                  value={draft.packContentUnit}
-                  onChange={(e) => {
-                    patchDraft({ packContentUnit: e.target.value as PackContentUnit });
-                  }}
-                >
-                  {isWeightBasedFastCreateCategory(draft.categoryKey) &&
-                    draft.packContentUnit === "pcs" && (
-                      <option value="pcs" disabled>
-                        Pieces (choose a weight unit)
-                      </option>
-                    )}
-                  {PACK_CONTENT_UNITS.filter(
-                    (u) => !isWeightBasedFastCreateCategory(draft.categoryKey) || u.key !== "pcs",
-                  ).map((u) => (
-                    <option key={u.key} value={u.key}>
-                      {u.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Pieces for counted packs (6 pcs box); grams or kilograms for weight packs (500 g
-                box, 250 g jar).
-              </p>
-            </div>
-          )}
-
-          {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {requirements.requiresMrp && (
-                <div className="space-y-2">
-                  <Label>MRP (₹)</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    aria-label="MRP in rupees"
-                    value={draft.mrp}
-                    onChange={(e) => patchDraft({ mrp: e.target.value })}
-                    placeholder="450"
-                  />
-                </div>
-              )}
-              {requirements.requiresB2bPrice && (
-                <div className="space-y-2">
-                  <Label>B2B price (₹)</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    aria-label="B2B price in rupees"
-                    value={draft.b2bPrice}
-                    onChange={(e) => patchDraft({ b2bPrice: e.target.value })}
-                    placeholder="380"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          {(requirements.requiresMrp || requirements.requiresB2bPrice) && (
-            <p className="text-[10px] text-muted-foreground">
-              Prices entered here carry into Full Editor and readiness checks — final channel
-              pricing approval still happens in Sales Pricing Rules.
-            </p>
-          )}
-
-          {requirements.requiresHeroImage && (
-            <div className="space-y-2 rounded-md border border-dashed p-3">
-              <h3 className="text-sm font-medium">Product photo — step 2</h3>
-              <p className="text-xs text-muted-foreground">
-                First submit the product draft for approval. Once approved, resume photo submission
-                using its assigned product record. The photo stays private until separately reviewed
-                and promoted.
-              </p>
-            </div>
-          )}
-
-          {requirements.requiresExportFields && (
-            <p className="text-[11px] text-muted-foreground rounded-md border border-dashed p-2">
-              Export details (export price, carton dimensions, CBM, country labels) — complete in
-              Full Editor after creating the draft.
-            </p>
-          )}
-
-          <div className="rounded-md border border-dashed p-3 text-sm space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Product code (SKU)</span>
+            </SuggestionField>
+            <AutoFilledNote categoryKey={draft.categoryKey} />
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void resolveSkuPreview()}
-                disabled={generating || packagingBlocked || !draft.categoryKey}
+                variant="secondary"
+                disabled={generating || !draft.productName.trim() || !draft.categoryKey}
+                onClick={() => void generate()}
               >
-                Refresh code
+                {generating ? (
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4 mr-1" />
+                )}
+                Generate suggestions
               </Button>
             </div>
-            {draft.resolvedSku ? (
-              <>
-                <div className="font-mono font-medium text-foreground">{draft.resolvedSku}</div>
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed">
-                  <span className="text-muted-foreground text-xs">Short SKU (staff/search)</span>
-                  <span className="font-mono text-xs font-medium text-foreground">{shortSku}</span>
+          </div>
+
+          <div className={cn(!(showGuided("details") || showGuided("submit")) && "hidden")}>
+            <div className="flex items-center gap-2 text-accent">
+              <Zap className="h-5 w-5" />
+              <h2 className="font-display text-xl">
+                {showGuided("details")
+                  ? "Step 3 — Sale details"
+                  : "Step 4 — Approve & create draft"}
+              </h2>
+            </div>
+
+            <div className={cn(!showGuided("details") && "hidden", "space-y-2")}>
+              <Label>Sale type / product use</Label>
+              <select
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                value={draft.saleType}
+                onChange={(e) =>
+                  patchDraft({ saleType: e.target.value as SaleType, resolvedSku: null })
+                }
+              >
+                {[
+                  ...FAST_CREATE_SALE_TYPES,
+                  // A restored older draft may carry a type Fast Create no longer offers.
+                  ...SALE_TYPES.filter(
+                    (t) =>
+                      t.key === draft.saleType &&
+                      !FAST_CREATE_SALE_TYPES.some((f) => f.key === t.key),
+                  ),
+                ].map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                Creating Export, BOM, or Packaging Material?{" "}
+                <Link to="/products/new" className="underline underline-offset-2">
+                  Open Full Editor
+                </Link>
+              </p>
+              {draft.saleType === "retail_ready_pack" && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={draft.b2bEnabled}
+                    onChange={(e) => patchDraft({ b2bEnabled: e.target.checked })}
+                  />
+                  Also sold B2B (requires B2B price)
+                </label>
+              )}
+            </div>
+
+            {showGuided("details") ? (
+              <details className="rounded-md border p-3" data-testid="fast-create-product-builder">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Product Builder details (optional)
+                </summary>
+                <div className="pt-3">
+                  <ProductBuilderPanel
+                    archetype={builderArchetype}
+                    value={builderForm}
+                    onChange={setBuilderForm}
+                    disabled={saving}
+                  />
                 </div>
-                {draft.packagingLabel && (
-                  <p className="text-[10px] text-muted-foreground">
-                    Packaging: {draft.packagingLabel}
+              </details>
+            ) : null}
+
+            {showGuided("details") && requirements.requiresPackaging && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Packaging type</Label>
+                  <Button type="button" size="sm" variant="ghost" onClick={openAddOptionDialog}>
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Add option
+                  </Button>
+                </div>
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={
+                    draft.packagingCode ?? (packagingRules.length ? "" : PACKAGING_MISSING_SENTINEL)
+                  }
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    if (code === PACKAGING_MISSING_SENTINEL || !code) {
+                      patchDraft({
+                        packagingCode: null,
+                        packagingLabel: null,
+                        resolvedSku: null,
+                      });
+                      return;
+                    }
+                    const rule = packagingRules.find((r) => r.code === code);
+                    patchDraft({
+                      packagingCode: code,
+                      packagingLabel: rule?.label ?? code,
+                      resolvedSku: null,
+                    });
+                  }}
+                >
+                  <option value="">Select packaging…</option>
+                  {packagingRules.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.label}
+                    </option>
+                  ))}
+                  <option value={PACKAGING_MISSING_SENTINEL}>
+                    My packaging is not listed — add it with “Add option”
+                  </option>
+                </select>
+                {packagingRulesError && (
+                  <p className="text-[11px] text-warning dark:text-warning">
+                    Packaging options loaded with a warning: {packagingRulesError}
                   </p>
                 )}
-              </>
-            ) : skuError ? (
-              <p className="text-destructive text-xs">{skuError}</p>
-            ) : packagingBlocked ? (
-              <p className="text-xs text-warning dark:text-warning">
-                SKU invalid — fix packaging/category before approval.
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Fill defaults or click Refresh code to get the product code.
-              </p>
+                {packagingBlocked && (
+                  <p className="text-[11px] text-warning dark:text-warning">
+                    No packaging selected — SKU generation and create are blocked until packaging is
+                    chosen or a missing option is added to the taxonomy.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
 
-          <p className="text-xs text-muted-foreground">{CATEGORY_PREFEED_DISCLAIMER}</p>
-
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={generating || !draft.productName.trim() || !draft.categoryKey}
-              onClick={generate}
-            >
-              {generating ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4 mr-1" />
-              )}
-              Fill defaults (offline)
-            </Button>
-            <Button
-              type="button"
-              disabled={!readyToCreate || saving}
-              onClick={create}
-              title={readyToCreate ? undefined : `Missing: ${missingRequired.join(", ")}`}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <ArrowRight className="h-4 w-4 mr-1" />
-              )}
-              Create Product Draft
-            </Button>
-          </div>
-          {!readyToCreate && missingRequired.length > 0 && (
-            <p className="text-[11px] text-muted-foreground">
-              Complete to create: {missingRequired.join(", ")}. Your input is kept as a session
-              draft meanwhile.
-            </p>
-          )}
-        </div>
-
-        <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-4">
-          <h2 className="font-display text-xl">System suggestions (editable)</h2>
-          {!suggestions ? (
-            <p className="text-sm text-muted-foreground">
-              Pick a category to preview defaults, then click{" "}
-              <strong>Fill defaults (offline)</strong> for local descriptions, aliases, WhatsApp
-              keywords, and category defaults — all editable before create.
-            </p>
-          ) : (
-            <div className="space-y-4 text-sm">
-              <div>
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
-                  Description
+            {showGuided("details") && requirements.requiresQtyPerPack && (
+              <div className="space-y-2">
+                <Label>Pack content</Label>
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    min="0"
+                    step={draft.packContentUnit === "pcs" ? "1" : "any"}
+                    inputMode={draft.packContentUnit === "pcs" ? "numeric" : "decimal"}
+                    aria-label={
+                      draft.packContentUnit === "pcs"
+                        ? "Quantity per pack in pieces"
+                        : `Pack content in ${draft.packContentUnit === "g" ? "grams" : "kilograms"}`
+                    }
+                    value={draft.qtyPerPack}
+                    onChange={(e) => patchDraft({ qtyPerPack: e.target.value })}
+                    placeholder={draft.packContentUnit === "pcs" ? "6" : "500"}
+                  />
+                  <select
+                    className="h-10 rounded-md border bg-background px-3 text-sm"
+                    aria-label="Pack content unit"
+                    value={draft.packContentUnit}
+                    onChange={(e) => {
+                      patchDraft({ packContentUnit: e.target.value as PackContentUnit });
+                    }}
+                  >
+                    {isWeightBasedFastCreateCategory(draft.categoryKey) &&
+                      draft.packContentUnit === "pcs" && (
+                        <option value="pcs" disabled>
+                          Pieces (choose a weight unit)
+                        </option>
+                      )}
+                    {PACK_CONTENT_UNITS.filter(
+                      (u) => !isWeightBasedFastCreateCategory(draft.categoryKey) || u.key !== "pcs",
+                    ).map((u) => (
+                      <option key={u.key} value={u.key}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <Textarea
-                  rows={3}
-                  className="text-xs"
-                  aria-label="Description"
-                  value={descriptionText}
-                  onChange={(e) => patchDraft({ editedDescription: e.target.value })}
-                />
-              </div>
-
-              <div className="grid sm:grid-cols-3 gap-3">
-                <div>
-                  <div className="text-xs text-muted-foreground">HSN</div>
-                  <div className="font-medium">{String(suggestions.formPatch.hsn_code ?? "—")}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground">GST</div>
-                  <div className="font-medium">
-                    {String(suggestions.formPatch.gst_rate ?? "—")}%
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground">Shelf life</div>
-                  <div className="font-medium">
-                    {String(suggestions.formPatch.shelf_life_days ?? "—")} days
-                  </div>
-                </div>
-              </div>
-              <p className="text-[10px] text-warning dark:text-warning">
-                Suggested default only — requires compliance review.
-              </p>
-
-              <div>
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
-                  Aliases (comma-separated, editable)
-                </div>
-                <Textarea
-                  rows={2}
-                  className="text-xs"
-                  aria-label="Search aliases"
-                  value={aliasesText}
-                  onChange={(e) => patchDraft({ editedAliases: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
-                  WhatsApp keywords (comma-separated, editable)
-                </div>
-                <Textarea
-                  rows={2}
-                  className="text-xs"
-                  aria-label="WhatsApp keywords"
-                  value={keywordsText}
-                  onChange={(e) => patchDraft({ editedWhatsappKeywords: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
-                  Label starter
-                </div>
-                <p className="text-muted-foreground">
-                  {draft.qtyPerPack && Number(draft.qtyPerPack) > 0
-                    ? `${draft.qtyPerPack} pcs ${String(suggestions.formPatch.primary_uom ?? "box")}${draft.packagingLabel ? ` · ${draft.packagingLabel}` : ""}`
-                    : suggestions.labelStarter.net_weight_hint}
+                <p className="text-[11px] text-muted-foreground">
+                  Pieces for counted packs (6 pcs box); grams or kilograms for weight packs (500 g
+                  box, 250 g jar).
                 </p>
               </div>
-            </div>
-          )}
+            )}
 
-          {!suggestions && (
-            <div className="rounded-md border p-3 text-sm bg-muted/30 space-y-2">
-              <div className="font-medium">Category preview: {categoryLabel}</div>
-              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-                {(
-                  [
-                    "hsn_code",
-                    "gst_rate",
-                    "shelf_life_days",
-                    "primary_uom",
-                    "main_department",
-                  ] as const
-                ).map((k) => {
-                  const d = FAST_CREATE_PRODUCT_LINES.find(
-                    (c) => c.key === draft.categoryKey,
-                  )?.defaults;
-                  return (
-                    <div key={k}>
-                      <span className="text-muted-foreground">{k}: </span>
-                      <span>{String((d as Record<string, unknown>)?.[k] ?? "—")}</span>
+            {showGuided("details") &&
+              (requirements.requiresMrp || requirements.requiresB2bPrice) && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {requirements.requiresMrp && (
+                    <div className="space-y-2">
+                      <Label>MRP (₹)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        aria-label="MRP in rupees"
+                        value={draft.mrp}
+                        onChange={(e) => patchDraft({ mrp: e.target.value })}
+                        placeholder="450"
+                      />
                     </div>
-                  );
-                })}
+                  )}
+                  {requirements.requiresB2bPrice && (
+                    <div className="space-y-2">
+                      <Label>B2B price (₹)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        aria-label="B2B price in rupees"
+                        value={draft.b2bPrice}
+                        onChange={(e) => patchDraft({ b2bPrice: e.target.value })}
+                        placeholder="380"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            {showGuided("details") &&
+              (requirements.requiresMrp || requirements.requiresB2bPrice) && (
+                <p className="text-[10px] text-muted-foreground">
+                  Prices entered here carry into Full Editor and readiness checks — final channel
+                  pricing approval still happens in Sales Pricing Rules.
+                </p>
+              )}
+
+            {showGuided("submit") && requirements.requiresHeroImage && (
+              <div className="space-y-2 rounded-md border border-dashed p-3">
+                <h3 className="text-sm font-medium">Product photo — step 2</h3>
+                <p className="text-xs text-muted-foreground">
+                  First submit the product draft for approval. Once approved, resume photo
+                  submission using its assigned product record. The photo stays private until
+                  separately reviewed and promoted.
+                </p>
               </div>
+            )}
+
+            {showGuided("details") && requirements.requiresExportFields && (
+              <p className="text-[11px] text-muted-foreground rounded-md border border-dashed p-2">
+                Export details (export price, carton dimensions, CBM, country labels) — complete in
+                Full Editor after creating the draft.
+              </p>
+            )}
+
+            <div className="rounded-md border border-dashed p-3 text-sm space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Product code (SKU)</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void resolveSkuPreview()}
+                  disabled={generating || packagingBlocked || !draft.categoryKey}
+                >
+                  Refresh code
+                </Button>
+              </div>
+              {draft.resolvedSku ? (
+                <>
+                  <div className="font-mono font-medium text-foreground">{draft.resolvedSku}</div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed">
+                    <span className="text-muted-foreground text-xs">Short SKU (staff/search)</span>
+                    <span className="font-mono text-xs font-medium text-foreground">
+                      {shortSku}
+                    </span>
+                  </div>
+                  {draft.packagingLabel && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Packaging: {draft.packagingLabel}
+                    </p>
+                  )}
+                </>
+              ) : skuError ? (
+                <p className="text-destructive text-xs">{skuError}</p>
+              ) : packagingBlocked ? (
+                <p className="text-xs text-warning dark:text-warning">
+                  SKU invalid — fix packaging/category before approval.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Fill defaults or click Refresh code to get the product code.
+                </p>
+              )}
             </div>
-          )}
+
+            <p className="text-xs text-muted-foreground">{CATEGORY_PREFEED_DISCLAIMER}</p>
+
+            <div className={cn(!showGuided("submit") && "hidden")}>
+              <p className="text-sm text-muted-foreground">
+                Creating a <strong>draft</strong> sends this product to the Approval Queue. A person
+                must approve before it is published or receives a live catalogue photo slot.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  type="button"
+                  disabled={!readyToCreate || saving}
+                  onClick={create}
+                  title={readyToCreate ? undefined : `Missing: ${missingRequired.join(", ")}`}
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4 mr-1" />
+                  )}
+                  Create Product Draft
+                </Button>
+              </div>
+              {!readyToCreate && missingRequired.length > 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Complete to create: {missingRequired.join(", ")}. Your input is kept as a session
+                  draft meanwhile.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-between gap-2 pt-4 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={guidedStep === "capture"}
+              onClick={tryBackGuided}
+            >
+              Back
+            </Button>
+            {guidedStep !== "submit" ? (
+              <Button type="button" onClick={() => void tryAdvanceGuided()}>
+                Continue
+              </Button>
+            ) : null}
+          </div>
         </div>
+
+        {(showGuided("suggestions") || showGuided("submit")) && (
+          <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-4">
+            <h2 className="font-display text-xl">System suggestions (editable)</h2>
+            {!suggestions ? (
+              <p className="text-sm text-muted-foreground">
+                Pick a category to preview defaults, then click{" "}
+                <strong>Fill defaults (offline)</strong> for local descriptions, aliases, WhatsApp
+                keywords, and category defaults — all editable before create.
+              </p>
+            ) : (
+              <div className="space-y-4 text-sm">
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
+                    Description
+                  </div>
+                  <Textarea
+                    rows={3}
+                    className="text-xs"
+                    aria-label="Description"
+                    value={descriptionText}
+                    onChange={(e) => patchDraft({ editedDescription: e.target.value })}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">HSN</div>
+                    <div className="font-medium">
+                      {String(suggestions.formPatch.hsn_code ?? "—")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">GST</div>
+                    <div className="font-medium">
+                      {String(suggestions.formPatch.gst_rate ?? "—")}%
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Shelf life</div>
+                    <div className="font-medium">
+                      {String(suggestions.formPatch.shelf_life_days ?? "—")} days
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[10px] text-warning dark:text-warning">
+                  Suggested default only — requires compliance review.
+                </p>
+
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
+                    Aliases (comma-separated, editable)
+                  </div>
+                  <Textarea
+                    rows={2}
+                    className="text-xs"
+                    aria-label="Search aliases"
+                    value={aliasesText}
+                    onChange={(e) => patchDraft({ editedAliases: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
+                    WhatsApp keywords (comma-separated, editable)
+                  </div>
+                  <Textarea
+                    rows={2}
+                    className="text-xs"
+                    aria-label="WhatsApp keywords"
+                    value={keywordsText}
+                    onChange={(e) => patchDraft({ editedWhatsappKeywords: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
+                    Label starter
+                  </div>
+                  <p className="text-muted-foreground">
+                    {draft.qtyPerPack && Number(draft.qtyPerPack) > 0
+                      ? `${draft.qtyPerPack} pcs ${String(suggestions.formPatch.primary_uom ?? "box")}${draft.packagingLabel ? ` · ${draft.packagingLabel}` : ""}`
+                      : suggestions.labelStarter.net_weight_hint}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!suggestions && (
+              <div className="rounded-md border p-3 text-sm bg-muted/30 space-y-2">
+                <div className="font-medium">Category preview: {categoryLabel}</div>
+                <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                  {(
+                    [
+                      "hsn_code",
+                      "gst_rate",
+                      "shelf_life_days",
+                      "primary_uom",
+                      "main_department",
+                    ] as const
+                  ).map((k) => {
+                    const d = FAST_CREATE_PRODUCT_LINES.find(
+                      (c) => c.key === draft.categoryKey,
+                    )?.defaults;
+                    return (
+                      <div key={k}>
+                        <span className="text-muted-foreground">{k}: </span>
+                        <span>{String((d as Record<string, unknown>)?.[k] ?? "—")}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <Dialog open={!!pendingNavPath} onOpenChange={(open) => !open && setPendingNavPath(null)}>

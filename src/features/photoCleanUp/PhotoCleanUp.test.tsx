@@ -40,7 +40,9 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   container.remove();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -48,7 +50,7 @@ afterEach(async () => {
 
 const button = (label: string) => {
   const found = Array.from(container.querySelectorAll("button")).find(
-    (b) => b.textContent?.trim() === label,
+    (b) => b.textContent.trim() === label,
   );
   if (!found) throw new Error(`Missing button ${label}`);
   return found;
@@ -101,7 +103,10 @@ describe("requestPhotoCleanUp", () => {
       expect(result.ok).toBe(false);
       if (result.ok === false) expect(result.reason).toContain(words);
     }
-    vi.stubGlobal("fetch", answer(200, { mimeType: "text/html", imageBase64: btoa("<b>") }));
+    vi.stubGlobal(
+      "fetch",
+      answer(200, { mimeType: "text/html", imageBase64: btoa("not an image") }),
+    );
     expect((await requestPhotoCleanUp(photo(), PRODUCT, ["lighting_balance"])).ok).toBe(false);
   });
 
@@ -131,13 +136,17 @@ describe("PhotoCleanUp", () => {
     vi.stubGlobal("fetch", answer());
     const onUse = vi.fn();
     await render(onUse);
-    await act(async () => button("Clean up with AI").click());
+    await act(async () => {
+      button("Clean up with AI").click();
+    });
     await settled();
     expect(container.querySelectorAll("img")).toHaveLength(2);
     expect(button("Submit cleaned photo").disabled).toBe(true);
     const confirm = container.querySelector<HTMLInputElement>('input[name="compared"]');
     await act(async () => confirm?.click());
-    await act(async () => button("Submit cleaned photo").click());
+    await act(async () => {
+      button("Submit cleaned photo").click();
+    });
     expect(onUse).toHaveBeenCalledOnce();
     expect((onUse.mock.calls[0][0] as File).name).toBe("ai-clean-tray.png");
   });
@@ -145,7 +154,9 @@ describe("PhotoCleanUp", () => {
   it("shows the reason when it fails and offers no photo", async () => {
     vi.stubGlobal("fetch", answer(503, {}));
     await render();
-    await act(async () => button("Clean up with AI").click());
+    await act(async () => {
+      button("Clean up with AI").click();
+    });
     await settled();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("not switched on");
     expect(container.textContent).not.toContain("Submit cleaned photo");

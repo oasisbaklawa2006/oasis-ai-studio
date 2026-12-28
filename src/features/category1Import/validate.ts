@@ -1,4 +1,4 @@
-import { withMenuTaxDefaults } from "./menuTaxonomy";
+import { menuSkuCodes, withMenuTaxDefaults } from "./menuTaxonomy";
 import type { Category1AuthorityRow, ValidationIssue } from "./types";
 
 const DEPARTMENTS = new Set(["ready_goods_store", "packing_assembly", "third_party_goods_store"]);
@@ -57,23 +57,26 @@ export function validateCategory1Row(row: Category1AuthorityRow): ValidationIssu
     issues.push({
       level: "error",
       code: "missing_hsn_code",
-      message: "HSN code is required for this category (approval refuses a product without one)",
+      message: "HSN code missing. This category needs one before it can be approved",
     });
   }
   if (tax.gst_rate == null) {
     issues.push({
       level: "warning",
       code: "missing_gst_rate",
-      message: "GST rate missing — no B2B price can be proposed without it",
+      message: "GST rate missing, so no buyer price can be proposed",
     });
   }
 
   if (!row.sku?.trim()) {
-    issues.push({
-      level: "warning",
-      code: "missing_sku",
-      message: "SKU missing — admin will assign during approval",
-    });
+    // Core issues the SKU on approval, from the menu category.
+    if (row.category?.trim() && !menuSkuCodes(row)) {
+      issues.push({
+        level: "error",
+        code: "unknown_category",
+        message: `"${row.category}" is not a menu category, so no SKU can be issued for it`,
+      });
+    }
   } else if (row.sku.length > 64) {
     issues.push({
       level: "error",

@@ -14,6 +14,7 @@ export async function submitCategory1StagingBatch(args: {
   batchId: string;
   fileName: string;
   rows: StagedCategory1Row[];
+  onProgress?: (done: number) => void;
 }): Promise<SubmitBatchResult> {
   const importLogsEnabled = await isImportLogsTableAvailable();
 
@@ -27,7 +28,8 @@ export async function submitCategory1StagingBatch(args: {
     importLogsSkipped: !importLogsEnabled,
   };
 
-  for (const entry of args.rows) {
+  for (const [index, entry] of args.rows.entries()) {
+    args.onProgress?.(index);
     if (!entry.canSubmit) {
       result.skipped += 1;
       continue;

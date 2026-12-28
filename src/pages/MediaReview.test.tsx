@@ -4,9 +4,15 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MediaReview from "./MediaReview";
 
-const desk = vi.hoisted(() => ({ fetch: vi.fn(), reject: vi.fn(), approve: vi.fn() }));
+const desk = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  names: vi.fn(),
+  reject: vi.fn(),
+  approve: vi.fn(),
+}));
 vi.mock("@/features/mediaWorkspace/mediaReviewDesk", () => ({
   fetchMediaSubmissions: desk.fetch,
+  fetchSubmissionProductNames: desk.names,
   rejectMediaSubmission: desk.reject,
   approveMediaSubmission: desk.approve,
 }));
@@ -19,6 +25,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  desk.names.mockResolvedValue(new Map());
   desk.fetch.mockResolvedValue([
     {
       id: "fixture",
@@ -135,6 +142,17 @@ it("shows each cleaned photo its own original by reference, not by submission or
   expect(container.textContent).toContain("Original: Approved");
   expect(container.textContent).toContain("Its original submission was not found");
   expect(container.textContent).not.toContain("Product: original-a");
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
   await act(async () => button("Show the original")?.click());
   expect(container.querySelector("#media-submission-original-a")).not.toBeNull();
+  await act(async () => button("Awaiting approval (2)")?.click());
+  await act(async () => button("Show the original")?.click());
+  expect(scroll).toHaveBeenCalledTimes(2);
+});
+it("shows the product's name instead of its id", async () => {
+  desk.names.mockResolvedValue(new Map([["canonical-id", "Cashew Finger"]]));
+  await render();
+  expect(container.textContent).toContain("Cashew Finger");
+  expect(container.textContent).not.toContain("canonical-id");
 });

@@ -2520,8 +2520,7 @@ const ProductEdit = () => {
           <AuthorityStatusBadges
             show={{
               authority_draft: dirty || isContributorMode,
-              not_synced_to_central: true,
-              central_live_write_disabled: true,
+              central_live_write_disabled: false,
             }}
           />
         </div>

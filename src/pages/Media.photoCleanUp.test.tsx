@@ -20,7 +20,9 @@ vi.mock("@/features/photoCleanUp/PhotoCleanUp", () => ({
   PhotoCleanUp: ({ onUse }: { onUse: (file: File) => void }) => (
     <button
       type="button"
-      onClick={() => onUse(new File(["b"], "ai-clean-tray.png", { type: "image/png" }))}
+      onClick={() => {
+        onUse(new File(["b"], "ai-clean-tray.png", { type: "image/png" }));
+      }}
     >
       use cleaned
     </button>
@@ -44,7 +46,7 @@ async function submitCleanedHero(retry = false) {
   document.body.appendChild(host);
   const root = createRoot(host);
   const button = (label: string) =>
-    Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === label);
+    Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === label);
   const choose = (selector: string, value: string) =>
     act(async () => {
       const select = document.querySelector<HTMLSelectElement>(selector);
@@ -75,7 +77,9 @@ async function submitCleanedHero(retry = false) {
     await act(async () => button("use cleaned")?.click());
     if (retry) await act(async () => button("use cleaned")?.click());
   } finally {
-    await act(async () => root.unmount());
+    await act(async () => {
+      root.unmount();
+    });
     host.remove();
   }
 }

@@ -41,9 +41,13 @@ function describeStatus(status: number): string {
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("The photo could not be read"));
+    reader.onerror = () => {
+      reject(new Error("The photo could not be read"));
+    };
     // A data URL is "data:<type>;base64,<content>".
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onload = () => {
+      resolve(String(reader.result).split(",")[1] ?? "");
+    };
     reader.readAsDataURL(file);
   });
 }
@@ -72,7 +76,9 @@ export async function requestPhotoCleanUp(
     return { ok: false, reason: "Use a JPG, PNG or WebP photo of up to 10 MB." };
   }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, TIMEOUT_MS);
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session) return { ok: false, reason: describeStatus(401) };
