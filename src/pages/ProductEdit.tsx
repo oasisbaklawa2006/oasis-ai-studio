@@ -149,8 +149,13 @@ import {
 import { assertVariantHierarchySaveAllowed } from "@/features/productAuthority/productVariantHierarchyCanonical";
 import { computeReadinessLanes } from "@/features/productAuthority/readinessStrip";
 import { isCurrentAsyncRequest, shouldFetchById } from "@/features/productAuthority/requestRace";
+import {
+  changedPriceForm,
+  priceEntryError,
+  skuSaveBlockReason,
+  updateProductSafely,
+} from "@/features/productAuthority/safeProductSave";
 import { deriveCbmFromCm } from "@/features/productAuthority/shippingDimensions";
-import { assertStructuredSkuForSave } from "@/features/productAuthority/skuGuard";
 import { syncChannelPricingFromForm } from "@/features/productAuthority/syncChannelPricingFromForm";
 import {
   buildConversionNote,
@@ -1482,6 +1487,8 @@ const ProductEdit = () => {
   // the newer product's form, clear it, surface a stale error, or end the newer request's
   // loading state (Defect 2).
   const productFetchRequestIdRef = useRef<string | null>(null);
+  // The product exactly as stored when this editor read it. A save is checked against this.
+  const storedRowRef = useRef<{ id: string; row: Record<string, unknown> } | null>(null);
 
   // A navigation to the SAME product must rehydrate media and channel authority:
   // id===loadedId prevents a redundant product-row fetch but must not skip hydration.
@@ -1519,6 +1526,7 @@ const ProductEdit = () => {
 
         if (data) {
           const loaded = dbProductToForm(data);
+          storedRowRef.current = { id, row: data };
           palletBaselineRef.current = { id, form: loaded };
           complianceBaselineRef.current = pickComplianceBaseline(loaded);
           setComplianceMetaMap(buildComplianceMetaFromSavedProduct(loaded));
@@ -2070,13 +2078,20 @@ const ProductEdit = () => {
         complianceMetaMap,
       );
 
-      const skuGuard = assertStructuredSkuForSave(safePayload.sku as string | null | undefined);
-      // Explicit `=== false` (not `skuGuard.ok !== true`) — with strictNullChecks off in this
-      // project's tsconfig, boolean-negation doesn't narrow discriminated unions reliably.
-      if (skuGuard.ok === false) {
+      const storedRow = storedRowRef.current?.id === id ? storedRowRef.current?.row : undefined;
+      if (!isNew && !storedRow) {
+        setSubmitError("The product has not finished loading. Reload the page and try again.");
+        return;
+      }
+      const loadedForm = isNew || !storedRow ? null : dbProductToForm(storedRow);
+
+      const blocked =
+        skuSaveBlockReason(safePayload.sku, storedRow?.sku) ??
+        priceEntryError(safePayload, loadedForm);
+      if (blocked) {
         setLoading(false);
-        setSubmitError(skuGuard.reason);
-        toast.error(skuGuard.reason);
+        setSubmitError(blocked);
+        toast.error(blocked);
         return;
       }
 
@@ -2135,27 +2150,27 @@ const ProductEdit = () => {
       // row shape, so the generated client's excess-property check rejects it structurally even
       // though validateProductSavePayload() above already vetted its actual columns.
       if (!isCurrent() || !ensureCatalogueReadyForPersistence()) return;
-      const res = isNew
-        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (supabase as any).from("products").insert(productRow).select().single()
-        : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (supabase as any)
-            .from("products")
-            .update(productRow)
-            .eq("id", id)
-            .select()
-            .single();
+      const res =
+        isNew || !storedRow
+          ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            await (supabase as any).from("products").insert(productRow).select().single()
+          : await updateProductSafely(id as string, productRow, storedRow);
 
       if (res.error) {
         if (!isCurrent()) return;
-        const message = formatProductSaveError(res.error);
+        const message =
+          typeof res.error === "string" ? res.error : formatProductSaveError(res.error);
         setSubmitError(message);
         toast.error(message);
         return;
       }
 
       const savedId = res.data.id as string;
-      const pricingSync = await syncChannelPricingFromForm(safePayload, savedId);
+      storedRowRef.current = { id: savedId, row: res.data };
+      const pricingSync = await syncChannelPricingFromForm(
+        changedPriceForm(safePayload, loadedForm),
+        savedId,
+      );
       if (!isCurrent()) return;
       if (pricingSync.ok !== true && pricingSync.message) {
         toast.warning(`Product saved; channel pricing sync failed: ${pricingSync.message}`);
@@ -2276,8 +2291,9 @@ const ProductEdit = () => {
           gst_rate: payload.gst_rate,
           currency: payload.currency,
           mrp: payload.mrp,
-          bulk_price: payload.mrp ? Math.round((Number(payload.mrp) * 0.8) / 10) * 10 : null,
-          wholesale_price: payload.mrp ? Math.round((Number(payload.mrp) * 0.7) / 10) * 10 : null,
+          // Trade prices are business decisions, never derived from MRP.
+          bulk_price: null,
+          wholesale_price: null,
           b2b_price: payload.b2b_price,
           export_price: payload.export_price ? Math.round(Number(payload.export_price)) : null,
         },

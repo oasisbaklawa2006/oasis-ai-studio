@@ -29,18 +29,31 @@ function isPlainDecimalQuantity(text: string): boolean {
   return seenDot ? digitsAfterDot > 0 : digitsBeforeDot > 0;
 }
 
+const UNIT_SPELLINGS = new Map([
+  ["grams", "g"],
+  ["pc", "pcs"],
+  ["piece", "pcs"],
+  ["pieces", "pcs"],
+]);
+
+export function normalizeContentUnit(unit: unknown): unknown {
+  if (typeof unit !== "string") return unit;
+  return UNIT_SPELLINGS.get(unit.trim().toLowerCase()) ?? unit;
+}
+
 /** Preserve explicit content on contributor drafts or retain input when Core cannot persist it. */
 export function fullEditorContentQuantity(form: Record<string, unknown>): QuantityResult {
   const hasValue = (value: unknown) => value != null && String(value).trim() !== "";
   const explicitQuantity = hasValue(form.qty_per_pack);
+  const storedUnit = normalizeContentUnit(form.qty_content_uom);
   const raw = explicitQuantity
     ? form.qty_per_pack
-    : form.qty_content_uom && form.qty_content_uom !== "pcs"
+    : storedUnit && storedUnit !== "pcs"
       ? null
       : form.pcs_per_pack;
   if (!hasValue(raw)) return { ok: true, quantity: null };
   const unit = explicitQuantity ? form.qty_content_uom : "pcs";
-  const normalizedUnit = unit === "grams" ? "g" : unit;
+  const normalizedUnit = normalizeContentUnit(unit);
   if (normalizedUnit !== "pcs" && normalizedUnit !== "g" && normalizedUnit !== "kg") {
     return {
       ok: false,

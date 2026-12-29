@@ -149,3 +149,12 @@ it.each([
     content_quantity: quantity,
   });
 });
+
+it("accepts every spelling of a piece unit as pcs", () => {
+  for (const qty_content_uom of ["pc", "piece", "Pieces"]) {
+    expect(fullEditorContentQuantity({ qty_per_pack: 12, qty_content_uom })).toEqual({
+      ok: true,
+      quantity: { value: 12, unit: "pcs" },
+    });
+  }
+});
