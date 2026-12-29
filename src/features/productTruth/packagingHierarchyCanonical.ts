@@ -155,7 +155,8 @@ export function enrichPackFormFromDbRow(data: Record<string, unknown>): Record<s
     }
   }
   if (!data.qty_content_uom && contentUom) {
-    patch.qty_content_uom = contentUom;
+    // The unit picker offers "pcs" only, so a stored "piece"/"pieces" must load as that.
+    patch.qty_content_uom = pieceContent ? "pcs" : contentUom;
   }
   return patch;
 }
