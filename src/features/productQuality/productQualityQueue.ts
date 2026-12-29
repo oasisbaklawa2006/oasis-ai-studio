@@ -14,6 +14,7 @@ export type ProductQualityIssue =
   | "missing_weight"
   | "missing_gst_hsn"
   | "missing_photo"
+  | "missing_description"
   | "duplicate_name";
 
 /** The two GST columns as stored; `gstRate` shows the first that is set. */
@@ -120,6 +121,10 @@ export function buildProductQualityQueue(args: {
     }
     if (!snapshot.readiness.dimensions.find((d) => d.dimension === "media_status")?.complete) {
       issues.push("missing_photo");
+    }
+
+    if (!text(row.description)) {
+      issues.push("missing_description");
     }
 
     const duplicateSignals = duplicateMap.get(id) ?? [];

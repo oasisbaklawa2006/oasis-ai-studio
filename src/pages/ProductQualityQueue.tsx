@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { BulkDescriptions } from "@/components/productQuality/BulkDescriptions";
 import { ProductValuesEditor } from "@/components/productQuality/ProductValuesEditor";
 import { QueueRowFix } from "@/components/productQuality/QueueRowFix";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import {
   writeTaxField,
   writeWeight,
 } from "@/features/productQuality/qualityFixes";
+import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
 import { canAccessPage } from "@/lib/permissions";
 
 const ISSUE_OPTIONS: { key: ProductQualityIssue; label: string }[] = [
@@ -45,6 +47,7 @@ const ISSUE_OPTIONS: { key: ProductQualityIssue; label: string }[] = [
   { key: "missing_gst_hsn", label: "Missing GST / HSN" },
   { key: "missing_photo", label: "Missing photo" },
   { key: "duplicate_name", label: "Duplicate / similar name" },
+  { key: "missing_description", label: "Missing description" },
 ];
 
 function issueLabel(issue: ProductQualityIssue): string {
@@ -77,6 +80,7 @@ type BulkPreview = { inputKey: string; changes: BulkStep[]; kept: BulkStep[] };
 const ProductQualityQueuePage = () => {
   const { roles } = useAuth();
   const canWrite = canAccessPage(roles, "products_write");
+  const canDraft = useAiUsePermission() === true && canWrite;
   const [canPrice, setCanPrice] = useState(false);
   const [canMoq, setCanMoq] = useState(false);
   const [editing, setEditing] = useState<Set<string>>(new Set());
@@ -568,6 +572,13 @@ const ProductQualityQueuePage = () => {
           in Full Editor.
         </p>
       )}
+
+      {canDraft && filter === "missing_description" ? (
+        <BulkDescriptions
+          rows={filtered.filter((r) => selected.has(r.productId))}
+          onSaved={() => load(true)}
+        />
+      ) : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading queue…</p>

@@ -2,11 +2,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { draftDescription } from "@/features/productQuality/descriptionAssist";
 import {
   normalizeBulkQualityUpdate,
   type ProductQualityQueueRow,
 } from "@/features/productQuality/productQualityQueue";
 import {
+  changeDescription,
   changeHsn,
   changeWeight,
   MOQ_CHANNELS,
@@ -31,6 +34,12 @@ import {
   renameProduct,
   writeTaxField,
 } from "@/features/productQuality/qualityFixes";
+import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
+
+const DESCRIPTIONS = [
+  { column: "description", label: "Description" },
+  { column: "short_description", label: "Short description" },
+] as const;
 
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm";
 
@@ -62,6 +71,8 @@ export function ProductValuesEditor({
   const [saving, setSaving] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [done, setDone] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const canDraft = useAiUsePermission() === true;
 
   const value = (key: string, current: string) => edits.get(key)?.value ?? current;
   const type = (key: string, next: string) => {
@@ -115,7 +126,23 @@ export function ProductValuesEditor({
   });
   const priceEdit = keysOf("price.").length > 0 ? edits.get(keysOf("price.")[0]) : undefined;
   const moqEdit = keysOf("moq.").length > 0 ? edits.get(keysOf("moq.")[0]) : undefined;
-  const nothingChanged = !name && !hsn && !gst && !weights.length && !priceEdit && !moqEdit;
+  const descriptions = DESCRIPTIONS.flatMap((field) => {
+    const edit = changed(field.column, String(storedValue(row.stored, field.column) ?? ""));
+    return edit ? [{ field, edit }] : [];
+  });
+  const nothingChanged =
+    !name && !hsn && !gst && !weights.length && !descriptions.length && !priceEdit && !moqEdit;
+
+  const writeWithAi = async () => {
+    setDrafting(true);
+    setProblems([]);
+    const result = await draftDescription(row);
+    if (result.ok) {
+      type("description", result.description);
+      type("short_description", result.shortDescription);
+    } else setProblems([result.reason]);
+    setDrafting(false);
+  };
 
   const taxError = (field: "hsn_code" | "gst_rate", typed: string) => {
     const result = normalizeBulkQualityUpdate({
@@ -156,6 +183,11 @@ export function ProductValuesEditor({
         failed.push(`${label}: ${e instanceof Error ? e.message : "Could not save."}`);
       }
     };
+    for (const { field, edit } of descriptions) {
+      await run(field.label, [field.column], () =>
+        changeDescription(row.productId, edit.row.stored, field.column, edit.value),
+      );
+    }
     for (const { field, edit } of weights) {
       await run(field.label, [`weight.${field.key}`], () =>
         changeWeight(row.productId, edit.row.stored, field.key, edit.value),
@@ -254,6 +286,32 @@ export function ProductValuesEditor({
             {text("name", "Name", row.productName, false)}
             {text("hsn", "HSN", row.hsnCode ?? "")}
             {text("gst", "Product GST %", String(row.gstRate ?? ""))}
+          </Section>
+          <Section title="Descriptions">
+            {DESCRIPTIONS.map((f) => (
+              <div key={f.column} className="w-full">
+                <Field label={f.label}>
+                  <Textarea
+                    aria-label={f.label}
+                    value={value(f.column, String(storedValue(row.stored, f.column) ?? ""))}
+                    onChange={(e) => {
+                      type(f.column, e.target.value);
+                    }}
+                  />
+                </Field>
+              </div>
+            ))}
+            {canDraft ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={drafting || saving}
+                onClick={() => void writeWithAi()}
+              >
+                {drafting ? "Writing…" : "Write with AI"}
+              </Button>
+            ) : null}
           </Section>
           <Section title="Weights">
             {WEIGHT_FIELDS.map((f) => (
