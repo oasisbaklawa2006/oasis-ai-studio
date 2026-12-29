@@ -26,6 +26,9 @@ export function BulkDescriptions({
   const todo = rows.filter((r) => r.issues.includes("missing_description"));
   const ready = drafts.filter((d) => !d.saved && d.text.trim());
 
+  // Read through a call: Stop changes the flag while the loop is waiting.
+  const isStopped = () => stopped.current;
+
   const update = (id: string, patch: Partial<Draft>) => {
     setDrafts((all) => all.map((d) => (d.row.productId === id ? { ...d, ...patch } : d)));
   };
@@ -36,7 +39,7 @@ export function BulkDescriptions({
     setDrafts([]);
     for (const [index, row] of todo.entries()) {
       if (index > 0) await new Promise((done) => setTimeout(done, AI_DRAFT_SPACING_MS));
-      if (stopped.current) break;
+      if (isStopped()) break;
       setProgress(`Writing ${index + 1} of ${todo.length}…`);
       const result = await draftDescription(row);
       setDrafts((all) => [
