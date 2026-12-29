@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastCreateSuggestions } from "@/features/fastCreate/fastCreateSuggestions";
+import { hasMalformedExtraction } from "@/features/mobileProductCreate/mobileProductCreateAuthority";
 import { createAiSuggestionFieldMeta, createManualFieldMeta } from "@/shared/ai/complianceApproval";
 import {
   applyGovernedComplianceToForm,
@@ -381,11 +382,20 @@ describe("enrichFastCreateWithGovernedAi", () => {
     expect(provenance).toContainEqual(
       expect.objectContaining({
         service: "generate-product-attributes",
-        provider_status: "failed",
+        provider_status: "degraded",
         fail_closed: true,
         used_heuristic_fallback: false,
       }),
     );
+  });
+
+  it("does not block the save just because no AI provider was called", async () => {
+    const { suggestions } = await enrichFastCreateWithGovernedAi(
+      buildBaseSuggestions(),
+      "Pyramid Baklawa",
+      "baklawa",
+    );
+    expect(hasMalformedExtraction(suggestions)).toBe(false);
   });
 
   it("preserves local aliases without invoking an ungoverned provider", async () => {

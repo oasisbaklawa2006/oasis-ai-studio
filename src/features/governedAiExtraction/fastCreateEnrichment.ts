@@ -78,7 +78,12 @@ export async function enrichFastCreateWithGovernedAi(
   // The compliance provider `generate-product-attributes` is retired (HTTP 410) and is no longer called.
   // GST, HSN, allergens, nutrition and shelf-life are entered manually or come from evidence; they are never
   // filled by AI or by a local guess. Record the fail-closed outcome so the review UI can explain it.
-  provenance.push(retiredComplianceProviderExtraction().provenance);
+  // A provider that was never called is "degraded", not "failed": "failed" means a malformed answer
+  // and blocks the save.
+  provenance.push({
+    ...retiredComplianceProviderExtraction().provenance,
+    provider_status: "degraded",
+  });
   next.sources.aiCompliance = false;
 
   // Never invoke the legacy chat provider, even when catalogue AI is enabled.
