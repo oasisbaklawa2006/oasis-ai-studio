@@ -46,6 +46,7 @@ export async function loadProductQualityQueue(): Promise<ProductQualityQueueRow[
     products,
     labelRows: bundle.labelRows,
     bundlesByProduct,
+    includeClean: true,
   });
 }
 

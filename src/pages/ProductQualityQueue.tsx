@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { ProductValuesEditor } from "@/components/productQuality/ProductValuesEditor";
 import { QueueRowFix } from "@/components/productQuality/QueueRowFix";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,12 +78,15 @@ const ProductQualityQueuePage = () => {
   const { roles } = useAuth();
   const canWrite = canAccessPage(roles, "products_write");
   const [canPrice, setCanPrice] = useState(false);
+  const [canMoq, setCanMoq] = useState(false);
+  const [editing, setEditing] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
   const [pendingPrices, setPendingPrices] = useState<Map<string, PendingPrice[]>>(new Map());
 
   const [rows, setRows] = useState<ProductQualityQueueRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<ProductQualityIssue | "all">("all");
+  const [filter, setFilter] = useState<ProductQualityIssue | "all" | "everything">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [chosenField, setBulkField] = useState<BulkField>("price");
   const [bulkChannel, setBulkChannel] = useState("b2b");
@@ -139,15 +143,32 @@ const ProductQualityQueuePage = () => {
     void resolveChannelRuleWriteMode(draftTableMap.pricing.permission).then((mode) => {
       if (current) setCanPrice(mode === "draft");
     });
+    void resolveChannelRuleWriteMode(draftTableMap.moq.permission).then((mode) => {
+      if (current) setCanMoq(mode === "draft");
+    });
     return () => {
       current = false;
     };
   }, [roles]);
 
   const filtered = useMemo(() => {
-    if (filter === "all") return rows;
-    return rows.filter((r) => r.issues.includes(filter));
-  }, [rows, filter]);
+    const wanted = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (wanted && !`${r.productName} ${r.sku}`.toLowerCase().includes(wanted)) return false;
+      // An open editor keeps its product listed after the last issue is fixed.
+      if (filter === "everything" || editing.has(r.productId)) return true;
+      return filter === "all" ? r.issues.length > 0 : r.issues.includes(filter);
+    });
+  }, [rows, filter, search, editing]);
+
+  const toggleEditing = (id: string) => {
+    setEditing((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const toggleAll = () => {
     if (selected.size === filtered.length) {
@@ -329,6 +350,13 @@ const ProductQualityQueuePage = () => {
             }}
             label="All issues"
           />
+          <FilterChip
+            active={filter === "everything"}
+            onClick={() => {
+              setFilter("everything");
+            }}
+            label="All products"
+          />
           {ISSUE_OPTIONS.map(({ key, label }) => (
             <FilterChip
               key={key}
@@ -344,12 +372,29 @@ const ProductQualityQueuePage = () => {
             />
           ))}
         </div>
+        <Input
+          aria-label="Search products"
+          placeholder="Search by name or SKU"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+          }}
+        />
         <div className="text-xs text-muted-foreground">
-          {filtered.length} product{filtered.length === 1 ? "" : "s"} need attention
+          {filtered.length} product{filtered.length === 1 ? "" : "s"}
+          {filter === "everything" ? "" : " need attention"}
         </div>
       </div>
 
-      {canWrite || canPrice ? (
+      {!loading && !error && filtered.length === 0 ? (
+        <p className="mb-4 text-sm">
+          {rows.length === 0
+            ? "There are no active products in this database."
+            : "Nothing to fix here. Choose All products to edit any product."}
+        </p>
+      ) : null}
+
+      {filtered.length === 0 && failures.length === 0 ? null : canWrite || canPrice ? (
         <section className="luxe-panel mb-4 space-y-3" aria-label="Bulk fix">
           <h2 className="text-sm font-medium">Bulk fix (operator values only)</h2>
           <p className="text-xs text-muted-foreground">
@@ -577,13 +622,37 @@ const ProductQualityQueuePage = () => {
                         .join("; ")}
                     </p>
                   ) : null}
-                  <QueueRowFix
-                    row={row}
-                    pending={pendingPrices.get(row.productId) ?? []}
-                    canWrite={canWrite}
-                    canPrice={canPrice}
-                    onSaved={() => load(true)}
-                  />
+                  {editing.has(row.productId) ? (
+                    <ProductValuesEditor
+                      row={row}
+                      pending={pendingPrices.get(row.productId) ?? []}
+                      canWrite={canWrite}
+                      canPrice={canPrice}
+                      canMoq={canMoq}
+                      onSaved={() => load(true)}
+                    />
+                  ) : row.issues.length > 0 ? (
+                    <QueueRowFix
+                      row={row}
+                      pending={pendingPrices.get(row.productId) ?? []}
+                      canWrite={canWrite}
+                      canPrice={canPrice}
+                      onSaved={() => load(true)}
+                    />
+                  ) : null}
+                  {canWrite || canPrice || canMoq ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mr-3 mt-2"
+                      onClick={() => {
+                        toggleEditing(row.productId);
+                      }}
+                    >
+                      {editing.has(row.productId) ? "Close editor" : "Edit all values"}
+                    </Button>
+                  ) : null}
                   <Link
                     to={row.editPath}
                     className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2"
