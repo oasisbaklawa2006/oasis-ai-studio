@@ -170,6 +170,18 @@ export function resolveFastCreateSubmitReceipt(
   };
 }
 
+/** A generated reminder to write copy is not copy: submit nothing, so the product shows as missing it. */
+function writtenCopy(form: Record<string, unknown>) {
+  const reminder = String(form.description ?? "").includes("Add authoritative product description");
+  if (!reminder) {
+    return { description: form.description, short_description: form.short_description };
+  }
+  const name = String(form.product_name ?? "").trim();
+  const short = String(form.short_description ?? "");
+  const generated = short === `${name}.` || short.startsWith(`${name} — `);
+  return { description: null, short_description: generated ? null : form.short_description };
+}
+
 /** Build the grouped catalogue_product_drafts payload for Fast Create. */
 export function buildFastCreateGroupedDraftPayload(
   form: Record<string, unknown>,
@@ -187,8 +199,7 @@ export function buildFastCreateGroupedDraftPayload(
       product_type: form.product_type,
       category: form.category,
       subcategory: form.subcategory,
-      description: form.description,
-      short_description: form.short_description,
+      ...writtenCopy(form),
       main_department: form.main_department,
       production_department: form.production_department,
     },
