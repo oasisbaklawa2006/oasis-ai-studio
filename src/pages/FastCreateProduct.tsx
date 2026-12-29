@@ -473,6 +473,7 @@ const FastCreateProduct = () => {
       await loadPackagingOptions();
       // The option now exists for everyone, but only select it on the draft it was added for.
       if (!saveOwnership.isCurrentSession(session)) return;
+      setSkuError(null);
       patchDraft({ packagingCode: code, packagingLabel: label, resolvedSku: null });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not add option");
@@ -808,6 +809,8 @@ const FastCreateProduct = () => {
                   }
                   onChange={(e) => {
                     const code = e.target.value;
+                    // The old "select packaging" error must not keep Create disabled.
+                    setSkuError(null);
                     if (code === PACKAGING_MISSING_SENTINEL || !code) {
                       patchDraft({
                         packagingCode: null,
