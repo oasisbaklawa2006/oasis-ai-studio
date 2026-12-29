@@ -7,9 +7,18 @@ import type {
   StoredGst,
 } from "@/features/productQuality/productQualityQueue";
 import { supabase } from "@/integrations/supabase/client";
-import { writeFailure } from "@/lib/verifiedWrite";
+import { WRITE_NOT_PERSISTED_MESSAGE, writeFailure } from "@/lib/verifiedWrite";
 
 /** Writes for the quality queue. Every value is typed or chosen by a person. */
+
+export const QUEUE_NOT_SAVED_MESSAGE =
+  "The change was not saved. The record may have changed, been removed, or become unavailable to you. Refresh and try again.";
+
+/** Why a queue write failed, or null. A write that matched no row gets the queue's wording. */
+export function queueWriteFailure(result: Parameters<typeof writeFailure>[0]): string | null {
+  const failure = writeFailure(result);
+  return failure === WRITE_NOT_PERSISTED_MESSAGE ? QUEUE_NOT_SAVED_MESSAGE : failure;
+}
 
 export type WeightBasis = "piece" | "pack";
 
@@ -88,7 +97,7 @@ export async function writeTaxField(
           guarded.or("hsn_code.is.null,hsn_code.eq.")
         : guarded.eq("hsn_code", String(change.from));
   }
-  return writeFailure(await guarded.select("id"));
+  return queueWriteFailure(await guarded.select("id"));
 }
 
 /** Fills a missing weight. Never replaces a weight that is already there. */
@@ -108,7 +117,7 @@ export async function writeWeight(
       .or("net_weight_g.is.null,net_weight_g.lte.0")
       .or("net_weight_grams.is.null,net_weight_grams.lte.0")
       .select("id");
-    return writeFailure(result);
+    return queueWriteFailure(result);
   }
   const conflict = reciprocalConflict(row.pcsPerKg, grams);
   if (conflict) return conflict;
@@ -128,7 +137,7 @@ export async function writeWeight(
     row.pcsPerKg === null
       ? update.is("pcs_per_kg" as never, null)
       : update.eq("pcs_per_kg" as never, row.pcsPerKg as never);
-  return writeFailure(await guarded.select("id"));
+  return queueWriteFailure(await guarded.select("id"));
 }
 
 export async function renameProduct(
@@ -146,7 +155,7 @@ export async function renameProduct(
     row.storedProductName === null
       ? byName.is("product_name" as never, null)
       : byName.eq("product_name" as never, row.storedProductName as never);
-  return writeFailure(await guarded.select("id"));
+  return queueWriteFailure(await guarded.select("id"));
 }
 
 export type PriceResult = { ok: true; alreadyPending: boolean } | { ok: false; reason: string };

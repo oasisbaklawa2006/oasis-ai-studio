@@ -35,6 +35,10 @@ export type ProductQualityQueueRow = {
   heroUrl: string | null;
   /** Unit columns, used to prefill the selling unit of a new price. */
   unitFields: Record<string, unknown>;
+  /** The product and its price and MOQ rules as loaded, for editing existing values. */
+  stored: Record<string, unknown>;
+  priceRules: Record<string, unknown>[];
+  moqRules: Record<string, unknown>[];
   issues: ProductQualityIssue[];
   duplicateSignals: ProductDuplicateSignal[];
   editPath: string;
@@ -87,6 +91,8 @@ export function buildProductQualityQueue(args: {
   products: ProductGovernanceRow[];
   labelRows: ProductLabelBarcodeRow[];
   bundlesByProduct: Map<string, Partial<ProductAuthorityBundle>>;
+  /** Also list products with nothing to fix, so their values can still be edited. */
+  includeClean?: boolean;
 }): ProductQualityQueueRow[] {
   const duplicateMap = detectProductMasterDuplicates(args.products, args.labelRows);
   const out: ProductQualityQueueRow[] = [];
@@ -119,7 +125,7 @@ export function buildProductQualityQueue(args: {
     const duplicateSignals = duplicateMap.get(id) ?? [];
     issues.push(...duplicateNameIssues(duplicateSignals));
 
-    if (issues.length === 0) continue;
+    if (issues.length === 0 && !args.includeClean) continue;
 
     out.push({
       productId: id,
@@ -140,6 +146,9 @@ export function buildProductQualityQueue(args: {
         retail_price_basis: row.retail_price_basis,
         b2b_price_basis: row.b2b_price_basis,
       },
+      stored: row,
+      priceRules: (bundle.pricingRows ?? []).map((r) => record(r) ?? {}),
+      moqRules: (bundle.moqRows ?? []).map((r) => record(r) ?? {}),
       issues: [...new Set(issues)],
       duplicateSignals,
       editPath: `/products/${id}`,
