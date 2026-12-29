@@ -104,6 +104,23 @@ export async function changeHsn(
   );
 }
 
+export type DescriptionColumn = "description" | "short_description";
+
+export async function changeDescription(
+  productId: string,
+  loaded: Record<string, unknown>,
+  column: DescriptionColumn,
+  value: string,
+): Promise<string | null> {
+  const next = value.trim();
+  if (!next) return "Description cannot be empty.";
+  return guardedProductUpdate(
+    productId,
+    new Map([[column, next]]),
+    new Map([[column, storedValue(loaded, column)]]),
+  );
+}
+
 export type Rule = Record<string, unknown>;
 
 export function ruleFor(rules: Rule[], column: string, channel: string): Rule | null {
