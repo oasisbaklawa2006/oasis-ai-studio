@@ -4,6 +4,7 @@ import { reciprocalConflict } from "@/features/productAuthority/unitConversion";
 import type {
   BulkQualityField,
   ProductQualityQueueRow,
+  StoredGst,
 } from "@/features/productQuality/productQualityQueue";
 import { supabase } from "@/integrations/supabase/client";
 import { writeFailure } from "@/lib/verifiedWrite";
@@ -63,24 +64,30 @@ export function priceError(row: ProductQualityQueueRow, input: PriceInput): stri
   return null;
 }
 
-/** Writes HSN or GST, only while the product still holds the value shown. */
+/** Writes HSN or GST, only while the product still holds what was loaded. */
 export async function writeTaxField(
   field: BulkQualityField,
-  change: { productId: string; from: string | number | null; to: string },
+  change: { productId: string; from: string | number | null; to: string; storedGst: StoredGst },
 ): Promise<string | null> {
   const rate = Number(change.to);
   const patch =
     field === "gst_rate" ? { gst_rate: rate, gst_percentage: rate } : { hsn_code: change.to };
-  const update = supabase.from("products").update(patch).eq("id", change.productId);
-  const guarded =
-    change.from === null
-      ? // An empty HSN may be stored as "" rather than null.
-        field === "gst_rate"
-        ? update.is("gst_rate", null)
-        : update.or("hsn_code.is.null,hsn_code.eq.")
-      : field === "gst_rate"
-        ? update.eq("gst_rate", Number(change.from))
-        : update.eq("hsn_code", String(change.from));
+  let guarded = supabase.from("products").update(patch).eq("id", change.productId);
+  if (field === "gst_rate") {
+    // Both columns are written, so both must be unchanged.
+    for (const [column, stored] of [
+      ["gst_rate", change.storedGst.rate],
+      ["gst_percentage", change.storedGst.percentage],
+    ] as const) {
+      guarded = stored === null ? guarded.is(column, null) : guarded.eq(column, stored);
+    }
+  } else {
+    guarded =
+      change.from === null
+        ? // An empty HSN may be stored as "" rather than null.
+          guarded.or("hsn_code.is.null,hsn_code.eq.")
+        : guarded.eq("hsn_code", String(change.from));
+  }
   return writeFailure(await guarded.select("id"));
 }
 
@@ -99,6 +106,7 @@ export async function writeWeight(
       .update({ net_weight_g: grams })
       .eq("id", row.productId)
       .or("net_weight_g.is.null,net_weight_g.lte.0")
+      .or("net_weight_grams.is.null,net_weight_grams.lte.0")
       .select("id");
     return writeFailure(result);
   }
@@ -109,13 +117,18 @@ export async function writeWeight(
     row.pcsPerKg === null
       ? { grams_per_piece: grams, pcs_per_kg: Number((1000 / grams).toFixed(2)) }
       : { grams_per_piece: grams };
-  const result = await supabase
+  const update = supabase
     .from("products")
     .update(patch as never)
     .eq("id", row.productId)
     .or("grams_per_piece.is.null,grams_per_piece.lte.0")
-    .select("id");
-  return writeFailure(result);
+    .or("weight_per_pc_grams.is.null,weight_per_pc_grams.lte.0");
+  // Pieces per kg was checked above against what was loaded, so it must not have moved since.
+  const guarded =
+    row.pcsPerKg === null
+      ? update.is("pcs_per_kg" as never, null)
+      : update.eq("pcs_per_kg" as never, row.pcsPerKg as never);
+  return writeFailure(await guarded.select("id"));
 }
 
 export async function renameProduct(
@@ -128,7 +141,11 @@ export async function renameProduct(
     .from("products")
     .update({ name: next, product_name: next } as never)
     .eq("id", row.productId);
-  const guarded = row.legacyName === null ? update : update.eq("name", row.legacyName);
+  const byName = row.legacyName === null ? update : update.eq("name", row.legacyName);
+  const guarded =
+    row.storedProductName === null
+      ? byName.is("product_name" as never, null)
+      : byName.eq("product_name" as never, row.storedProductName as never);
   return writeFailure(await guarded.select("id"));
 }
 
