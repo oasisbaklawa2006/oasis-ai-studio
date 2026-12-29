@@ -30,12 +30,24 @@ export function isPhotoCleanUpEnabled(): boolean {
   return import.meta.env.VITE_PRODUCT_PHOTO_AI_ENABLED === "true";
 }
 
-function describeStatus(status: number): string {
+function describeStatus(status: number, providerStatus?: number): string {
   if (status === 401 || status === 403)
     return "Your account does not have AI access, or your sign-in has expired.";
   if (status === 429) return "The photo clean-up limit is reached. Try again later.";
   if (status === 503) return "Photo clean-up is not switched on, or is unavailable.";
-  return "The photo could not be cleaned up. You can still upload the original.";
+  const original = "You can still upload the original.";
+  if (providerStatus === 429)
+    return `Google refused: the AI account has no quota or billing for this model (error 429). ${original}`;
+  if (providerStatus && providerStatus !== 200)
+    return `Google's image service refused the photo (error ${providerStatus}). ${original}`;
+  return `The photo could not be cleaned up. ${original}`;
+}
+
+async function providerStatusOf(response: Response): Promise<number | undefined> {
+  const payload: unknown = await response.json().catch(() => null);
+  if (!payload || typeof payload !== "object") return undefined;
+  const { providerStatus } = payload as Record<string, unknown>;
+  return typeof providerStatus === "number" ? providerStatus : undefined;
 }
 
 function toBase64(file: File): Promise<string> {
@@ -95,7 +107,10 @@ export async function requestPhotoCleanUp(
         body: JSON.stringify({ productId, operations, imageBase64: await toBase64(photo) }),
       },
     );
-    if (!response.ok) return { ok: false, reason: describeStatus(response.status) };
+    if (!response.ok) {
+      const providerStatus = await providerStatusOf(response);
+      return { ok: false, reason: describeStatus(response.status, providerStatus) };
+    }
     const file = readPhoto(await response.json(), photo.name);
     return file ? { ok: true, file } : { ok: false, reason: describeStatus(502) };
   } catch {

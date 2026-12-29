@@ -48,7 +48,16 @@ import type { Role } from "@/lib/permissions";
 const MEDIA_DRAFT_SUCCESS =
   "Media change submitted for approval. It will not appear in the live library until authorised review.";
 
-type MediaLibraryProduct = { id: string; product_name: string | null; sku: string | null };
+type MediaLibraryProduct = {
+  id: string;
+  product_name: string | null;
+  name: string | null;
+  sku: string | null;
+};
+
+/** Some products have only a short name; a blank line in the picker cannot be chosen knowingly. */
+const productLabel = (product: MediaLibraryProduct) =>
+  product.product_name?.trim() || product.name?.trim() || product.sku || product.id;
 
 type MediaLibraryRow = ProductMediaRow & {
   id: string;
@@ -134,9 +143,13 @@ const Media = () => {
     let current = true;
     supabase
       .from("products")
-      .select("id,product_name,sku")
+      .select("id,product_name,name,sku")
       .then(({ data }) => {
-        if (current) setProducts(data ?? []);
+        if (current) {
+          setProducts(
+            [...(data ?? [])].sort((a, b) => productLabel(a).localeCompare(productLabel(b))),
+          );
+        }
       });
     return () => {
       current = false;
@@ -432,7 +445,7 @@ const Media = () => {
                     Add Media
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-lg">
+                <DialogContent className="max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-lg sm:max-w-2xl">
                   <DialogHeader>
                     <DialogTitle>Add media asset</DialogTitle>
                   </DialogHeader>
@@ -443,6 +456,25 @@ const Media = () => {
                         media library until authorised review.
                       </p>
                     )}
+                    <div>
+                      <Label htmlFor="media-product">1. Product (required)</Label>
+                      <select
+                        className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
+                        id="media-product"
+                        aria-required={shouldStageMediaUpload(writeMode)}
+                        value={form.product_id}
+                        disabled={uploading}
+                        onChange={(e) => setForm({ ...form, product_id: e.target.value })}
+                      >
+                        <option value="">Choose a product</option>
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {productLabel(p)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="pt-1 text-sm font-medium">2. Describe the photo</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <Label>Type</Label>
@@ -500,24 +532,6 @@ const Media = () => {
                       </div>
                     </div>
                     <div>
-                      <Label htmlFor="media-product">Product (required for file uploads)</Label>
-                      <select
-                        className="w-full h-10 px-3 rounded-md border bg-background text-sm disabled:opacity-50"
-                        id="media-product"
-                        aria-required={shouldStageMediaUpload(writeMode)}
-                        value={form.product_id}
-                        disabled={uploading}
-                        onChange={(e) => setForm({ ...form, product_id: e.target.value })}
-                      >
-                        <option value="">— None —</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.product_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
                       <Label>Alt text</Label>
                       <Input
                         aria-label="Alt text"
@@ -528,7 +542,8 @@ const Media = () => {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                    <p className="pt-1 text-sm font-medium">3. Add the photo</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -590,7 +605,7 @@ const Media = () => {
                         <img
                           src={capturedPhoto.url}
                           alt="Camera capture preview"
-                          className="max-h-48 w-full rounded-md object-contain"
+                          className="max-h-[42dvh] w-full rounded-md border bg-muted object-contain"
                         />
                         {isPhotoCleanUpEnabled() && shouldStageMediaUpload(writeMode) && (
                           <PhotoCleanUp
@@ -601,6 +616,10 @@ const Media = () => {
                             onUse={(cleaned) => void handleFiles([cleaned], capturedPhoto.file)}
                           />
                         )}
+                        <p className="pt-1 text-sm font-medium">4. Send for review</p>
+                        <p className="text-xs text-muted-foreground">
+                          Upload photo sends the original as it is.
+                        </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <Button
                             type="button"
@@ -608,7 +627,7 @@ const Media = () => {
                             disabled={uploading}
                             onClick={() => setCapturedPhoto(null)}
                           >
-                            Discard photo
+                            Remove photo
                           </Button>
                           <Button
                             type="button"

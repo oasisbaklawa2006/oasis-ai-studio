@@ -34,7 +34,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       select: () =>
         table === "product_media"
           ? { order: () => Promise.resolve({ data: [] }) }
-          : Promise.resolve({ data: [{ id: "p1", product_name: "Midya", sku: "MID" }] }),
+          : Promise.resolve({
+              data: [
+                { id: "p1", product_name: "Midya", name: "Midya", sku: "MID" },
+                { id: "p2", product_name: null, name: "Bourma tray", sku: "BOU" },
+              ],
+            }),
     }),
   },
 }));
@@ -126,4 +131,34 @@ it("keeps the cleaned photo for retry without submitting the original twice", as
     ["hero_image", "d-original"],
     ["hero_image", "d-original"],
   ]);
+});
+
+it("names every product in the picker, including one that only has a short name", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <Media />
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => String(b.textContent).trim() === "Add Media")
+        ?.click();
+    });
+    const options = Array.from(document.querySelectorAll("#media-product option")).map((o) =>
+      String(o.textContent),
+    );
+    expect(options).toEqual(["Choose a product", "Bourma tray", "Midya"]);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  }
 });
