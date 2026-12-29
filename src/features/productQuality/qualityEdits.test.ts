@@ -17,14 +17,16 @@ vi.mock("@/features/catalogueDrafts/draftService", () => ({
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     let writing = false;
-    const chain: Record<string, unknown> = {};
-    for (const name of ["update", "eq", "is"]) {
-      chain[name] = (...args: unknown[]) => {
+    const record =
+      (name: string) =>
+      (...args: unknown[]) => {
         if (name === "update") writing = true;
         db.calls.push([name, ...args]);
         return chain;
       };
-    }
+    const chain: Record<string, unknown> = Object.fromEntries(
+      ["update", "eq", "is"].map((name) => [name, record(name)]),
+    );
     chain.select = () => {
       if (writing) return Promise.resolve({ data: db.touched, error: null });
       const data = table === "catalogue_moq_drafts" ? db.drafts : db.rules;
