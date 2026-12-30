@@ -54,6 +54,22 @@ describe("Hero image", () => {
     host.remove();
   });
 
+  it("says which file is still needed while the button is off", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <HeroImage />
+        </MemoryRouter>,
+      );
+    });
+    const hint = () => host.querySelector('[role="status"]')?.textContent;
+    expect(hint()).toBe("To start, choose the original photo and its cut-out.");
+    await choose("#hero-photo", file("tray.png"));
+    expect(hint()).toBe("To start, choose the cut-out of this photo.");
+    await choose("#hero-cutout", file("tray-cutout.png"));
+    expect(hint()).toBeUndefined();
+  });
+
   it("says why a photo was refused", async () => {
     vi.mocked(makeHeroImage).mockResolvedValue({ ok: false, problem: "The cut-out is empty." });
     await makeFromTwoFiles();

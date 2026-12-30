@@ -60,6 +60,13 @@ export default function HeroImage() {
   };
 
   const master = downloads.at(0);
+  const missing = photo
+    ? cutout
+      ? null
+      : "the cut-out of this photo"
+    : cutout
+      ? "the original photo"
+      : "the original photo and its cut-out";
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="space-y-1">
@@ -107,6 +114,11 @@ export default function HeroImage() {
         {working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {working ? "Making… this can take a minute" : "Make hero image"}
       </Button>
+      {missing && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {`To start, choose ${missing}.`}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
