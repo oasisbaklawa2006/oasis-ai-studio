@@ -28,14 +28,14 @@ async function makeFromTwoFiles() {
       </MemoryRouter>,
     );
   });
-  const submit = Array.from(host.querySelectorAll("button")).find(
+  const buttonHtml = Array.from(host.querySelectorAll("button")).find(
     (button) => button.textContent === "Make hero image",
   ) as HTMLButtonElement;
-  expect(submit.disabled).toBe(true);
+  expect(buttonHtml.disabled).toBe(true);
   await choose("#hero-photo", file("tray.png"));
   await choose("#hero-cutout", file("tray-cutout.png"));
   await act(async () => {
-    submit.click();
+    buttonHtml.click();
   });
 }
 

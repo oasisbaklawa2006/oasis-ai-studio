@@ -20,15 +20,19 @@ async function decode(file: Blob): Promise<Picture> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
     throw new Error("That file could not be read as an image.");
   });
-  try {
+  const read = (): Picture => {
     const { width, height } = bitmap;
     if (width * height > MAX_PIXELS) throw new Error("Use a photo of at most 50 megapixels.");
     const { context } = canvasFor(width, height);
     context.drawImage(bitmap, 0, 0);
     return { width, height, data: context.getImageData(0, 0, width, height).data };
-  } finally {
-    bitmap.close();
-  }
+  };
+  // The bitmap is released whether or not it could be read.
+  return Promise.resolve()
+    .then(read)
+    .finally(() => {
+      bitmap.close();
+    });
 }
 
 async function encode(picture: Picture, type: string, quality?: number): Promise<Blob> {
