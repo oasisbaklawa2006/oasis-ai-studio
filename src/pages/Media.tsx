@@ -2,6 +2,7 @@ import { Camera, Image as ImageIcon, Loader2, Plus, Sparkles, Upload } from "luc
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { LoadFailed } from "@/components/LoadFailed";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,8 @@ const Media = () => {
     setCapturedPhoto({ file, url: URL.createObjectURL(file) });
   };
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const load = async () => {
     const request = ++mediaLoadRequest.current;
     const { data, error } = await supabase
@@ -128,6 +131,7 @@ const Media = () => {
       .select("*, products(product_name, sku)")
       .order("created_at", { ascending: false });
     if (!mounted.current || mediaLoadRequest.current !== request) return;
+    setLoadFailed(Boolean(error));
     if (error) {
       toast.error(
         "Media library refresh failed. Existing items are preserved; verify before retrying.",
@@ -725,7 +729,15 @@ const Media = () => {
             </div>
           );
         })}
-        {media.length === 0 && (
+        {media.length === 0 && loadFailed && (
+          <LoadFailed
+            what="the media library"
+            onRetry={() => {
+              void load();
+            }}
+          />
+        )}
+        {media.length === 0 && !loadFailed && (
           <div className="col-span-full text-sm text-muted-foreground text-center py-12">
             <ImageIcon className="h-10 w-10 mx-auto mb-2 opacity-30" />
             No media yet.

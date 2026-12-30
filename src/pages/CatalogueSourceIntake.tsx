@@ -1,6 +1,7 @@
 import { AlertTriangle, FileArchive, Loader2, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { LoadFailed } from "@/components/LoadFailed";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,15 +127,21 @@ export default function CatalogueSourceIntake() {
   const [dedupeKey, setDedupeKey] = useState("");
   const [entriesJson, setEntriesJson] = useState("");
 
+  const [batchesFailed, setBatchesFailed] = useState(false);
+  const [entriesFailed, setEntriesFailed] = useState(false);
+  const [entriesAttempt, setEntriesAttempt] = useState(0);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const next = await listCatalogueSourceBatches();
+      setBatchesFailed(false);
       setBatches(next);
       setSelectedId((current) =>
         current && next.some((batch) => batch.id === current) ? current : (next[0]?.id ?? null),
       );
     } catch (error) {
+      setBatchesFailed(true);
       toast.error(
         error instanceof Error ? error.message : "Failed to load catalogue source batches.",
       );
@@ -147,6 +154,7 @@ export default function CatalogueSourceIntake() {
     void refresh();
   }, [refresh]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: entriesAttempt is the Retry trigger
   useEffect(() => {
     let cancelled = false;
     if (!selectedId) {
@@ -154,6 +162,7 @@ export default function CatalogueSourceIntake() {
       return;
     }
     setEntries([]);
+    setEntriesFailed(false);
     setEntriesLoading(true);
     void listCatalogueSourceEntries(selectedId)
       .then((next) => {
@@ -162,6 +171,7 @@ export default function CatalogueSourceIntake() {
       .catch((error: unknown) => {
         if (!cancelled) {
           setEntries([]);
+          setEntriesFailed(true);
           toast.error(error instanceof Error ? error.message : "Failed to load staged entries.");
         }
       })
@@ -171,7 +181,7 @@ export default function CatalogueSourceIntake() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId]);
+  }, [selectedId, entriesAttempt]);
 
   const selected = useMemo(
     () => batches.find((batch) => batch.id === selectedId) ?? null,
@@ -284,6 +294,13 @@ export default function CatalogueSourceIntake() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Loading source batches…
                   </div>
+                ) : batches.length === 0 && batchesFailed ? (
+                  <LoadFailed
+                    what="the source batches"
+                    onRetry={() => {
+                      void refresh();
+                    }}
+                  />
                 ) : batches.length === 0 ? (
                   <div className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
                     No catalogue source has been staged yet.
@@ -361,7 +378,14 @@ export default function CatalogueSourceIntake() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Loading staged entries…
                   </div>
-                ) : !selected ? null : entries.length === 0 ? (
+                ) : !selected ? null : entriesFailed ? (
+                  <LoadFailed
+                    what="this batch's entries"
+                    onRetry={() => {
+                      setEntriesAttempt((n) => n + 1);
+                    }}
+                  />
+                ) : entries.length === 0 ? (
                   <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
                     This source batch has no staged entries.
                   </div>
