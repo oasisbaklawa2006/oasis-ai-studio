@@ -68,6 +68,23 @@ describe("renderHero", () => {
     expect(pixel(image, 250, 452)[0]).toBeLessThan(background(250, 452)[0]);
   });
 
+  it("shades under every separate piece, not only the front one", () => {
+    const front = { x: 100, y: 800, w: 800, h: 300 };
+    const rear = { x: 100, y: 100, w: 800, h: 300 };
+    const { photo, cutout } = fixture(1100, 1200, front);
+    const second = fixture(1100, 1200, rear);
+    for (let offset = 0; offset < cutout.data.length; offset += 4) {
+      if (second.cutout.data[offset + 3] === 0) continue;
+      cutout.data.set(second.cutout.data.slice(offset, offset + 4), offset);
+      photo.data.set(second.photo.data.slice(offset, offset + 4), offset);
+    }
+    const { image, box, scale } = rendered(photo, cutout, 500);
+    const under = box.y + Math.round(rear.h * scale) + 1;
+    expect(pixel(image, 250, under)[0]).toBeLessThan(
+      backgroundColorAt(250.5 / 500, (under + 0.5) / 500)[0],
+    );
+  });
+
   it.each([
     [
       "is too small to fill the frame",

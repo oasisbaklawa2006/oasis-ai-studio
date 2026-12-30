@@ -11,20 +11,55 @@ const BAND = 0.03;
 
 type Mask = { x: number; y: number; w: number; h: number; data: Float32Array };
 
-/** The lowest band of each column of the outline, ignoring parts that hang well above the base. */
+/** Calls `found` with the pixels of each separate piece of the outline. */
+function eachPiece({ width, height, data }: FloatPicture, found: (pixels: number[]) => void) {
+  const seen = new Uint8Array(width * height);
+  const solid = (at: number) => seen[at] === 0 && data[at * 4 + 3] >= 0.5;
+  for (let start = 0; start < seen.length; start += 1) {
+    if (!solid(start)) continue;
+    seen[start] = 1;
+    const pixels = [start];
+    for (let next = 0; next < pixels.length; next += 1) {
+      const at = pixels[next];
+      const x = at % width;
+      for (const near of [
+        x > 0 ? at - 1 : -1,
+        x < width - 1 ? at + 1 : -1,
+        at - width,
+        at + width,
+      ]) {
+        if (near < 0 || near >= seen.length || !solid(near)) continue;
+        seen[near] = 1;
+        pixels.push(near);
+      }
+    }
+    found(pixels);
+  }
+}
+
+/**
+ * The lowest band of each column of every piece, ignoring parts that hang well above that piece's base.
+ */
 function footprint(product: FloatPicture, left: number, top: number, size: number): Mask {
   const { width, height, data } = product;
-  const lowest = Array.from({ length: width }, (_, x) => {
-    for (let y = height - 1; y >= 0; y -= 1) if (data[(y * width + x) * 4 + 3] >= 0.5) return y;
-    return -1;
-  });
-  const base = lowest.reduce((a, b) => Math.max(a, b), 0);
   const band = Math.max(1, Math.round(BAND * size));
   const mask = new Float32Array(width * height);
-  lowest.forEach((low, x) => {
-    if (low < 0 || base - low > height * 0.25) return;
-    for (let y = Math.max(0, low - band + 1); y <= low; y += 1) {
-      mask[y * width + x] = data[(y * width + x) * 4 + 3];
+  eachPiece(product, (pixels) => {
+    const lowest = new Map<number, number>();
+    let first = height;
+    let base = 0;
+    for (const at of pixels) {
+      const x = at % width;
+      const y = (at - x) / width;
+      lowest.set(x, Math.max(y, lowest.get(x) ?? 0));
+      first = Math.min(first, y);
+      base = Math.max(base, y);
+    }
+    for (const [x, low] of lowest) {
+      if (base - low > (base - first + 1) * 0.25) continue;
+      for (let y = Math.max(0, low - band + 1); y <= low; y += 1) {
+        mask[y * width + x] = data[(y * width + x) * 4 + 3];
+      }
     }
   });
   return { x: left, y: top, w: width, h: height, data: mask };
