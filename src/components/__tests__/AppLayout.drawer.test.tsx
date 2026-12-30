@@ -42,7 +42,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  act(() => {
+    root.unmount();
+  });
   host.remove();
 });
 
@@ -57,7 +59,9 @@ describe("phone menu", () => {
   });
 
   it("takes focus when opened, and Escape closes it and returns to the menu button", () => {
-    act(() => menuButton()?.click());
+    act(() => {
+      menuButton()?.click();
+    });
     expect(sidebar()?.className).not.toContain("max-lg:invisible");
     expect(menuButton()?.getAttribute("aria-expanded")).toBe("true");
     expect(sidebar()?.contains(document.activeElement)).toBe(true);

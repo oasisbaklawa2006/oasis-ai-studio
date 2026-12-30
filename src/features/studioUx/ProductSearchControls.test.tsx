@@ -25,6 +25,8 @@ describe("product search controls", () => {
     const search = host.querySelector('input[aria-label="Search products"]');
     expect(search?.className).toContain("focus-visible:ring-2");
     expect(search?.className).not.toContain("focus-visible:ring-0");
-    act(() => root.unmount());
+    act(() => {
+      root.unmount();
+    });
   });
 });
