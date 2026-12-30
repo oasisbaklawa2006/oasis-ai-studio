@@ -14,14 +14,17 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const rpcReturning = (rows: unknown, errors: Record<string, string> = {}) =>
-  vi.fn((name: string) =>
-    Promise.resolve(
-      errors[name]
-        ? { data: null, error: { message: errors[name] } }
+const rpcReturning = (rows: unknown, errors: Record<string, string> = {}) => {
+  const failures = new Map(Object.entries(errors));
+  return vi.fn((name: string) => {
+    const message = failures.get(name);
+    return Promise.resolve(
+      message
+        ? { data: null, error: { message } }
         : { data: name === "whatsapp_list_intelligence_knowledge_v1" ? rows : null, error: null },
-    ),
-  );
+    );
+  });
+};
 
 let container: HTMLDivElement;
 let root: Root;
@@ -32,11 +35,19 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   container.remove();
 });
 const show = (rpc: ReturnType<typeof rpcReturning>) =>
-  act(async () => root.render(<KnowledgeLists rpc={rpc} />));
+  act(async () => {
+    root.render(<KnowledgeLists rpc={rpc} />);
+  });
+const press = (label: string) =>
+  act(async () => {
+    buttons(label)[0]?.click();
+  });
 const buttons = (label: string) =>
   Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === label);
 
@@ -50,7 +61,7 @@ describe("KnowledgeLists", () => {
   it("calls the step that matches the list and reads again", async () => {
     const rpc = rpcReturning([row({ lifecycle: "APPROVED", can_activate: true })]);
     await show(rpc);
-    await act(async () => buttons("Use for WhatsApp")[0]?.click());
+    await press("Use for WhatsApp");
     expect(rpc).toHaveBeenCalledWith("whatsapp_admin_activate_intelligence_knowledge_v1", {
       p_snapshot_id: "8b000000-0000-4000-8000-000000000001",
     });
@@ -65,7 +76,7 @@ describe("KnowledgeLists", () => {
         whatsapp_approve_intelligence_knowledge_snapshot: "internal staff authority required",
       }),
     );
-    await act(async () => buttons("Approve")[0]?.click());
+    await press("Approve");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "internal staff authority required",
     );
