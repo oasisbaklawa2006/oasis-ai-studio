@@ -37,13 +37,13 @@ function resizeAxis(source: FloatPicture, size: number, horizontal: boolean): Fl
   const lines = horizontal ? height : width;
   for (let line = 0; line < lines; line += 1) {
     for (let index = 0; index < size; index += 1) {
-      const { first, weights } = table[index];
+      const { first, weights } = table.at(index) as (typeof table)[number];
       const out = (horizontal ? line * width + index : index * width + line) * 4;
       for (let k = 0; k < weights.length; k += 1) {
         const at = first + k;
         const from = (horizontal ? line * source.width + at : at * source.width + line) * 4;
         for (let channel = 0; channel < 4; channel += 1) {
-          data[out + channel] += source.data[from + channel] * weights[k];
+          data[out + channel] += source.data[from + channel] * weights[k | 0];
         }
       }
     }

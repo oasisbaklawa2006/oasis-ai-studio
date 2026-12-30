@@ -11,7 +11,7 @@ const file = (name: string) => new File(["x"], name, { type: "image/png" });
 const host = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
 
-const make = () =>
+const generateButton = () =>
   Array.from(host.querySelectorAll("button")).find(
     (button) => button.textContent === "Make hero image",
   ) as HTMLButtonElement;
@@ -33,10 +33,12 @@ async function makeFromTwoFiles() {
       </MemoryRouter>,
     );
   });
-  expect(make().disabled).toBe(true);
+  expect(generateButton().disabled).toBe(true);
   await choose("#hero-photo", file("tray.png"));
   await choose("#hero-cutout", file("tray-cutout.png"));
-  await act(async () => make().click());
+  await act(async () => {
+    generateButton().click();
+  });
 }
 
 describe("Hero image", () => {
@@ -47,7 +49,9 @@ describe("Hero image", () => {
     root = createRoot(host);
   });
   afterEach(async () => {
-    await act(async () => root.unmount());
+    await act(async () => {
+      root.unmount();
+    });
     host.remove();
   });
 

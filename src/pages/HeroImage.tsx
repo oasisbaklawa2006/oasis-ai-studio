@@ -59,7 +59,7 @@ export default function HeroImage() {
     }
   };
 
-  const master = downloads[0];
+  const master = downloads.at(0);
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="space-y-1">
@@ -116,7 +116,11 @@ export default function HeroImage() {
         <div className="space-y-2">
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             <figure>
-              <img src={photo.url} alt="Original" className="w-full rounded-md object-contain" />
+              <img
+                src={encodeURI(photo.url)}
+                alt="Original"
+                className="w-full rounded-md object-contain"
+              />
               <figcaption>Original</figcaption>
             </figure>
             <figure>

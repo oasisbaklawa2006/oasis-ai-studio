@@ -111,7 +111,7 @@ describe("renderHero", () => {
       ok: false,
       problem: expect.stringMatching(/same pixel size/),
     });
-    for (let offset = 0; offset < cutout.data.length; offset += 4) cutout.data[offset] ^= 128;
+    cutout.data.set(cutout.data.map((value, index) => (index % 4 === 0 ? value ^ 128 : value)));
     expect(renderHero(photo, cutout, { size: 100 })).toMatchObject({
       ok: false,
       problem: expect.stringMatching(/not made from this photo/),

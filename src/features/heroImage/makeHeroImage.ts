@@ -34,7 +34,9 @@ async function encode(picture: Picture, type: string, quality?: number): Promise
   const pixels = context.createImageData(picture.width, picture.height);
   pixels.data.set(picture.data);
   context.putImageData(pixels, 0, 0);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+  const blob = await new Promise<Blob | null>((done) => {
+    canvas.toBlob(done, type, quality);
+  });
   if (!blob) throw new Error("The image could not be written.");
   return blob;
 }
@@ -42,10 +44,16 @@ async function encode(picture: Picture, type: string, quality?: number): Promise
 function render(job: HeroJob): Promise<HeroAnswer> {
   const worker = new Worker(new URL("./heroWorker.ts", import.meta.url), { type: "module" });
   return new Promise<HeroAnswer>((resolve, reject) => {
-    worker.onmessage = (event: MessageEvent<HeroAnswer>) => resolve(event.data);
-    worker.onerror = () => reject(new Error("The image could not be made on this device."));
+    worker.onmessage = (event: MessageEvent<HeroAnswer>) => {
+      resolve(event.data);
+    };
+    worker.onerror = () => {
+      reject(new Error("The image could not be made on this device."));
+    };
     worker.postMessage(job);
-  }).finally(() => worker.terminate());
+  }).finally(() => {
+    worker.terminate();
+  });
 }
 
 /** WebP quality of each smaller copy. The master stays lossless. */
@@ -68,7 +76,7 @@ export async function makeHeroImage(photo: File, cutout: File): Promise<HeroImag
       if (!quality) {
         // The saved master must hold exactly what was rendered.
         const saved = await decode(blob);
-        if (saved.data.some((value, index) => value !== picture.data[index])) {
+        if (saved.data.some((value, index) => value !== picture.data[index | 0])) {
           return {
             ok: false,
             problem: "This browser changed the colours while saving. Use Chrome.",

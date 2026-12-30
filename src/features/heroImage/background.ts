@@ -29,8 +29,8 @@ export function backgroundColorAt(x: number, y: number): [number, number, number
   const t = (r - inner.at) / (outer.at - inner.at);
   const eased = t * t * (3 - 2 * t);
   const mix = (channel: 0 | 1 | 2) => {
-    const from = toLinear(inner.rgb[channel]);
-    return toSrgb(from + (toLinear(outer.rgb[channel]) - from) * eased);
+    const from = toLinear(inner.rgb.at(channel) as number);
+    return toSrgb(from + (toLinear(outer.rgb.at(channel) as number) - from) * eased);
   };
   return [mix(0), mix(1), mix(2)];
 }

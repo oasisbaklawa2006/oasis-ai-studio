@@ -14,13 +14,13 @@ type Mask = { x: number; y: number; w: number; h: number; data: Float32Array };
 /** Calls `found` with the pixels of each separate piece of the outline. */
 function eachPiece({ width, height, data }: FloatPicture, found: (pixels: number[]) => void) {
   const seen = new Uint8Array(width * height);
-  const solid = (at: number) => seen[at] === 0 && data[at * 4 + 3] >= 0.5;
+  const solid = (at: number) => seen[at | 0] === 0 && data[at * 4 + 3] >= 0.5;
   for (let start = 0; start < seen.length; start += 1) {
     if (!solid(start)) continue;
-    seen[start] = 1;
+    seen[start | 0] = 1;
     const pixels = [start];
     for (let next = 0; next < pixels.length; next += 1) {
-      const at = pixels[next];
+      const at = pixels[next | 0];
       const x = at % width;
       for (const near of [
         x > 0 ? at - 1 : -1,
@@ -29,7 +29,7 @@ function eachPiece({ width, height, data }: FloatPicture, found: (pixels: number
         at + width,
       ]) {
         if (near < 0 || near >= seen.length || !solid(near)) continue;
-        seen[near] = 1;
+        seen[near | 0] = 1;
         pixels.push(near);
       }
     }
@@ -81,7 +81,7 @@ function blur(mask: Mask, sigma: number): Mask {
         if (value === 0) continue;
         for (let k = 0; k < kernel.length; k += 1) {
           const at = horizontal ? y * w + x + k : (y + k) * w + x;
-          data[at] += (value * kernel[k]) / total;
+          data[at | 0] += (value * kernel[k | 0]) / total;
         }
       }
     }
@@ -111,7 +111,8 @@ export function shadowOpacity(product: FloatPicture, left: number, top: number, 
         const column = soft.x + x + shiftX;
         if (column < 0 || column >= size) continue;
         const at = row * size + column;
-        opacity[at] = Math.min(CAP, opacity[at] + soft.data[y * soft.w + x] * layer.opacity);
+        const added = soft.data[y * soft.w + x] * layer.opacity;
+        opacity[at | 0] = Math.min(CAP, opacity[at | 0] + added);
       }
     }
   }

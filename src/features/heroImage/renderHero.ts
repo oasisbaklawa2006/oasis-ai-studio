@@ -55,7 +55,7 @@ function findProblem(photo: Picture, cutout: Picture): string | null {
   if (!bounds) return "The cut-out is empty.";
   let clear = false;
   for (let offset = 3; offset < cutout.data.length && !clear; offset += 4) {
-    clear = cutout.data[offset] < HAZE;
+    clear = cutout.data[offset | 0] < HAZE;
   }
   if (!clear)
     return "The cut-out still has its background. Upload a PNG with the background removed.";
@@ -119,7 +119,7 @@ function composite(background: Picture, product: FloatPicture, left: number, top
       if (alpha === 0 && shadow === 0) continue;
       const offset = (y * size + x) * 4;
       for (let channel = 0; channel < 3; channel += 1) {
-        const under = toLinear(data[offset + channel]) * (1 - shadow) + tint[channel] * shadow;
+        const under = toLinear(data[offset + channel]) * (1 - shadow) + tint[channel | 0] * shadow;
         const over = alpha === 0 ? 0 : Math.min(alpha, Math.max(0, product.data[from + channel]));
         data[offset + channel] = toSrgb(over + under * (1 - alpha));
       }
