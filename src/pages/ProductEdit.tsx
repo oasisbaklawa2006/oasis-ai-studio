@@ -18,6 +18,7 @@ import { CatalogueWriteModeBanner } from "@/components/CatalogueWriteModeBanner"
 import { ChannelMoqRules } from "@/components/ChannelMoqRules";
 import { ChannelPricingRules } from "@/components/ChannelPricingRules";
 import { CreatableSelect } from "@/components/CreatableSelect";
+import { DraftReceiptActions } from "@/components/DraftReceiptActions";
 import { HelpTip } from "@/components/HelpTip";
 import { LabelReadinessPanel } from "@/components/LabelReadinessPanel";
 import { PageHeader } from "@/components/PageHeader";
@@ -151,6 +152,7 @@ import { computeReadinessLanes } from "@/features/productAuthority/readinessStri
 import { isCurrentAsyncRequest, shouldFetchById } from "@/features/productAuthority/requestRace";
 import {
   changedPriceForm,
+  formWithUnsentPrices,
   priceEntryError,
   skuSaveBlockReason,
   updateProductSafely,
@@ -868,6 +870,11 @@ const ProductEdit = () => {
   // without the button claiming a save is in progress (Defect 2).
   const [productFetchPending, setProductFetchPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [unsentPrices, setUnsentPrices] = useState<{
+    id: string;
+    message: string;
+    kept: boolean;
+  } | null>(null);
   const [rpcContributorRole, setRpcContributorRole] = useState(false);
   const [languageTermsRefreshKey, setLanguageTermsRefreshKey] = useState(0);
 
@@ -2167,12 +2174,16 @@ const ProductEdit = () => {
 
       const savedId = res.data.id as string;
       storedRowRef.current = { id: savedId, row: res.data };
-      const pricingSync = await syncChannelPricingFromForm(
-        changedPriceForm(safePayload, loadedForm),
-        savedId,
-      );
+      const priceForm = changedPriceForm(safePayload, loadedForm);
+      const pricingSync = await syncChannelPricingFromForm(priceForm, savedId);
       if (!isCurrent()) return;
       if (pricingSync.ok !== true && pricingSync.message) {
+        setUnsentPrices({
+          id: savedId,
+          message: pricingSync.message,
+          // A new product reloads under its own address, which clears the typed price.
+          kept: !isNew,
+        });
         toast.warning(`Product saved; channel pricing sync failed: ${pricingSync.message}`);
       } else if (pricingSync.count > 0) {
         toast.message(
@@ -2193,9 +2204,12 @@ const ProductEdit = () => {
         // on the next edit).
       }
 
-      setDirty(false);
-      setForm(reloaded);
-      toast.success("Saved");
+      const pricesSent = pricingSync.ok === true || !pricingSync.message;
+      if (pricesSent) setUnsentPrices(null);
+      // Unsent prices stay in the form, marked unsaved, so the next Save sends them.
+      setDirty(!pricesSent);
+      setForm(pricesSent ? reloaded : formWithUnsentPrices(reloaded, priceForm));
+      toast.success(pricesSent ? "Saved" : "Product saved. Prices were not sent.");
       if (isNew) {
         nav(`/products/${res.data.id}`);
       }
@@ -2436,7 +2450,7 @@ const ProductEdit = () => {
         <PageHeader
           title="Submitted product draft"
           subtitle={`Draft ${savedBuilderDraftId}`}
-          actions={<Button onClick={() => nav("/approvals")}>Approval Inbox</Button>}
+          actions={<DraftReceiptActions />}
         />
         {receipt?.inputs ? (
           <dl>
@@ -2505,6 +2519,18 @@ const ProductEdit = () => {
           </>
         }
       />
+
+      {unsentPrices && unsentPrices.id === id && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          The product is saved, but its prices were not sent for approval: {unsentPrices.message}.
+          {unsentPrices.kept
+            ? " Press Save again to resend them."
+            : " Enter them again and press Save."}
+        </div>
+      )}
 
       {submitError && (
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

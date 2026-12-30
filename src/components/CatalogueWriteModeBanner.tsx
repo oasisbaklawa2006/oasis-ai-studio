@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 
 const MODE_TEXT = {
-  direct: "Your changes are saved straight away.",
+  direct: "Your changes need no approval. On a product form, press Save to keep them.",
   draft: "Your changes go to the owner for approval first.",
   readonly: "You can look, but not change anything here.",
 };

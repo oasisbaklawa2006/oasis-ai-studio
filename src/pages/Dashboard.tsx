@@ -37,31 +37,61 @@ const quickActions = [
   },
 ] satisfies { to: string; label: string; icon: typeof Zap; page: PageKey }[];
 
+type Count = number | "failed" | null;
+
 const Dashboard = () => {
   const { roles, loading, rolesLoading } = useAuth();
   const actions =
     loading || rolesLoading ? [] : quickActions.filter(({ page }) => canAccessPage(roles, page));
-  const [stats, setStats] = useState({ products: 0, media: 0 });
+  // null = not read yet; "failed" = the read did not succeed, so no number is shown.
+  const [stats, setStats] = useState<{ products: Count; media: Count }>({
+    products: null,
+    media: null,
+  });
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the manual retry trigger
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      supabase.from("products").select("*", { count: "exact", head: true }),
-      supabase.from("product_media").select("*", { count: "exact", head: true }),
-    ]).then(([products, media]) => {
-      if (!cancelled) setStats({ products: products.count ?? 0, media: media.count ?? 0 });
+    const read = (table: "products" | "product_media") =>
+      Promise.resolve(supabase.from(table).select("*", { count: "exact", head: true })).then(
+        ({ count, error }): Count => (error || count === null ? "failed" : count),
+        (): Count => "failed",
+      );
+    setStats({ products: null, media: null });
+    void Promise.all([read("products"), read("product_media")]).then(([products, media]) => {
+      if (!cancelled) setStats({ products, media });
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+  const shown = (value: Count) =>
+    value === null ? "…" : value === "failed" ? "Unavailable" : value;
+  const failed = stats.products === "failed" || stats.media === "failed";
 
   return (
     <>
       <PageHeader title="Studio Overview" />
-      <div className="grid grid-cols-2 gap-4 mb-10">
-        <StatCard label="Products" value={stats.products} hint="In master" />
-        <StatCard label="Media Assets" value={stats.media} />
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <StatCard label="Products" value={shown(stats.products)} hint="In master" />
+        <StatCard label="Media Assets" value={shown(stats.media)} />
+      </div>
+      <div className="mb-10">
+        {failed && (
+          <p role="alert" className="text-sm text-destructive">
+            The counts could not be read.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        )}
       </div>
       {actions.length > 0 && (
         <section>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -43,6 +43,7 @@ async function checkMembership(): Promise<Verdict> {
 export const ProtectedRoute = () => {
   const { user, session, loading, signOut } = useAuth();
   const userId = user?.id ?? null;
+  const location = useLocation();
   const token = session?.access_token ?? "";
   const [verdict, setVerdict] = useState<{ userId: string; value: Verdict } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -80,7 +81,10 @@ export const ProtectedRoute = () => {
   }, []);
 
   if (loading) return <Checking />;
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) {
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to="/auth" replace state={{ from }} />;
+  }
   if (!verdict || verdict.userId !== userId) return <Checking />;
   if (verdict.value === "allowed") return <Outlet />;
   if (verdict.value === "unverified") {

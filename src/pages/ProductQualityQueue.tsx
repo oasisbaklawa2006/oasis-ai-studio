@@ -174,6 +174,8 @@ const ProductQualityQueuePage = () => {
     });
   };
 
+  const hiddenSelected = selected.size - filtered.filter((r) => selected.has(r.productId)).length;
+
   const toggleAll = () => {
     if (selected.size === filtered.length) {
       setSelected(new Set());
@@ -514,6 +516,12 @@ const ProductQualityQueuePage = () => {
             >
               Review changes for selected ({selected.size})
             </Button>
+            {hiddenSelected > 0 ? (
+              <p role="status" className="self-center text-xs text-warning">
+                {hiddenSelected} selected {hiddenSelected === 1 ? "product is" : "products are"}{" "}
+                hidden by the current search or filter.
+              </p>
+            ) : null}
           </div>
           {preview ? (
             <div className="rounded-md border p-3 space-y-2" data-testid="bulk-preview">

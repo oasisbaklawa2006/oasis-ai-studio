@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { describeAccessChange } from "@/features/studioAccess/describeAccessChange";
 import {
   filterStudioDirectory,
   type StudioDirectoryFilter,
@@ -89,6 +90,10 @@ export default function UsersAccess() {
 
   const save = async () => {
     if (!selected || saving) return;
+    const changes = describeAccessChange(selected, { status, profiles, overrides });
+    const who = selected.display_name || selected.email || "this employee";
+    const summary = changes.length ? changes.join("\n") : "No change to status, roles or rights.";
+    if (!window.confirm(`Save Studio access for ${who}?\n\n${summary}`)) return;
     setSaving(true);
     try {
       await setStudioAccess({

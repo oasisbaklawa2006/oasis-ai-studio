@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { clearPdfHeroImages } from "@/features/studioUx/clearPdfHeroImages";
 import { type FeatureFlag, refreshFeatureFlags, useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -53,12 +54,14 @@ const PdfHeroCleanup = () => {
   const allowed = roles.includes("owner") || roles.includes("admin");
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [countFailed, setCountFailed] = useState(false);
   const refresh = useCallback(async () => {
-    const { count: c } = await supabase
+    const { count: c, error } = await supabase
       .from("products")
       .select("id", { count: "exact", head: true })
       .ilike("hero_image_url", "%/_pdf_pages/%");
-    setCount(c ?? 0);
+    setCountFailed(Boolean(error));
+    setCount(error ? null : (c ?? 0));
   }, []);
   useEffect(() => {
     if (allowed) refresh();
@@ -68,20 +71,10 @@ const PdfHeroCleanup = () => {
     if (!confirm(`Clear PDF page hero images on ${count} products?`)) return;
     setBusy(true);
     try {
-      const { data: products } = await supabase
-        .from("products")
-        .select("id, hero_image_url")
-        .ilike("hero_image_url", "%/_pdf_pages/%");
-      const urls = (products ?? []).map((p) => p.hero_image_url).filter(Boolean) as string[];
-      const ids = (products ?? []).map((p) => p.id);
-      if (urls.length)
-        await supabase
-          .from("product_media")
-          .update({ type: "source_pdf_page", status: "reference_only" })
-          .in("file_url", urls);
-      if (ids.length)
-        await supabase.from("products").update({ hero_image_url: null }).in("id", ids);
-      toast.success(`Cleared hero on ${ids.length} products`);
+      const { cleared, found } = await clearPdfHeroImages();
+      if (cleared < found)
+        toast.warning(`Cleared hero on ${cleared} of ${found} products. The rest were not saved.`);
+      else toast.success(`Cleared hero on ${cleared} products`);
       await refresh();
     } catch (error: unknown) {
       toast.error(errorMessage(error, "PDF hero cleanup failed"));
@@ -96,7 +89,11 @@ const PdfHeroCleanup = () => {
         <h3 className="font-display">Clear imported PDF page hero images</h3>
       </div>
       <p className="text-sm text-muted-foreground mb-2">
-        {count === null ? "Counting…" : `${count} products use a PDF screenshot as hero.`}
+        {countFailed
+          ? "Could not count the affected products. Reload to try again."
+          : count === null
+            ? "Counting…"
+            : `${count} products use a PDF screenshot as hero.`}
       </p>
       <Button onClick={run} disabled={busy || !count} variant="destructive" size="sm">
         {busy ? (

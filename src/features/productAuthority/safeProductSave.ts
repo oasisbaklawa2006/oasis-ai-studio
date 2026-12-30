@@ -145,3 +145,8 @@ export async function updateProductSafely(
           "Not saved. The product changed while saving, or you may not edit it. Reload and check.",
       };
 }
+
+/** A saved product is re-read without its channel prices; put back the ones that did not send. */
+export function formWithUnsentPrices<T extends Row>(reloaded: T, unsent: Row): T {
+  return { ...reloaded, ...unsent };
+}

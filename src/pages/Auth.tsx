@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import { safeReturnPath } from "@/features/studioUx/safeReturnPath";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -16,13 +17,14 @@ import { supabase } from "@/integrations/supabase/client";
 const Auth = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const returnTo = safeReturnPath((useLocation().state as { from?: unknown } | null)?.from);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user) navigate("/");
-  }, [user, navigate]);
+    if (user) navigate(returnTo);
+  }, [user, navigate, returnTo]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +39,7 @@ const Auth = () => {
         toast.error(error.message);
         return;
       }
-      navigate("/");
+      navigate(returnTo);
     } catch {
       toast.error("Sign-in failed. Please try again.");
     } finally {
