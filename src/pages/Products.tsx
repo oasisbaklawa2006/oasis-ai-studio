@@ -1,16 +1,4 @@
-import {
-  Boxes,
-  Copy,
-  Filter,
-  Image as ImageIcon,
-  Layers,
-  Package,
-  Plus,
-  Search,
-  Tag,
-  X,
-  Zap,
-} from "lucide-react";
+import { Boxes, Copy, Image as ImageIcon, Layers, Package, Plus, Tag, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -19,7 +7,6 @@ import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { ReadinessBadge } from "@/components/ReadinessBadge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import { mediaGovernanceStatusLine } from "@/features/mediaReadiness/mediaGovernanceDisplay";
 import {
@@ -43,6 +30,7 @@ import {
   dimensionCardLabel,
   dimensionIsComplete,
 } from "@/features/readiness/productReadinessSnapshot";
+import { ProductSearchControls } from "@/features/studioUx/ProductSearchControls";
 import { resolveProductCardHeroUrl } from "@/lib/productImage";
 import {
   BASIC_SEARCH_FALLBACK_MESSAGE,
@@ -398,27 +386,15 @@ const Products = () => {
       <div className="sticky top-0 z-20 -mx-4 sm:mx-0 px-4 sm:px-0 mb-6 bg-background/85 backdrop-blur-md py-3">
         <div className="luxe-panel space-y-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <Search className="h-4 w-4 text-accent shrink-0" />
-            <Input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-              }}
-              placeholder="Search by name, SKU, alias…"
-              className="border-0 focus-visible:ring-0 px-0 bg-transparent text-sm min-w-0 flex-1"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
+            <ProductSearchControls
+              query={q}
+              onQuery={setQ}
+              filtersOpen={showFilters}
+              activeFilters={activeFilterCount}
+              onToggleFilters={() => {
                 setShowFilters((v) => !v);
               }}
-              className="shrink-0 rounded-full"
-            >
-              <Filter className="h-3.5 w-3.5 mr-1" />
-              <span className="hidden sm:inline">Filters</span>
-              {activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
-            </Button>
+            />
             <Button
               variant={showArchived ? "secondary" : "outline"}
               size="sm"

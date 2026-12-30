@@ -119,6 +119,11 @@ const FastCreateProduct = () => {
   const [packagingRules, setPackagingRules] = useState<SkuCodeRule[]>([]);
   const [packagingRulesError, setPackagingRulesError] = useState<string | null>(null);
   const [guidedStep, setGuidedStep] = useState<GuidedFastCreateStepId>("capture");
+  // Why Continue was refused, shown beside the button until the draft changes.
+  const [stepError, setStepError] = useState<{
+    draft: FastCreateDraftSnapshot;
+    message: string;
+  } | null>(null);
   const [categorySuggestion, setCategorySuggestion] = useState<FastCreateCategoryKey | null>(null);
   const [categorySuggestionAccepted, setCategorySuggestionAccepted] = useState(false);
   const [_categorySuggestionEditing, setCategorySuggestionEditing] = useState(false);
@@ -482,6 +487,14 @@ const FastCreateProduct = () => {
     }
   };
 
+  // Keyboard and screen-reader users follow the form to the step they moved to.
+  const focusedStep = useRef(guidedStep);
+  useEffect(() => {
+    if (focusedStep.current === guidedStep) return;
+    focusedStep.current = guidedStep;
+    document.querySelector<HTMLElement>(`[data-step-heading="${guidedStep}"]`)?.focus();
+  }, [guidedStep]);
+
   const suggestions = draft.suggestions;
   const aliasesText =
     draft.editedAliases ?? (suggestions ? suggestions.aliases.map((a) => a.alias).join(", ") : "");
@@ -496,9 +509,10 @@ const FastCreateProduct = () => {
   const tryAdvanceGuided = async () => {
     const gate = canLeaveGuidedStep(guidedStep, draft, { readyToCreate, missingRequired });
     if (!gate.ok) {
-      toast.error(gate.reason ?? "Complete this step before continuing.");
+      setStepError({ draft, message: gate.reason ?? "Complete this step before continuing." });
       return;
     }
+    setStepError(null);
     if (guidedStep === "capture") {
       if (!draft.categoryKey && activeCategorySuggestion) {
         setCategorySuggestion(activeCategorySuggestion);
@@ -514,6 +528,7 @@ const FastCreateProduct = () => {
   };
 
   const tryBackGuided = () => {
+    setStepError(null);
     const prev = previousGuidedStep(guidedStep);
     if (prev) setGuidedStep(prev);
   };
@@ -630,7 +645,9 @@ const FastCreateProduct = () => {
           <div className={cn(!showGuided("capture") && "hidden")}>
             <div className="flex items-center gap-2 text-accent">
               <Zap className="h-5 w-5" />
-              <h2 className="font-display text-xl">Step 1 — Photo &amp; name</h2>
+              <h2 data-step-heading="capture" tabIndex={-1} className="font-display text-xl">
+                Step 1 — Photo &amp; name
+              </h2>
             </div>
             <p className="text-xs text-muted-foreground">
               Use the intake tabs to scan a label or upload a photo for OCR. Enter the product name
@@ -662,7 +679,9 @@ const FastCreateProduct = () => {
           </div>
 
           <div className={cn(!showGuided("suggestions") && "hidden")}>
-            <h2 className="font-display text-xl">Step 2 — Review suggestions</h2>
+            <h2 data-step-heading="suggestions" tabIndex={-1} className="font-display text-xl">
+              Step 2 — Review suggestions
+            </h2>
             <SuggestionField
               label="Product line (category)"
               suggested={!!activeCategorySuggestion && !draft.categoryKey}
@@ -730,7 +749,11 @@ const FastCreateProduct = () => {
           <div className={cn(!(showGuided("details") || showGuided("submit")) && "hidden")}>
             <div className="flex items-center gap-2 text-accent">
               <Zap className="h-5 w-5" />
-              <h2 className="font-display text-xl">
+              <h2
+                data-step-heading={showGuided("details") ? "details" : "submit"}
+                tabIndex={-1}
+                className="font-display text-xl"
+              >
                 {showGuided("details")
                   ? "Step 3 — Sale details"
                   : "Step 4 — Approve & create draft"}
@@ -940,7 +963,7 @@ const FastCreateProduct = () => {
 
             {showGuided("submit") && requirements.requiresHeroImage && (
               <div className="space-y-2 rounded-md border border-dashed p-3">
-                <h3 className="text-sm font-medium">Product photo — step 2</h3>
+                <h3 className="text-sm font-medium">Product photo — after approval</h3>
                 <p className="text-xs text-muted-foreground">
                   First submit the product draft for approval. Once approved, resume photo
                   submission using its assigned product record. The photo stays private until
@@ -1029,6 +1052,11 @@ const FastCreateProduct = () => {
           </div>
 
           <div className="flex flex-wrap justify-between gap-2 pt-4 border-t">
+            {stepError?.draft === draft && (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {stepError.message}
+              </p>
+            )}
             <Button
               type="button"
               variant="outline"
