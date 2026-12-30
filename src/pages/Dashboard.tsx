@@ -81,7 +81,13 @@ const Dashboard = () => {
         {failed && (
           <p role="alert" className="text-sm text-destructive">
             The counts could not be read.{" "}
-            <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                setAttempt((n) => n + 1);
+              }}
+            >
               Retry
             </button>
           </p>

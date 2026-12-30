@@ -9,11 +9,22 @@ export function DraftReceiptActions() {
   return (
     <div className="flex flex-wrap items-center gap-3">
       {isReviewer ? (
-        <Button onClick={() => nav("/approvals")}>Approval Inbox</Button>
+        <Button
+          onClick={() => {
+            void nav("/approvals");
+          }}
+        >
+          Approval Inbox
+        </Button>
       ) : (
         <span className="text-sm text-muted-foreground">A reviewer will check it.</span>
       )}
-      <Button variant="outline" onClick={() => nav("/products")}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          void nav("/products");
+        }}
+      >
         Back to products
       </Button>
     </div>

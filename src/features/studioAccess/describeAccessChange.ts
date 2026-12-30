@@ -18,10 +18,12 @@ export function describeAccessChange(before: Current, after: Next): string[] {
     if (!before.profile_keys.includes(role)) lines.push(`Add role: ${plain(role)}`);
   for (const role of before.profile_keys)
     if (!after.profiles.includes(role)) lines.push(`Remove role: ${plain(role)}`);
+  const had = new Map(Object.entries(before.overrides));
+  const has = new Map(Object.entries(after.overrides));
   const keys = new Set([...Object.keys(before.overrides), ...Object.keys(after.overrides)]);
   for (const key of keys) {
-    const was = word(before.overrides[key]);
-    const now = word(after.overrides[key]);
+    const was = word(had.get(key));
+    const now = word(has.get(key));
     if (was !== now) lines.push(`${key.replace("ai_studio.", "")}: ${was} → ${now}`);
   }
   return lines;

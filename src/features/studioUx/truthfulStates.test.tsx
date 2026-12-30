@@ -36,9 +36,14 @@ vi.mock("@/shared/auth/centralPermissions", async (original) => ({
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
 const mount = async (node: ReactNode) => {
-  act(() => root.render(<MemoryRouter>{node}</MemoryRouter>));
+  act(() => {
+    root.render(<MemoryRouter>{node}</MemoryRouter>);
+  });
   await settle();
 };
 
@@ -50,7 +55,9 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
-  act(() => root.unmount());
+  act(() => {
+    root.unmount();
+  });
   host.remove();
 });
 
@@ -75,7 +82,9 @@ describe("Studio states only what is verified", () => {
     expect(host.textContent).toContain("Could not check");
     expect(host.textContent).not.toContain("inbox is restricted");
     db.reviewer = { data: true, error: null };
-    act(() => host.querySelector("button")?.click());
+    act(() => {
+      host.querySelector("button")?.click();
+    });
     await settle();
     expect(host.textContent).toBe("inbox");
   });

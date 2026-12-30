@@ -24,6 +24,8 @@ export function useCatalogueReviewer() {
     isReviewer: verdict === true,
     loading: verdict === null,
     unverified: verdict === "unverified",
-    retry: () => setAttempt((n) => n + 1),
+    retry: () => {
+      setAttempt((n) => n + 1);
+    },
   };
 }
