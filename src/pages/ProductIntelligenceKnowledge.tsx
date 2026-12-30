@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { runAllKnowledgeGoldenCases } from "@/features/productIntelligence/knowledge/goldenHarness";
+import KnowledgeLists from "@/features/productIntelligence/knowledge/KnowledgeLists";
 import {
   buildKnowledgePublicationCandidate,
   buildWhatsAppIntelligenceKnowledge,
@@ -486,6 +487,7 @@ export default function ProductIntelligenceKnowledgePage() {
               </p>
             ) : null}
           </div>
+          <KnowledgeLists key={coreSnapshot?.id ?? ""} />
           <ul className="text-sm list-disc pl-5 space-y-1">
             <li>
               Candidate status:{" "}
@@ -501,10 +503,6 @@ export default function ProductIntelligenceKnowledgePage() {
                   ? "NOT HANDOFF ELIGIBLE (fixture)"
                   : "NOT HANDOFF READY (missing derived catalogue version provenance)"}
             </li>
-            <li>Core review: {coreSnapshot ? "PENDING IN CORE" : "NOT EXECUTED"}</li>
-            <li>Core approval: NOT EXECUTED</li>
-            <li>Core activation: NOT EXECUTED</li>
-            <li>Not reviewed · Not approved · Not active</li>
           </ul>
           {derivedIdempotencyKey ? (
             <p className="font-mono text-xs break-all">idempotency {derivedIdempotencyKey}</p>
