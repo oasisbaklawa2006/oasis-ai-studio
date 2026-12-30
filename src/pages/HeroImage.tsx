@@ -67,7 +67,7 @@ export default function HeroImage() {
         <p className="text-sm text-muted-foreground">
           Your product pixels on the studio background. No AI, and nothing is uploaded.
         </p>
-        <p className="rounded-md border border-amber-500/50 p-2 text-sm">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm">
           Trial: the shadow is estimated and the standard's acceptance checks have not been run. Do
           not publish these images yet.
         </p>

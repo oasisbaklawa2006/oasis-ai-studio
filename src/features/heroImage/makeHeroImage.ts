@@ -17,7 +17,9 @@ function canvasFor(width: number, height: number) {
 }
 
 async function decode(file: Blob): Promise<Picture> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
+    throw new Error("That file could not be read as an image.");
+  });
   try {
     const { width, height } = bitmap;
     if (width * height > MAX_PIXELS) throw new Error("Use a photo of at most 50 megapixels.");
