@@ -46,13 +46,7 @@ function nextStep(list: KnowledgeList): { label: string; rpc: string } | null {
 }
 
 /** The product lists sent to Core, and the steps that put one into use by the WhatsApp AI. */
-export default function KnowledgeLists({
-  rpc = defaultRpc,
-  refreshKey = "",
-}: {
-  rpc?: KnowledgeListRpc;
-  refreshKey?: string;
-}) {
+export default function KnowledgeLists({ rpc = defaultRpc }: { rpc?: KnowledgeListRpc }) {
   const [lists, setLists] = useState<KnowledgeList[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -66,7 +60,7 @@ export default function KnowledgeLists({
 
   useEffect(() => {
     void load();
-  }, [load, refreshKey]);
+  }, [load]);
 
   const run = async (name: string, id: string) => {
     setBusy(true);

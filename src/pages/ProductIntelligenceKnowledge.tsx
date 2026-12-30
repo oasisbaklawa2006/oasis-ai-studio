@@ -3,8 +3,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
-import KnowledgeLists from "@/features/productIntelligence/knowledge/KnowledgeLists";
 import { runAllKnowledgeGoldenCases } from "@/features/productIntelligence/knowledge/goldenHarness";
+import KnowledgeLists from "@/features/productIntelligence/knowledge/KnowledgeLists";
 import {
   buildKnowledgePublicationCandidate,
   buildWhatsAppIntelligenceKnowledge,
@@ -487,7 +487,7 @@ export default function ProductIntelligenceKnowledgePage() {
               </p>
             ) : null}
           </div>
-          <KnowledgeLists refreshKey={coreSnapshot?.id ?? ""} />
+          <KnowledgeLists key={coreSnapshot?.id ?? ""} />
           <ul className="text-sm list-disc pl-5 space-y-1">
             <li>
               Candidate status:{" "}
