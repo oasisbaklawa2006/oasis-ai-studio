@@ -67,16 +67,16 @@ describe("Hero image", () => {
       );
     });
     const hint = () => host.querySelector('[role="status"]')?.textContent;
-    const button = () =>
+    const buttonHtml = () =>
       Array.from(host.querySelectorAll("button")).find(
         (each) => each.textContent === "Make hero image",
       ) as HTMLButtonElement;
     expect(hint()).toBe("To start, choose the photo.");
-    expect(button().disabled).toBe(true);
+    expect(buttonHtml().disabled).toBe(true);
     await choose("#hero-photo", file("tray.png"));
     expect(hint()).toBeUndefined();
     await act(async () => {
-      button().click();
+      buttonHtml().click();
     });
     expect(vi.mocked(makeHeroImage)).toHaveBeenLastCalledWith(expect.any(File), null);
     expect(host.textContent).toContain("The outline was found automatically.");
