@@ -1,5 +1,5 @@
 import { ArrowRight, Download, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,6 +18,11 @@ import type {
   StagedCategory1Row,
   SubmitBatchResult,
 } from "@/features/category1Import/types";
+import {
+  clearUploadProgress,
+  loadUploadProgress,
+  saveUploadProgress,
+} from "@/features/category1Import/uploadProgress";
 
 /** Served from /public — downloadable import template (not auto-loaded). */
 export const CATEGORY1_IMPORT_TEMPLATE_URL = "/templates/category1-import-template.csv";
@@ -127,6 +132,54 @@ export default function Category1ImportStaging() {
   const [sent, setSent] = useState<ReadonlySet<number>>(new Set());
   const [filter, setFilter] = useState<Status | "all">("all");
 
+  const [restored, setRestored] = useState(false);
+
+  // Bring back the file after a reload, checking again which rows already reached approval.
+  useEffect(() => {
+    const saved = loadUploadProgress();
+    if (!saved) return;
+    let current = true;
+    setLoading(true);
+    const show = (checked: StagedCategory1Row[], tick: boolean) => {
+      if (!current) return;
+      const done = new Set(saved.sent);
+      setParsed(saved.parsed);
+      setStaged(checked);
+      setSent(done);
+      setSelected(new Set(tick ? [...tickNew(checked)].filter((i) => !done.has(i)) : []));
+      setRestored(true);
+      setLoading(false);
+    };
+    detectExistingProductDuplicates(saved.staged).then(
+      (checked) => {
+        show(checked, true);
+      },
+      () => {
+        show(saved.staged, false);
+        toast.error("Could not check for products you already have. Nothing is ticked.");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (parsed) saveUploadProgress(parsed, staged, sent);
+  }, [parsed, staged, sent]);
+
+  const sending = progress !== null;
+  useEffect(() => {
+    if (!sending) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [sending]);
+
   const rows = useMemo(
     () =>
       staged.map((entry) => ({
@@ -164,6 +217,8 @@ export default function Category1ImportStaging() {
   const onFile = async (file: File | null) => {
     if (!file) return;
     setLoading(true);
+    setRestored(false);
+    clearUploadProgress();
     setResult(null);
     setSent(new Set());
     setFilter("all");
@@ -275,6 +330,11 @@ export default function Category1ImportStaging() {
 
       {staged.length > 0 && parsed && (
         <>
+          {restored && (
+            <p role="status" className="mb-4 text-sm text-muted-foreground">
+              Restored {parsed.fileName} after the page reloaded.
+            </p>
+          )}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {[{ key: "all" as const, label: "All" }, ...STATUSES]
               .filter(({ key }) => key === "all" || count(key) > 0)

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthorityStatusBadges } from "@/components/catalogueAuthority/AuthorityStatusBadges";
+import { LoadFailed } from "@/components/LoadFailed";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -137,8 +138,11 @@ export default function CatalogueBuilder() {
   const loadFailure = getCollectionsLoadFailure();
   const collectionsAvailable = isCatalogueCollectionAuthoringAvailable(persistenceSource);
 
+  const [dataFailed, setDataFailed] = useState(false);
+
   const refresh = useCallback(async () => {
     setLoading(true);
+    setDataFailed(false);
     try {
       const [cols, prodRes, bundle] = await Promise.all([
         listCollections(),
@@ -160,6 +164,7 @@ export default function CatalogueBuilder() {
         return cols[0]?.id ?? null;
       });
     } catch (e) {
+      setDataFailed(true);
       toast.error(e instanceof Error ? e.message : "Failed to load catalogue builder data");
     } finally {
       setLoading(false);
@@ -527,7 +532,15 @@ export default function CatalogueBuilder() {
                     </div>
                   </button>
                 ))}
-                {!collections.length && !loading && (
+                {!collections.length && !loading && dataFailed && (
+                  <LoadFailed
+                    what="your collections"
+                    onRetry={() => {
+                      void refresh();
+                    }}
+                  />
+                )}
+                {!collections.length && !loading && !dataFailed && (
                   <p className="text-sm text-muted-foreground">No collections yet.</p>
                 )}
               </div>
