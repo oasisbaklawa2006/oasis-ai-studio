@@ -26,6 +26,7 @@ const DataCorrection = lazy(() => import("./pages/DataCorrection"));
 const FastCreateHeroSubmission = lazy(() => import("./pages/FastCreateHeroSubmission"));
 const FastCreateProduct = lazy(() => import("./pages/FastCreateProduct"));
 const Media = lazy(() => import("./pages/Media"));
+const HeroImage = lazy(() => import("./pages/HeroImage"));
 const MediaReview = lazy(() => import("./pages/MediaReview"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const OperatorInbox = lazy(() => import("./pages/OperatorInbox"));
@@ -185,6 +186,14 @@ const App = () => (
                     element={
                       <RoleGate page="media">
                         <Media />
+                      </RoleGate>
+                    }
+                  />
+                  <Route
+                    path="/media/hero"
+                    element={
+                      <RoleGate page="media">
+                        <HeroImage />
                       </RoleGate>
                     }
                   />

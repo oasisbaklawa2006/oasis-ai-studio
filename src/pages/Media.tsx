@@ -441,6 +441,9 @@ const Media = () => {
             <Button variant="outline" size="sm" asChild>
               <Link to="/media/review">Media Review</Link>
             </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/media/hero">Hero image</Link>
+            </Button>
             {canMutate ? (
               <Dialog open={open} onOpenChange={changeDialogOpen}>
                 <DialogTrigger asChild>
