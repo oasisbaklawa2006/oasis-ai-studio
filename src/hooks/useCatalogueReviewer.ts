@@ -1,20 +1,29 @@
 import { useEffect, useState } from "react";
-import { isCatalogueReviewer } from "@/shared/auth/centralPermissions";
+import { checkCatalogueReviewer } from "@/shared/auth/centralPermissions";
 
-/** Resolves catalogue reviewer RPC once on mount — shared by approval surfaces. */
+type Verdict = boolean | "unverified" | null;
+
+/** Resolves catalogue reviewer RPC on mount — shared by approval surfaces. */
 export function useCatalogueReviewer() {
-  const [isReviewer, setIsReviewer] = useState<boolean | null>(null);
+  const [verdict, setVerdict] = useState<Verdict>(null);
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the manual re-check trigger
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const ok = await isCatalogueReviewer();
-      if (!cancelled) setIsReviewer(ok);
-    })();
+    setVerdict(null);
+    void checkCatalogueReviewer().then((ok) => {
+      if (!cancelled) setVerdict(ok ?? "unverified");
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  return { isReviewer: isReviewer === true, loading: isReviewer === null };
+  return {
+    isReviewer: verdict === true,
+    loading: verdict === null,
+    unverified: verdict === "unverified",
+    retry: () => setAttempt((n) => n + 1),
+  };
 }

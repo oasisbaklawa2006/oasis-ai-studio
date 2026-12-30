@@ -51,6 +51,7 @@ function optionalText(value: unknown): string | null | undefined {
 
 function parseEntries(raw: string): CatalogueSourceEntryInput[] {
   let parsed: unknown;
+  if (!raw.trim()) throw new Error("Paste at least one source entry.");
   try {
     parsed = JSON.parse(raw);
   } catch {
@@ -123,7 +124,7 @@ export default function CatalogueSourceIntake() {
   const [revision, setRevision] = useState("");
   const [sourceHash, setSourceHash] = useState("");
   const [dedupeKey, setDedupeKey] = useState("");
-  const [entriesJson, setEntriesJson] = useState(exampleEntries);
+  const [entriesJson, setEntriesJson] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -498,6 +499,7 @@ export default function CatalogueSourceIntake() {
                 <Textarea
                   id="catalogue-source-entries-json"
                   value={entriesJson}
+                  placeholder={exampleEntries}
                   onChange={(e) => setEntriesJson(e.target.value)}
                   className="min-h-[360px] font-mono text-xs"
                   spellCheck={false}

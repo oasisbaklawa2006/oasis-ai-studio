@@ -8,9 +8,13 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   signInWithPassword: vi.fn(),
   toastError: vi.fn(),
+  state: null as unknown,
 }));
 
-vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => mocks.navigate,
+  useLocation: () => ({ state: mocks.state }),
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mocks.useAuth() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { signInWithPassword: mocks.signInWithPassword } },
@@ -21,6 +25,7 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  mocks.state = null;
   mocks.navigate.mockReset();
   mocks.useAuth.mockReset().mockReturnValue({ user: null });
   mocks.signInWithPassword.mockReset().mockResolvedValue({ error: null });
@@ -53,6 +58,13 @@ describe("Studio's invite-only entry (#272)", () => {
     mocks.useAuth.mockReturnValue({ user: { id: "employee-id" } });
     await act(async () => root.render(<Auth />));
     expect(mocks.navigate).toHaveBeenCalledWith("/");
+  });
+
+  it("returns a signed-in employee to the page they were opening", async () => {
+    mocks.state = { from: "/products/new/fast" };
+    mocks.useAuth.mockReturnValue({ user: { id: "employee-id" } });
+    await act(async () => root.render(<Auth />));
+    expect(mocks.navigate).toHaveBeenCalledWith("/products/new/fast");
   });
 
   it("does not create any new identity when a signed-out employee views the entry", async () => {

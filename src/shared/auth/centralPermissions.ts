@@ -46,6 +46,11 @@ export async function hasPermission(permissionKey: string): Promise<boolean> {
  * thrown/rejected call.
  */
 export async function isCatalogueReviewer(): Promise<boolean> {
+  return (await checkCatalogueReviewer()) === true;
+}
+
+/** `null` means the answer could not be obtained. It grants nothing, but is not a refusal. */
+export async function checkCatalogueReviewer(): Promise<boolean | null> {
   try {
     const { data, error } = await supabase.rpc("is_catalogue_reviewer");
 
@@ -53,7 +58,7 @@ export async function isCatalogueReviewer(): Promise<boolean> {
       if (import.meta.env.DEV) {
         console.error("[CentralPermissions] is_catalogue_reviewer failed:", error);
       }
-      return false;
+      return null;
     }
 
     return !!data;
@@ -63,7 +68,7 @@ export async function isCatalogueReviewer(): Promise<boolean> {
     if (import.meta.env.DEV) {
       console.error("[CentralPermissions] is_catalogue_reviewer threw:", error);
     }
-    return false;
+    return null;
   }
 }
 

@@ -96,6 +96,10 @@ describe("bulk fix", () => {
     });
     await settle();
     await press("Select all visible");
+    type('input[placeholder*="earch"]', "Blank");
+    await settle();
+    expect(host.textContent).toContain("1 selected product is hidden");
+    type('input[placeholder*="earch"]', "");
     choose("#bulk-field", "gst_rate");
     type("#bulk-value", "5");
     await press("Review changes");
