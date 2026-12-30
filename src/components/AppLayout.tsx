@@ -16,7 +16,7 @@ import {
   Wand2,
   Wrench,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -84,6 +84,21 @@ export const AppLayout = () => {
   const { user, roles, signOut, loading, rolesLoading } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    sidebarRef.current?.querySelector<HTMLElement>("a[href], button")?.focus();
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
   const [studioAccessAllowed, setStudioAccessAllowed] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -133,9 +148,13 @@ export const AppLayout = () => {
   return (
     <div className="min-h-screen flex bg-background">
       <aside
+        ref={sidebarRef}
         className={cn(
-          "fixed lg:static inset-y-0 left-0 z-40 w-64 bg-sidebar text-sidebar-foreground transition-transform lg:translate-x-0 no-print flex flex-col",
-          open ? "translate-x-0" : "-translate-x-full",
+          "fixed lg:static inset-y-0 left-0 z-40 w-64 bg-sidebar text-sidebar-foreground lg:translate-x-0 no-print flex flex-col",
+          // Closed on a phone it is also hidden, so the keyboard cannot reach it.
+          open
+            ? "translate-x-0 transition-transform"
+            : "-translate-x-full max-lg:invisible transition-[transform,visibility]",
         )}
       >
         <div className="px-6 py-6 border-b border-sidebar-border">
@@ -233,7 +252,9 @@ export const AppLayout = () => {
       <div className="flex-1 min-w-0 flex flex-col w-full max-w-full">
         <header className="lg:hidden sticky top-0 z-30 bg-background/80 backdrop-blur border-b px-3 h-14 flex items-center justify-between no-print">
           <button
+            ref={menuButtonRef}
             type="button"
+            aria-expanded={open}
             onClick={() => setOpen(!open)}
             className="p-2"
             aria-label="Open navigation"

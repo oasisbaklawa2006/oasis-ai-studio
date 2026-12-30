@@ -6,7 +6,7 @@ export const GUIDED_FAST_CREATE_STEPS = [
   { id: "capture", label: "Photo & name", order: 1 },
   { id: "suggestions", label: "Review suggestions", order: 2 },
   { id: "details", label: "Sale details", order: 3 },
-  { id: "submit", label: "Approve draft", order: 4 },
+  { id: "submit", label: "Approve & create draft", order: 4 },
 ] as const;
 
 export type GuidedFastCreateStepId = (typeof GUIDED_FAST_CREATE_STEPS)[number]["id"];

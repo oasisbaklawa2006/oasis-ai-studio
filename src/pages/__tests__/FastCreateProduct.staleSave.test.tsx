@@ -441,7 +441,7 @@ describe("FastCreateProduct other async handlers vs. draft replacement", () => {
     await mountPageWithOriginalDraft();
     await advanceGuidedToSubmit();
     expect(host.querySelector('input[aria-label="Select hero photo"]')).toBeNull();
-    expect(host.textContent).toContain("Product photo — step 2");
+    expect(host.textContent).toContain("Product photo — after approval");
     expect(h.upload).not.toHaveBeenCalled();
     expect(loadFastCreateDraft()?.heroUrl).toBeNull();
     expect(createButton().disabled).toBe(false);
@@ -839,5 +839,34 @@ describe("FastCreateProduct async results vs. input changes (same draft)", () =>
     const [code, label] = Array.from(dialog.querySelectorAll("input"));
     expect(code.value).toBe("SECONDBOX");
     expect(label.value).toBe("Second Box");
+  });
+});
+
+describe("FastCreateProduct step feedback", () => {
+  it("shows why Continue is blocked beside the button, not in a toast over it", async () => {
+    saveFastCreateDraft(emptyFastCreateDraft());
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <FastCreateProduct />
+        </MemoryRouter>,
+      );
+    });
+    await flush();
+    h.toast.error.mockClear();
+    await clickContinue();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      "Enter a product name to continue.",
+    );
+    expect(h.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("moves focus to the new step's heading", async () => {
+    await mountPageWithOriginalDraft();
+    await advanceGuidedToSuggestions();
+    expect(document.activeElement?.textContent).toBe("Step 2 — Review suggestions");
   });
 });
