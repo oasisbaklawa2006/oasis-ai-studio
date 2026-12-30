@@ -1,4 +1,4 @@
-// The browser side: read the two files, render in a worker, write the finished images.
+// The browser side: read the files, render in a worker, write the finished images.
 import type { Picture } from "./background";
 import type { HeroAnswer, HeroJob } from "./heroWorker";
 
@@ -69,9 +69,12 @@ const COPY_QUALITY = new Map([
   [400, 0.85],
 ]);
 
-export async function makeHeroImage(photo: File, cutout: File): Promise<HeroImages> {
+export async function makeHeroImage(photo: File, cutout: File | null): Promise<HeroImages> {
   try {
-    const answer = await render({ photo: await decode(photo), cutout: await decode(cutout) });
+    const answer = await render({
+      photo: await decode(photo),
+      cutout: cutout ? await decode(cutout) : null,
+    });
     if (answer.ok === false) return { ok: false, problem: answer.problem };
     const name = photo.name.replace(/\.[^.]*$/, "") || "product";
     const files: HeroFile[] = [];

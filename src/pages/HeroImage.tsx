@@ -40,7 +40,7 @@ export default function HeroImage() {
   };
 
   const make = async () => {
-    if (!photo || !cutout) return;
+    if (!photo) return;
     startOver();
     const request = current.current;
     setWorking(true);
@@ -60,19 +60,12 @@ export default function HeroImage() {
   };
 
   const master = downloads.at(0);
-  const missing = photo
-    ? cutout
-      ? null
-      : "the cut-out of this photo"
-    : cutout
-      ? "the original photo"
-      : "the original photo and its cut-out";
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Hero image</h1>
         <p className="text-sm text-muted-foreground">
-          Your product pixels on the studio background. No AI, and nothing is uploaded.
+          Your product pixels on the studio background. Nothing is redrawn and nothing is uploaded.
         </p>
         <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm">
           Trial: the shadow is estimated and the standard's acceptance checks have not been run. Do
@@ -80,7 +73,7 @@ export default function HeroImage() {
         </p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="hero-photo">1. Original photo</Label>
+        <Label htmlFor="hero-photo">Photo</Label>
         <Input
           id="hero-photo"
           type="file"
@@ -96,7 +89,7 @@ export default function HeroImage() {
         </p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="hero-cutout">2. Cut-out of the same photo</Label>
+        <Label htmlFor="hero-cutout">Your own cut-out (optional)</Label>
         <Input
           id="hero-cutout"
           type="file"
@@ -107,16 +100,17 @@ export default function HeroImage() {
           }}
         />
         <p className="text-xs text-muted-foreground">
-          A PNG with the background removed, at the same pixel size. Only its outline is used.
+          Leave empty and the outline is found for you. To correct it, add a PNG of the same size
+          with the background removed.
         </p>
       </div>
-      <Button type="button" disabled={!photo || !cutout || working} onClick={() => void make()}>
+      <Button type="button" disabled={!photo || working} onClick={() => void make()}>
         {working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {working ? "Making… this can take a minute" : "Make hero image"}
       </Button>
-      {missing && (
+      {!photo && (
         <p role="status" className="text-sm text-muted-foreground">
-          {`To start, choose ${missing}.`}
+          To start, choose the photo.
         </p>
       )}
       {problem && (
@@ -137,7 +131,10 @@ export default function HeroImage() {
             </figure>
             <figure>
               <img src={master.url} alt="Hero" className="w-full rounded-md object-contain" />
-              <figcaption>Hero image. Check the outline and the shadow at full size.</figcaption>
+              <figcaption>
+                {cutout ? "Hero image." : "Hero image. The outline was found automatically."} Check
+                the outline and the shadow at full size.
+              </figcaption>
             </figure>
           </div>
           <div className="flex flex-wrap gap-2">
