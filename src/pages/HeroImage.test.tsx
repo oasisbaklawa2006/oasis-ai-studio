@@ -31,7 +31,8 @@ async function makeFromTwoFiles() {
   const buttonHtml = Array.from(host.querySelectorAll("button")).find(
     (button) => button.textContent === "Make hero image",
   ) as HTMLButtonElement;
-  expect(buttonHtml.disabled).toBe(true);
+  const lockedBeforeFiles = buttonHtml.matches(":disabled");
+  expect(lockedBeforeFiles).toBe(true);
   await choose("#hero-photo", file("tray.png"));
   await choose("#hero-cutout", file("tray-cutout.png"));
   await act(async () => {
