@@ -11,7 +11,7 @@ export function DraftReceiptActions() {
       {isReviewer ? (
         <Button
           onClick={() => {
-            void nav("/approvals");
+            nav("/approvals");
           }}
         >
           Approval Inbox
@@ -22,7 +22,7 @@ export function DraftReceiptActions() {
       <Button
         variant="outline"
         onClick={() => {
-          void nav("/products");
+          nav("/products");
         }}
       >
         Back to products
