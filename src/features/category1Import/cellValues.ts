@@ -7,8 +7,9 @@ const DIGITS = /^\d+$/;
 
 /** Plain digits, or digits grouped with commas (1,750 and 1,00,000). */
 function isNumber(text: string): boolean {
-  const [whole, fraction, ...extra] = text.replace(/^-/, "").split(".");
-  if (extra.length > 0 || (fraction !== undefined && !DIGITS.test(fraction))) return false;
+  const parts = text.replace(/^-/, "").split(".");
+  const [whole] = parts;
+  if (parts.length > 2 || (parts.length === 2 && !DIGITS.test(parts[1]))) return false;
   const groups = whole.split(",");
   if (!groups.every((group) => DIGITS.test(group))) return false;
   if (groups.length === 1) return true;
