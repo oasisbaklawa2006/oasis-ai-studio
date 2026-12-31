@@ -11,7 +11,9 @@ export const COMPANY_IDENTITY = {
 export const LABEL_MANUFACTURER_DETAILS = `Manufactured By: Oasis Baklawa - ${COMPANY_IDENTITY.legalName}, ${COMPANY_IDENTITY.address}`;
 
 /** Fill the maker and FSSAI licence on a draft only where the product has none; a reviewer still approves them. */
-export function withCompanyLabelDefaults(compliance: Record<string, unknown>): Record<string, unknown> {
+export function withCompanyLabelDefaults(
+  compliance: Record<string, unknown>,
+): Record<string, unknown> {
   return {
     ...compliance,
     fssai_licence_number: compliance.fssai_licence_number || COMPANY_IDENTITY.fssai,

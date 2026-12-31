@@ -35,7 +35,6 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { COMPANY_IDENTITY, withCompanyLabelDefaults } from "@/lib/companyIdentity";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
 import {
   loadProductDraftPayload,
@@ -86,6 +85,7 @@ import {
   validatePalletMetadata,
 } from "@/features/productTruth/palletMetadataAuthority";
 import { supabase } from "@/integrations/supabase/client";
+import { COMPANY_IDENTITY, withCompanyLabelDefaults } from "@/lib/companyIdentity";
 import { fetchActiveSkuCodeRules } from "@/lib/skuCodeRules";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 
@@ -2312,18 +2312,20 @@ const ProductEdit = () => {
           b2b_price: payload.b2b_price,
           export_price: payload.export_price ? Math.round(Number(payload.export_price)) : null,
         },
-        compliance: withCompanyLabelDefaults(appendLiveLegalFieldsToContributorCompliance(
-          {
-            ...factualCompositionDraftPayload(payload),
-            manufactured_by: COMPANY_IDENTITY.legalName,
-            production_unit: COMPANY_IDENTITY.address,
-            customer_care: `Call ${COMPANY_IDENTITY.carePhone} | E-Mail: ${COMPANY_IDENTITY.email}`,
-            complaint_text:
-              "If dissatisfied, tell us why and send the packet(s) along with bill of purchase to the above-mentioned address.",
-            label_disclaimer: "Draft label data — requires admin/compliance approval.",
-          },
-          payload,
-        )),
+        compliance: withCompanyLabelDefaults(
+          appendLiveLegalFieldsToContributorCompliance(
+            {
+              ...factualCompositionDraftPayload(payload),
+              manufactured_by: COMPANY_IDENTITY.legalName,
+              production_unit: COMPANY_IDENTITY.address,
+              customer_care: `Call ${COMPANY_IDENTITY.carePhone} | E-Mail: ${COMPANY_IDENTITY.email}`,
+              complaint_text:
+                "If dissatisfied, tell us why and send the packet(s) along with bill of purchase to the above-mentioned address.",
+              label_disclaimer: "Draft label data — requires admin/compliance approval.",
+            },
+            payload,
+          ),
+        ),
         private_label: {
           available: payload.private_label_allowed,
           moq: payload.private_label_moq,
