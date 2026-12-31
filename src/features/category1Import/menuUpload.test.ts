@@ -136,3 +136,33 @@ describe("a row carrying an existing SKU", () => {
     ]);
   });
 });
+
+describe("an SKU that a retired product also has", () => {
+  const product = (id: string, name: string, is_active: boolean) => ({
+    id,
+    sku: "OAS-9",
+    name,
+    pack_size: null,
+    is_active,
+  });
+  const check = async () =>
+    (
+      await detectExistingProductDuplicates([
+        stage({ product_name: "Sample", sku: "OAS-9", category: "Sweets", primary_uom: "kg" }),
+      ])
+    )[0];
+
+  it("updates the product in use, whichever is listed last", async () => {
+    db.products = [product("a", "In use", true), product("b", "Retired", false)];
+    db.drafts = [];
+    expect((await check()).duplicates.map((d) => d.existingProductId)).toEqual(["a"]);
+  });
+
+  it("is refused when two products in use share it", async () => {
+    db.products = [product("a", "One", true), product("b", "Two", true)];
+    db.drafts = [];
+    const row = await check();
+    expect(row.canSubmit).toBe(false);
+    expect(row.duplicates).toEqual([]);
+  });
+});
