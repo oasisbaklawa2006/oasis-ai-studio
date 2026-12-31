@@ -21,6 +21,7 @@ import type { ProductBuilderForm } from "@/features/productBuilder/contract";
 import type { FastCreateCategoryKey } from "@/features/productDefaults/categoryDefaults";
 import { assertNoBlockingProductCollisions } from "@/features/productGovernance/productDuplicateContract";
 import { factualCompositionDraftPayload } from "@/features/productTruth/productFactualCompositionCanonical";
+import { withCompanyLabelDefaults } from "@/lib/companyIdentity";
 import { stripUnapprovedComplianceFields } from "@/lib/compliance/aiComplianceSafety";
 import { canWriteProductsDirectly, isCatalogueContributor } from "@/shared/auth/centralPermissions";
 import {
@@ -203,14 +204,16 @@ export function buildFastCreateGroupedDraftPayload(
       main_department: form.main_department,
       production_department: form.production_department,
     },
-    compliance: appendLiveLegalFieldsToContributorCompliance(
-      {
-        hsn_code: form.hsn_code,
-        gst_rate: form.gst_rate,
-        allergen_warnings: form.allergen_warnings,
-        ...factualCompositionDraftPayload(form),
-      },
-      form,
+    compliance: withCompanyLabelDefaults(
+      appendLiveLegalFieldsToContributorCompliance(
+        {
+          hsn_code: form.hsn_code,
+          gst_rate: form.gst_rate,
+          allergen_warnings: form.allergen_warnings,
+          ...factualCompositionDraftPayload(form),
+        },
+        form,
+      ),
     ),
     // Core's approval RPC consumes tax and prices from the pricing group.
     // These are the same guarded form values submitted for human review.
