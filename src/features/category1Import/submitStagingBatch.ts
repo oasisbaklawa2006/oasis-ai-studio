@@ -2,13 +2,15 @@ import { submitCatalogueDraft } from "@/features/catalogueDrafts/draftService";
 import { buildCategory1DraftPayload } from "./buildDraftPayload";
 import { createImportLogEntry, isImportLogsTableAvailable } from "./importLogService";
 import type { StagedCategory1Row, SubmitBatchResult } from "./types";
+import { buildUpdatePayload, submitRuleDrafts } from "./updateExisting";
 
 export function newBatchId(): string {
   return `cat1-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /**
- * Submits validated rows as catalogue_product_drafts only — never master products.
+ * Submits validated rows as drafts only, never master products. A row for an existing product also proposes
+ * its B2B price and minimum order, because approving a product update writes neither rule.
  */
 export async function submitCategory1StagingBatch(args: {
   batchId: string;
@@ -35,11 +37,11 @@ export async function submitCategory1StagingBatch(args: {
       continue;
     }
 
-    const payload = buildCategory1DraftPayload({
-      row: entry.row,
-      batchId: args.batchId,
-      fileName: args.fileName,
-    });
+    const existing = entry.duplicates.find((d) => d.kind === "existing_sku");
+    const source = { row: entry.row, batchId: args.batchId, fileName: args.fileName };
+    const payload = existing
+      ? buildUpdatePayload({ ...source, existingName: existing.existingName })
+      : buildCategory1DraftPayload(source);
 
     const warningNotes = entry.issues
       .filter((i) => i.level === "warning")
@@ -48,9 +50,9 @@ export async function submitCategory1StagingBatch(args: {
 
     const draftRes = await submitCatalogueDraft({
       draftType: "product",
-      operation: "create",
+      operation: existing ? "update" : "create",
       payload,
-      targetRecordId: null,
+      targetRecordId: existing?.existingProductId ?? null,
     });
 
     if (!draftRes.ok) {
@@ -82,6 +84,16 @@ export async function submitCategory1StagingBatch(args: {
     }
 
     result.submitted += 1;
+
+    if (existing?.existingProductId) {
+      const problem = await submitRuleDrafts(entry.row, existing.existingProductId);
+      if (problem) {
+        result.failed.push({
+          rowIndex: entry.row.rowIndex,
+          message: `Product change sent, but ${problem}`,
+        });
+      }
+    }
   }
 
   return result;
