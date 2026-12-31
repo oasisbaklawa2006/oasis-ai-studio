@@ -3,8 +3,23 @@
  * reported, never guessed.
  */
 
+const DIGITS = /^\d+$/;
+
 /** Plain digits, or digits grouped with commas (1,750 and 1,00,000). */
-const NUMBER = /^-?(\d+|\d{1,3}(,\d{2,3})*,\d{3})(\.\d+)?$/;
+function isNumber(text: string): boolean {
+  const [whole, fraction, ...extra] = text.replace(/^-/, "").split(".");
+  if (extra.length > 0 || (fraction !== undefined && !DIGITS.test(fraction))) return false;
+  const groups = whole.split(",");
+  if (!groups.every((group) => DIGITS.test(group))) return false;
+  if (groups.length === 1) return true;
+  const [first, ...rest] = groups;
+  const last = rest.pop();
+  return (
+    first.length <= 3 &&
+    last?.length === 3 &&
+    rest.every((group) => group.length === 2 || group.length === 3)
+  );
+}
 
 export function readNumber(typed: string, percent = false): number | null {
   let text = typed
@@ -12,7 +27,7 @@ export function readNumber(typed: string, percent = false): number | null {
     .replace(/^(₹|rs\.?|inr)\s*/i, "")
     .replace(/\s*\/-$/, "");
   if (percent) text = text.replace(/\s*%$/, "");
-  return NUMBER.test(text) ? Number(text.replaceAll(",", "")) : null;
+  return isNumber(text) ? Number(text.replaceAll(",", "")) : null;
 }
 
 /** HSN codes have 4, 6 or 8 digits, so an odd count is a leading zero Excel removed. */
