@@ -54,6 +54,34 @@ describe("Hero image", () => {
     host.remove();
   });
 
+  it("needs only the photo, and says so while the button is off", async () => {
+    vi.mocked(makeHeroImage).mockResolvedValue({
+      ok: true,
+      files: [{ size: 3000, file: file("hero-3000.png") }],
+    });
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <HeroImage />
+        </MemoryRouter>,
+      );
+    });
+    const hint = () => host.querySelector('[role="status"]')?.textContent;
+    const buttonHtml = () =>
+      Array.from(host.querySelectorAll("button")).find(
+        (each) => each.textContent === "Make hero image",
+      ) as HTMLButtonElement;
+    expect(hint()).toBe("To start, choose the photo.");
+    expect(buttonHtml().disabled).toBe(true);
+    await choose("#hero-photo", file("tray.png"));
+    expect(hint()).toBeUndefined();
+    await act(async () => {
+      buttonHtml().click();
+    });
+    expect(vi.mocked(makeHeroImage)).toHaveBeenLastCalledWith(expect.any(File), null);
+    expect(host.textContent).toContain("The outline was found automatically.");
+  });
+
   it("says why a photo was refused", async () => {
     vi.mocked(makeHeroImage).mockResolvedValue({ ok: false, problem: "The cut-out is empty." });
     await makeFromTwoFiles();
