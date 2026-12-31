@@ -85,6 +85,12 @@ export function buildCategory1DraftPayload(args: {
       qty_content_uom: payload.qty_content_uom,
       pack_preview: packPreview(payload),
       pack_size: payload.pack_size,
+      // Approval reads counted pieces only from this typed field.
+      ...(payload.qty_content_uom === "pcs" &&
+      Number.isInteger(payload.qty_per_pack) &&
+      (payload.qty_per_pack ?? 0) > 0
+        ? { content_quantity: { value: payload.qty_per_pack, unit: "pcs" } }
+        : {}),
       net_weight_g: payload.net_weight_g,
       gross_weight_g: payload.gross_weight_g,
     },

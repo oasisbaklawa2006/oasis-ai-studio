@@ -1,3 +1,11 @@
+import {
+  DEPARTMENTS,
+  PRODUCTION_DEPARTMENTS,
+  readDepartment,
+  readHsn,
+  readNumber,
+  readUnit,
+} from "./cellValues";
 import type { Category1AuthorityRow, ColumnMappingEntry } from "./types";
 
 /** Authority file header aliases → canonical Category 1 field. */
@@ -81,12 +89,6 @@ export function normalizeHeader(header: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
-function parseNumber(value: string | undefined): number | null {
-  if (value == null || value.trim() === "") return null;
-  const n = Number(value.replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
 function parseBool(value: string | undefined, defaultValue: boolean): boolean {
   if (value == null || value.trim() === "") return defaultValue;
   return BOOL_TRUE.has(value.trim().toLowerCase());
@@ -113,6 +115,18 @@ export function mapRawRowToCategory1(
     mapped[field] = value;
   }
 
+  const unreadable: { column: string; typed: string }[] = [];
+  const parseNumber = (value: string | undefined, column: string): number | null => {
+    const typed = value?.trim();
+    if (!typed) return null;
+    const n = readNumber(typed, column === "gst_rate");
+    if (n == null) unreadable.push({ column, typed });
+    return n;
+  };
+  const unit = (value: string | undefined) => (value?.trim() ? readUnit(value.trim()) : null);
+  const department = (value: string | undefined, known: ReadonlySet<string>) =>
+    value?.trim() ? readDepartment(value.trim(), known) : null;
+
   return {
     rowIndex,
     product_name: (mapped.product_name ?? "").trim(),
@@ -124,39 +138,43 @@ export function mapRawRowToCategory1(
     product_type: mapped.product_type?.trim() || null,
     description: mapped.description?.trim() || null,
     short_description: mapped.short_description?.trim() || null,
-    main_department: mapped.main_department?.trim() || null,
-    production_department: mapped.production_department?.trim() || null,
-    primary_uom: mapped.primary_uom?.trim() || null,
-    b2b_uom: mapped.b2b_uom?.trim() || null,
-    retail_uom: mapped.retail_uom?.trim() || null,
-    approximate_piece_weight_g: parseNumber(mapped.approximate_piece_weight_g),
+    main_department: department(mapped.main_department, DEPARTMENTS),
+    production_department: department(mapped.production_department, PRODUCTION_DEPARTMENTS),
+    primary_uom: unit(mapped.primary_uom),
+    b2b_uom: unit(mapped.b2b_uom),
+    retail_uom: unit(mapped.retail_uom),
+    approximate_piece_weight_g: parseNumber(
+      mapped.approximate_piece_weight_g,
+      "approximate_piece_weight_g",
+    ),
     pack_size: mapped.pack_size?.trim() || null,
     primary_pack_type: mapped.primary_pack_type?.trim() || null,
-    primary_pack_uom: mapped.primary_pack_uom?.trim() || null,
-    qty_per_pack: parseNumber(mapped.qty_per_pack),
-    qty_content_uom: mapped.qty_content_uom?.trim() || null,
-    net_weight_g: parseNumber(mapped.net_weight_g),
-    gross_weight_g: parseNumber(mapped.gross_weight_g),
-    mrp: parseNumber(mapped.mrp),
-    b2b_price: parseNumber(mapped.b2b_price),
-    export_price: parseNumber(mapped.export_price),
-    gst_rate: parseNumber(mapped.gst_rate),
-    hsn_code: mapped.hsn_code?.trim() || null,
+    primary_pack_uom: unit(mapped.primary_pack_uom),
+    qty_per_pack: parseNumber(mapped.qty_per_pack, "qty_per_pack"),
+    qty_content_uom: unit(mapped.qty_content_uom),
+    net_weight_g: parseNumber(mapped.net_weight_g, "net_weight_g"),
+    gross_weight_g: parseNumber(mapped.gross_weight_g, "gross_weight_g"),
+    mrp: parseNumber(mapped.mrp, "mrp"),
+    b2b_price: parseNumber(mapped.b2b_price, "b2b_price"),
+    export_price: parseNumber(mapped.export_price, "export_price"),
+    gst_rate: parseNumber(mapped.gst_rate, "gst_rate"),
+    hsn_code: mapped.hsn_code?.trim() ? readHsn(mapped.hsn_code.trim()) : null,
     currency: mapped.currency?.trim() || "INR",
-    moq_value: parseNumber(mapped.moq_value),
-    moq_uom: mapped.moq_uom?.trim() || null,
-    increment_value: parseNumber(mapped.increment_value),
-    increment_uom: mapped.increment_uom?.trim() || null,
-    shelf_life_days: parseNumber(mapped.shelf_life_days),
+    moq_value: parseNumber(mapped.moq_value, "moq_value"),
+    moq_uom: unit(mapped.moq_uom),
+    increment_value: parseNumber(mapped.increment_value, "increment_value"),
+    increment_uom: unit(mapped.increment_uom),
+    shelf_life_days: parseNumber(mapped.shelf_life_days, "shelf_life_days"),
     storage_instructions: mapped.storage_instructions?.trim() || null,
     ingredients: mapped.ingredients?.trim() || null,
     allergen_warnings: mapped.allergen_warnings?.trim() || null,
     source_document: mapped.source_document?.trim() || defaultSourceDocument,
-    source_page: parseNumber(mapped.source_page ?? undefined),
+    source_page: parseNumber(mapped.source_page, "source_page"),
     source_pdf_sku: mapped.source_pdf_sku?.trim() || null,
     import_confidence: mapped.import_confidence?.trim() || null,
     is_active: parseBool(mapped.is_active, true),
     is_catalogue_ready: parseBool(mapped.is_catalogue_ready, false),
+    unreadable,
   };
 }
 

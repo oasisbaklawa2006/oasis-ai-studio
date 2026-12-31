@@ -42,6 +42,8 @@ export type Category1AuthorityRow = {
   import_confidence: string | null;
   is_active: boolean;
   is_catalogue_ready: boolean;
+  /** Number cells that hold something else. They block the row, so nothing is saved blank by mistake. */
+  unreadable?: { column: string; typed: string }[];
 };
 
 export type ColumnMappingEntry = {

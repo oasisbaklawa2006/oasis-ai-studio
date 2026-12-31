@@ -1,33 +1,6 @@
+import { DEPARTMENTS, isHsn, PRODUCTION_DEPARTMENTS, UNITS } from "./cellValues";
 import { menuSkuCodes, withMenuTaxDefaults } from "./menuTaxonomy";
 import type { Category1AuthorityRow, ValidationIssue } from "./types";
-
-const DEPARTMENTS = new Set(["ready_goods_store", "packing_assembly", "third_party_goods_store"]);
-
-const PRODUCTION_DEPARTMENTS = new Set([
-  "arabic_sweets",
-  "dragees",
-  "fusion_sweets",
-  "chocolates_confectionery",
-  "seasoned_nuts_mixes",
-  "bakery",
-]);
-
-const UOMS = new Set([
-  "kg",
-  "grams",
-  "pcs",
-  "box",
-  "carton",
-  "tray",
-  "pack",
-  "litre",
-  "ml",
-  "bundle",
-  "basket",
-  "jar",
-  "packet",
-  "tub",
-]);
 
 function isPositiveNumber(value: number | null | undefined): boolean {
   return value != null && Number.isFinite(value) && value >= 0;
@@ -93,23 +66,59 @@ export function validateCategory1Row(row: Category1AuthorityRow): ValidationIssu
     });
   }
 
-  if (
-    row.main_department === "ready_goods_store" &&
-    row.production_department &&
-    !PRODUCTION_DEPARTMENTS.has(row.production_department)
-  ) {
+  if (row.production_department && !PRODUCTION_DEPARTMENTS.has(row.production_department)) {
     issues.push({
-      level: "warning",
+      level: "error",
       code: "unknown_production_department",
-      message: `Unknown production_department "${row.production_department}"`,
+      message: `Unknown production_department "${row.production_department}". Use one of: ${[...PRODUCTION_DEPARTMENTS].join(", ")}`,
     });
   }
 
-  if (row.primary_uom && !UOMS.has(row.primary_uom.toLowerCase())) {
+  if (row.primary_uom && !UNITS.has(row.primary_uom)) {
     issues.push({
       level: "warning",
       code: "unknown_uom",
       message: `UOM "${row.primary_uom}" is not in the standard list`,
+    });
+  }
+
+  for (const { column, typed } of row.unreadable ?? []) {
+    issues.push({
+      level: "error",
+      code: `unreadable_${column}`,
+      message: `${column} "${typed}" is not a plain number. Type digits only; units go in their own column`,
+    });
+  }
+
+  if (tax.hsn_code && !isHsn(tax.hsn_code)) {
+    issues.push({
+      level: "error",
+      code: "invalid_hsn_code",
+      message: `HSN code "${tax.hsn_code}" must be 4, 6 or 8 digits`,
+    });
+  }
+
+  if (row.gst_rate != null && row.gst_rate > 0 && row.gst_rate < 1) {
+    issues.push({
+      level: "error",
+      code: "gst_is_a_fraction",
+      message: `GST rate ${row.gst_rate} looks like an Excel percentage cell. Type the number alone, for example 5`,
+    });
+  }
+
+  if ((row.b2b_price ?? 0) > 0 && !(row.b2b_uom ?? row.primary_uom)) {
+    issues.push({
+      level: "warning",
+      code: "missing_price_unit",
+      message: "No unit, so no buyer price will be proposed",
+    });
+  }
+
+  if ((row.moq_value ?? 0) > 0 && !row.moq_uom) {
+    issues.push({
+      level: "warning",
+      code: "missing_moq_unit",
+      message: "No moq_uom, so no minimum order will be proposed",
     });
   }
 
