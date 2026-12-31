@@ -64,6 +64,7 @@ export type DuplicateMatch = {
   matchedRowIndex?: number;
   existingProductId?: string;
   existingLabel?: string;
+  existingName?: string;
 };
 
 export type StagedCategory1Row = {

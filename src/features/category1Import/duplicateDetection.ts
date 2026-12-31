@@ -83,8 +83,8 @@ async function readAll<T>(page: (from: number, to: number) => Page<T>): Promise<
 
 /**
  * Compares the rows with the product list and with drafts still waiting for approval. Read only.
- * An existing SKU blocks the row. The same name only warns, since it can be a new pack size; the page leaves
- * such rows unticked.
+ * A row carrying an existing SKU updates that product. The same name without a SKU only warns, since it can
+ * be a new pack size; the page leaves such rows unticked.
  */
 export async function detectExistingProductDuplicates(
   staged: StagedCategory1Row[],
@@ -93,15 +93,15 @@ export async function detectExistingProductDuplicates(
     readAll<ExistingProduct>((from, to) =>
       supabase.from("products").select("id, sku, name, pack_size").order("id").range(from, to),
     ),
-    readAll<{ name: string | null }>((from, to) =>
-      // The generated types do not list the draft tables.
-      (supabase as unknown as SupabaseClient)
-        .from("catalogue_product_drafts")
-        .select("name:payload->identity->>product_name")
-        .eq("status", "pending_approval")
-        .eq("operation", "create")
-        .order("id")
-        .range(from, to),
+    readAll<{ name: string | null; operation: string; target_record_id: string | null }>(
+      (from, to) =>
+        // The generated types do not list the draft tables.
+        (supabase as unknown as SupabaseClient)
+          .from("catalogue_product_drafts")
+          .select("name:payload->identity->>product_name, operation, target_record_id")
+          .eq("status", "pending_approval")
+          .order("id")
+          .range(from, to),
     ),
   ]);
 
@@ -113,7 +113,12 @@ export async function detectExistingProductDuplicates(
     const name = normalizeProductName(product.name);
     if (name && !nameIndex.has(name)) nameIndex.set(name, product);
   }
-  const waiting = new Set(drafts.map((draft) => normalizeProductName(draft.name)));
+  const waiting = new Set(
+    drafts.filter((d) => d.operation !== "update").map((d) => normalizeProductName(d.name)),
+  );
+  const changing = new Set(
+    drafts.filter((d) => d.operation === "update").map((d) => d.target_record_id),
+  );
 
   return staged.map((entry) => {
     const duplicates = [...entry.duplicates];
@@ -130,11 +135,12 @@ export async function detectExistingProductDuplicates(
         matchedValue: entry.row.sku ?? "",
         existingProductId: bySku.id,
         existingLabel: label,
+        existingName: bySku.name ?? undefined,
       });
       issues.push({
-        level: "error",
+        level: "warning",
         code: "duplicate_existing_sku",
-        message: `SKU already exists: ${label}`,
+        message: `Updates the product you already have: ${label}`,
       });
     } else if (byName) {
       const label = productCollisionLabel(byName);
@@ -150,7 +156,7 @@ export async function detectExistingProductDuplicates(
         message: `Already in the product list: ${label}${byName.pack_size ? `, ${byName.pack_size}` : ""}`,
       });
     }
-    if (name && waiting.has(name)) {
+    if (bySku ? changing.has(bySku.id) : name && waiting.has(name)) {
       duplicates.push({ kind: "waiting_draft", matchedValue: entry.row.product_name });
       issues.push({
         level: "warning",

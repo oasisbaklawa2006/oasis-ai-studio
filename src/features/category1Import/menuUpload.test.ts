@@ -123,3 +123,16 @@ describe("rows before sending", () => {
     expect(payload.packing.primary_pack_type).toBeNull();
   });
 });
+
+describe("a row carrying an existing SKU", () => {
+  it("is sent as an update of that product, not refused", async () => {
+    db.products = [{ id: "p", sku: "OAS-1", name: "Cashew Finger", pack_size: null }];
+    const [row] = await detectExistingProductDuplicates([
+      stage({ product: "Finger Cashew", sku: "OAS-1", category: "Arabic Sweets" }),
+    ]);
+    expect(row.canSubmit).toBe(true);
+    expect(row.duplicates).toMatchObject([
+      { kind: "existing_sku", existingProductId: "p", existingName: "Cashew Finger" },
+    ]);
+  });
+});

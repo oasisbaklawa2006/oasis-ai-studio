@@ -43,6 +43,7 @@ const STATUSES = [
     label: "Cannot send",
     className: "bg-destructive/10 text-destructive border-destructive/30",
   },
+  { key: "update", label: "Update", className: "bg-accent/10 text-accent border-accent/20" },
   { key: "sent", label: "Sent", className: "bg-success/10 text-success border-success/20" },
 ] as const;
 type Status = (typeof STATUSES)[number]["key"];
@@ -60,12 +61,15 @@ function statusOf(row: StagedCategory1Row): Status {
   if (row.duplicates.some((d) => d.kind === "existing_name" || d.kind === "waiting_draft"))
     return "existing";
   if (!row.canSubmit) return "blocked";
+  if (row.duplicates.some((d) => d.kind === "existing_sku")) return "update";
   return row.issues.length ? "check" : "new";
 }
 
-/** Existing products start unticked, so that uploading a whole menu does not add them a second time. */
+/** Name matches start unticked, so that uploading a whole menu does not add them a second time. */
 const tickNew = (rows: StagedCategory1Row[]) =>
-  new Set(rows.filter((r) => ["new", "check"].includes(statusOf(r))).map((r) => r.row.rowIndex));
+  new Set(
+    rows.filter((r) => ["new", "check", "update"].includes(statusOf(r))).map((r) => r.row.rowIndex),
+  );
 
 function CategoryTaxForm({
   category,
