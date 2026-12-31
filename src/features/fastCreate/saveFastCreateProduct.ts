@@ -1,3 +1,4 @@
+import { withCompanyLabelDefaults } from "@/lib/companyIdentity";
 import { appendLiveLegalFieldsToContributorCompliance } from "@/features/catalogueDrafts/catalogueProductDraftApproval";
 import {
   readIntakeBarcode,
@@ -203,7 +204,7 @@ export function buildFastCreateGroupedDraftPayload(
       main_department: form.main_department,
       production_department: form.production_department,
     },
-    compliance: appendLiveLegalFieldsToContributorCompliance(
+    compliance: withCompanyLabelDefaults(appendLiveLegalFieldsToContributorCompliance(
       {
         hsn_code: form.hsn_code,
         gst_rate: form.gst_rate,
@@ -211,7 +212,7 @@ export function buildFastCreateGroupedDraftPayload(
         ...factualCompositionDraftPayload(form),
       },
       form,
-    ),
+    )),
     // Core's approval RPC consumes tax and prices from the pricing group.
     // These are the same guarded form values submitted for human review.
     ...([form.hsn_code, form.gst_rate, form.mrp, form.b2b_price].some(
