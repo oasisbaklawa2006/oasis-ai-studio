@@ -291,7 +291,7 @@ const productSkuBlock = (payload: ApprovalItem["payload"]): string | null => {
 const isUploadedProduct = (item: ApprovalItem) =>
   item.status === "pending_approval" &&
   item.draftType === "product" &&
-  item.operation === "create" &&
+  (item.operation === "create" || item.operation === "update") &&
   nestedRead(item.payload, "category1_import") === true &&
   productSkuBlock(item.payload) === null;
 
@@ -624,8 +624,9 @@ export default function ApprovalInbox() {
               <span className="font-medium text-foreground">
                 {uploaded.length} products from the menu upload are waiting.
               </span>{" "}
-              Approving adds them to the product list with a new SKU. Buyers do not see them until
-              they have a photo, an approved price and are published.
+              A new one gets a SKU, and buyers do not see it until it has a photo, an approved price
+              and is published. A change updates the product you already have, including what buyers
+              see of it.
             </p>
             {bulk ? (
               <p role="status">
