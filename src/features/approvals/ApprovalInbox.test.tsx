@@ -215,3 +215,14 @@ it("shows what a price draft would change", async () => {
   expect(container.textContent).toContain("Price: ₹1200 per kg");
   expect(container.textContent).toContain("GST: Not set");
 });
+
+it("includes changes to existing products from the upload in approve all", async () => {
+  onlyFrom("catalogue_product_drafts", [uploaded("a"), { ...uploaded("b"), operation: "update" }]);
+  mocks.rpc.mockImplementation(approvedResult);
+  await act(async () => {
+    root.render(renderInbox());
+  });
+  await act(async () => buttonNamed(/^Approve all 2/)?.click());
+  await act(async () => buttonNamed(/^(Yes, approve|Approve) (all )?2/)?.click());
+  expect(mocks.rpc.mock.calls.map(([, args]) => args.draft_id).sort()).toEqual(["a", "b"]);
+});

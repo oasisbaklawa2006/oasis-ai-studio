@@ -61,6 +61,7 @@ type ExistingProduct = {
   sku: string | null;
   name: string | null;
   pack_size: string | null;
+  is_active: boolean | null;
 };
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -91,7 +92,11 @@ export async function detectExistingProductDuplicates(
 ): Promise<StagedCategory1Row[]> {
   const [products, drafts] = await Promise.all([
     readAll<ExistingProduct>((from, to) =>
-      supabase.from("products").select("id, sku, name, pack_size").order("id").range(from, to),
+      supabase
+        .from("products")
+        .select("id, sku, name, pack_size, is_active")
+        .order("id")
+        .range(from, to),
     ),
     readAll<{ name: string | null; operation: string; target_record_id: string | null }>(
       (from, to) =>
@@ -105,11 +110,17 @@ export async function detectExistingProductDuplicates(
     ),
   ]);
 
+  // Retired products often keep an SKU that a live product also has, so a live one wins.
   const skuIndex = new Map<string, ExistingProduct>();
+  const sharedByLive = new Set<string>();
   const nameIndex = new Map<string, ExistingProduct>();
   for (const product of products) {
     const sku = normalizeProductSku(product.sku);
-    if (sku) skuIndex.set(sku, product);
+    if (sku) {
+      const held = skuIndex.get(sku);
+      if (held && held.is_active !== false && product.is_active !== false) sharedByLive.add(sku);
+      if (!held || held.is_active === false) skuIndex.set(sku, product);
+    }
     const name = normalizeProductName(product.name);
     if (name && !nameIndex.has(name)) nameIndex.set(name, product);
   }
@@ -128,7 +139,13 @@ export async function detectExistingProductDuplicates(
     const name = normalizeProductName(entry.row.product_name);
     const bySku = sku ? skuIndex.get(sku) : undefined;
     const byName = name ? nameIndex.get(name) : undefined;
-    if (bySku) {
+    if (sku && sharedByLive.has(sku)) {
+      issues.push({
+        level: "error",
+        code: "duplicate_existing_sku",
+        message: `More than one product in use has the SKU ${entry.row.sku}. Fix the SKU first.`,
+      });
+    } else if (bySku) {
       const label = productCollisionLabel(bySku);
       duplicates.push({
         kind: "existing_sku",
