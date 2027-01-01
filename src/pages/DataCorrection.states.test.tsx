@@ -59,6 +59,7 @@ it("explains a failed load in plain words and can retry", async () => {
   expect(host.textContent).toContain("Check your connection and try again");
   expect(host.textContent).not.toContain("TypeError");
   expect(host.textContent).not.toContain("0 of 0 products");
+  expect(host.textContent).not.toContain("No products match these filters");
   const retry = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Retry");
   mocks.products.mockResolvedValue({ data: [], error: null });
   await act(async () => {

@@ -161,6 +161,7 @@ const Products = () => {
   const [authorityReady, setAuthorityReady] = useState(false);
   const [readinessUnavailable, setReadinessUnavailable] = useState(false);
   const [productsLoadError, setProductsLoadError] = useState<string | null>(null);
+  const [productsLoaded, setProductsLoaded] = useState(false);
 
   useEffect(() => {
     void reloadToken; // Explicit refresh requests must reload the authority bundle.
@@ -180,6 +181,7 @@ const Products = () => {
         setProductsLoadError(null);
       }
       setItems(productsResult.products);
+      setProductsLoaded(true);
 
       const bundle = await fetchProductAuthorityBundle();
       if (cancelled) return;
@@ -852,12 +854,19 @@ const Products = () => {
         {filtered.length === 0 && (
           <div className="col-span-full text-center py-12 space-y-3">
             <div className="text-muted-foreground text-sm">
-              {q.trim()
-                ? "No products found by this name, SKU, or alias. Try another spelling."
-                : productsLoadError
-                  ? "Could not load products. Check your connection and try again."
-                  : "No products match these filters."}
+              {!productsLoaded
+                ? "Loading products…"
+                : q.trim()
+                  ? "No products found by this name, SKU, or alias. Try another spelling."
+                  : productsLoadError
+                    ? "Could not load products. Check your connection and try again."
+                    : "No products match these filters."}
             </div>
+            {productsLoadError && (
+              <Button variant="outline" size="sm" onClick={reloadProducts}>
+                Retry
+              </Button>
+            )}
             {activeFilterCount > 0 && (
               <Button variant="outline" size="sm" onClick={clearAll}>
                 <X className="h-3.5 w-3.5 mr-1" />

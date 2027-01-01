@@ -650,7 +650,7 @@ export default function CatalogueBuilder() {
               <CardContent className="py-12 text-center text-muted-foreground">
                 {collectionsAvailable
                   ? "Create or select a collection to start building a print catalogue."
-                  : "Collection authoring is blocked until the governed Core collection contract is deployed."}
+                  : "Collections cannot be used right now. Press Refresh to try again."}
               </CardContent>
             </Card>
           ) : (

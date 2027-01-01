@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { plainError } from "@/lib/plainError";
 
 export type WhatsAppDraftRow = {
   id: string;
@@ -54,10 +55,7 @@ export async function fetchDraftVisibility(): Promise<DraftVisibilityResult> {
     return {
       drafts: [],
       decisions: [],
-      error:
-        draftsRes.error?.message ??
-        decisionsRes.error?.message ??
-        "Failed to load draft visibility",
+      error: `Drafts could not be loaded. ${plainError(draftsRes.error ?? decisionsRes.error)}`,
     };
   }
 
