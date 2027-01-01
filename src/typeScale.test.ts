@@ -15,9 +15,9 @@ describe("type scale", () => {
   // P3-01: nothing on screen is set below 12px.
   it("uses no text class or style under 12px", () => {
     const tooSmall = sources.flatMap(([file, text]) =>
-      (
-        text.match(/text-\[(?:\d|1[01])(?:\.\d+)?px\]|font-size:\s*(?:\d|1[01])(?:\.\d+)?px/g) ?? []
-      ).map((found) => `${file}: ${found}`),
+      [...text.matchAll(/(?:text-\[|font-size:\s*)([\d.]+)px/g)]
+        .filter(([, size]) => Number(size) < 12)
+        .map(([found]) => `${file}: ${found}`),
     );
     expect(tooSmall).toEqual([]);
   });

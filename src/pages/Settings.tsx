@@ -193,7 +193,7 @@ const FeatureCard = ({
           <div className="text-xs text-muted-foreground">{f.description}</div>
         </div>
         <span
-          className={`badge-soft text-xs uppercase ${STATUS_TONE[f.status] ?? "bg-muted text-muted-foreground"}`}
+          className={`badge-soft text-xs uppercase ${(STATUS_TONE as Partial<typeof STATUS_TONE>)[f.status] ?? "bg-muted text-muted-foreground"}`}
         >
           {plainCode(f.status)}
         </span>

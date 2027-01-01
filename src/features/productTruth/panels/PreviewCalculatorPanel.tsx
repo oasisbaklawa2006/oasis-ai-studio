@@ -80,7 +80,9 @@ export function PreviewCalculatorPanel({
           <Input
             aria-label="Quantity"
             value={qty}
-            onChange={(e) => setQty(e.target.value)}
+            onChange={(e) => {
+              setQty(e.target.value);
+            }}
             className="h-9"
           />
         </div>
@@ -89,7 +91,9 @@ export function PreviewCalculatorPanel({
           <Input
             aria-label="UOM"
             value={uom}
-            onChange={(e) => setUom(e.target.value)}
+            onChange={(e) => {
+              setUom(e.target.value);
+            }}
             className="h-9"
           />
         </div>
@@ -98,7 +102,9 @@ export function PreviewCalculatorPanel({
           <Input
             aria-label="Channel"
             value={channel}
-            onChange={(e) => setChannel(e.target.value)}
+            onChange={(e) => {
+              setChannel(e.target.value);
+            }}
             className="h-9"
           />
         </div>

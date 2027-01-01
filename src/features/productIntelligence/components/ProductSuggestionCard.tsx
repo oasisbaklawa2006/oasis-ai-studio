@@ -62,7 +62,12 @@ export function ProductSuggestionCard({
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Product suggestion
         </span>
-        <Badge variant={BAND_VARIANT[resolution.confidence_band] ?? "outline"} className="text-xs">
+        <Badge
+          variant={
+            (BAND_VARIANT as Partial<typeof BAND_VARIANT>)[resolution.confidence_band] ?? "outline"
+          }
+          className="text-xs"
+        >
           {resolution.confidence_band}
         </Badge>
         <Badge variant="outline" className="text-xs">
