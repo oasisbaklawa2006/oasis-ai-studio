@@ -187,7 +187,7 @@ const PilotReadinessDashboard = () => {
           </div>
 
           <div className="mb-6 rounded-lg border p-4">
-            <h3 className="font-display text-lg mb-2">Infrastructure</h3>
+            <h2 className="font-display text-lg mb-2">Infrastructure</h2>
             <InfraRow
               label="product-media bucket"
               status={

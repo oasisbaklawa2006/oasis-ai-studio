@@ -4,10 +4,16 @@ type Props = {
   form: Record<string, unknown>;
 };
 
-const PERSISTENCE_LABEL: Record<string, string> = {
-  products_row: "products row",
-  composition_only: "composition only (BOM/hamper)",
-  product_variants_row: "product_variants row",
+const SCOPE_LABEL: Record<string, string> = {
+  product_sku: "Single product",
+  explicit_variant_graph: "Has variant links",
+};
+
+const LEVEL_LABEL: Record<string, string> = {
+  basis_product: "Main product",
+  sellable_sku: "This SKU",
+  variant_option: "Variant (flavour, size or pack)",
+  composition_child: "Item inside a BOM or hamper",
 };
 
 export function ProductVariantHierarchyPanel({ form }: Props) {
@@ -15,18 +21,16 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
 
   return (
     <div className="card-elevated p-4 space-y-3">
-      <h4 className="font-medium">Product / variant hierarchy</h4>
+      <h3 className="font-medium">Product / variant hierarchy</h3>
       <p className="text-xs text-muted-foreground">
-        Sellable SKU identity lives on the <code>products</code> row. Explicit variant parentage (
-        <code>basis_product_id</code> / <code>product_variants.variant_key</code>) is governed Core
-        authority — write access is admin-gated server-side (Core RLS), never bypassed here.
-        Pack/carton logistics are managed separately — never modelled as product variants here.
+        Shows how this SKU relates to other products. Only an admin can change these links. Cartons
+        and packs are not variants.
       </p>
 
       <dl className="grid sm:grid-cols-2 gap-2 text-sm">
         <div>
-          <dt className="text-muted-foreground text-xs">Scope</dt>
-          <dd className="font-mono text-xs">{canonical.scope}</dd>
+          <dt className="text-muted-foreground text-xs">Type</dt>
+          <dd>{SCOPE_LABEL[canonical.scope] ?? "Product"}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground text-xs">SKU</dt>
@@ -40,7 +44,7 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
             key={node.level}
             className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border/50 pb-2 last:border-0"
           >
-            <span className="font-medium">{node.label}</span>
+            <span className="font-medium">{LEVEL_LABEL[node.level] ?? node.label}</span>
             {node.present ? (
               <span className="text-muted-foreground">
                 {node.sku ?? node.productId ?? "present"}
@@ -49,9 +53,6 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
             ) : (
               <span className="text-muted-foreground">not set</span>
             )}
-            <span className="text-[10px] uppercase text-muted-foreground">
-              {PERSISTENCE_LABEL[node.persistence] ?? node.persistence}
-            </span>
           </li>
         ))}
       </ol>
@@ -68,8 +69,7 @@ export function ProductVariantHierarchyPanel({ form }: Props) {
       )}
 
       <p className="text-xs text-muted-foreground">
-        Composition refs (product_bom_items.parent_product_id; hampers.parent_product_id) are not
-        sellable variant parentage.
+        Items inside a BOM or hamper are not variants.
       </p>
     </div>
   );

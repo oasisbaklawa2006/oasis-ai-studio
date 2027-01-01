@@ -130,7 +130,7 @@ export function ProductActionsMenu({
           {!isArchived && (
             <DropdownMenuItem
               disabled={!PRODUCT_ARCHIVE_AVAILABLE}
-              title="Core archive capability is not available"
+              title="Archiving is not available yet"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -147,7 +147,7 @@ export function ProductActionsMenu({
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
                 disabled={!PRODUCT_DELETE_AVAILABLE}
-                title="Core deletion capability is not available"
+                title="Deleting is not available yet"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

@@ -73,7 +73,7 @@ export function ProductLanguageTermsPanel({
     <div className="space-y-4">
       <div className="card-elevated p-4 space-y-3">
         <div>
-          <h4 className="font-medium">Product language terms</h4>
+          <h3 className="font-medium">Product language terms</h3>
           <p className="text-xs text-muted-foreground mt-1">
             Seven-class Oasis language model — official name plus six editable term types for search
             and channels.

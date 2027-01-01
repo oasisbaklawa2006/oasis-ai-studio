@@ -710,7 +710,7 @@ const Products = () => {
                   </div>
 
                   {matched && (
-                    <div className="text-[11px] text-accent">
+                    <div className="text-[11px] text-accent-text">
                       Matched by alias: <span className="font-medium">{matched}</span>
                     </div>
                   )}

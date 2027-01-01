@@ -43,7 +43,7 @@ const STATUSES = [
     label: "Cannot send",
     className: "bg-destructive/10 text-destructive border-destructive/30",
   },
-  { key: "update", label: "Update", className: "bg-accent/10 text-accent border-accent/20" },
+  { key: "update", label: "Update", className: "bg-accent/10 text-accent-text border-accent/20" },
   { key: "sent", label: "Sent", className: "bg-success/10 text-success border-success/20" },
 ] as const;
 type Status = (typeof STATUSES)[number]["key"];
@@ -307,7 +307,7 @@ export default function Category1ImportStaging() {
           <a
             href={CATEGORY1_IMPORT_TEMPLATE_URL}
             download={CATEGORY1_IMPORT_TEMPLATE_FILENAME}
-            className="text-accent inline-flex items-center gap-1 underline"
+            className="text-accent-text inline-flex items-center gap-1 underline"
           >
             <Download className="h-3 w-3" aria-hidden />
             Download a template
@@ -326,7 +326,10 @@ export default function Category1ImportStaging() {
               Row {f.rowIndex}: {f.message}
             </p>
           ))}
-          <Link to="/approvals" className="text-accent inline-flex items-center gap-1 underline">
+          <Link
+            to="/approvals"
+            className="text-accent-text inline-flex items-center gap-1 underline"
+          >
             Open the approval inbox <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>

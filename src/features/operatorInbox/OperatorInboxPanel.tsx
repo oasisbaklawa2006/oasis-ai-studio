@@ -297,7 +297,7 @@ export default function OperatorInboxPanel() {
     <div className="space-y-6 max-w-3xl">
       <PageHeader
         title="WhatsApp Operator Inbox"
-        subtitle="Phase 2F — Meta webhook ingest, realtime inbox, quantity-aware drafts, and read-only draft visibility."
+        subtitle="Incoming WhatsApp messages and the order drafts made from them."
         actions={
           isPhase2cTestSeedEnabled() ? (
             <Button

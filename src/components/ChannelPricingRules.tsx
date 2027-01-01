@@ -525,7 +525,7 @@ export const ChannelPricingRules = ({
     <div className="card-elevated p-6 space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h3 className="font-display text-xl">Sales Pricing Rules</h3>
+          <h2 className="font-display text-xl">Sales Pricing Rules</h2>
           <p className="text-xs text-muted-foreground">
             Card-first pricing setup with summary view by default.
           </p>

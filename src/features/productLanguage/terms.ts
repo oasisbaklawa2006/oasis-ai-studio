@@ -23,7 +23,7 @@ export const TERM_TYPE_LABELS: Record<ProductLanguageTermType, string> = {
 };
 
 export const TERM_TYPE_UI_NOTICE =
-  "Term type is tracked in AI Studio UI only until language-term schema is deployed.";
+  "The type you pick here is a note for this screen and is not saved with the term.";
 
 export type ChannelScope =
   | "central"

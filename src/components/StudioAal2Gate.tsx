@@ -97,7 +97,7 @@ export function StudioAal2Gate({ children }: { children: ReactNode }) {
       {stage.kind === "checking" && <p role="status">Checking your authentication level…</p>}
       {stage.kind === "error" && (
         <>
-          <p role="alert">Could not verify the required AAL2 session. Access remains closed.</p>
+          <p role="alert">Could not check your two-step sign-in, so this page stays closed.</p>
           <button type="button" className="underline" onClick={() => void retry()}>
             Retry security check
           </button>

@@ -191,7 +191,7 @@ const PilotAliasReview = () => {
 
       {groups.map((group) => (
         <div key={group.title} className="mb-6">
-          <h3 className="font-medium mb-2">{group.title}</h3>
+          <h2 className="font-medium mb-2">{group.title}</h2>
           <div className="space-y-2">
             {bundle.terms.filter(group.filter).map((term) => (
               <div

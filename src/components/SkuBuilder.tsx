@@ -168,7 +168,7 @@ export function SkuBuilder({
   return (
     <div className="card-elevated p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-xl">SKU · System identity</h3>
+        <h2 className="font-display text-xl">SKU · System identity</h2>
         {value.sku_locked ? (
           <Lock className="h-4 w-4 text-muted-foreground" />
         ) : (

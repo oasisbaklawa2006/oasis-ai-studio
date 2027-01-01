@@ -958,9 +958,9 @@ export function ProductMediaUploader({
     <div className="card-elevated p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-xl">
+          <h2 className="font-display text-xl">
             {heroOnly || testingMode ? "Hero image" : "Media"}
-          </h3>
+          </h2>
           <div className="text-xs text-muted-foreground">
             {writeMode === "readonly"
               ? "View only — you cannot upload or change media."

@@ -871,6 +871,9 @@ const ProductEdit = () => {
   // without the button claiming a save is in progress (Defect 2).
   const [productFetchPending, setProductFetchPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Id whose row fetch failed. The editor shows an error state for it instead of a blank form.
+  const [failedLoadId, setFailedLoadId] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [unsentPrices, setUnsentPrices] = useState<{
     id: string;
     message: string;
@@ -1517,6 +1520,7 @@ const ProductEdit = () => {
     let cancelled = false;
     productFetchRequestIdRef.current = id;
     setProductFetchPending(true);
+    setFailedLoadId(null);
 
     supabase
       .from("products")
@@ -1526,9 +1530,9 @@ const ProductEdit = () => {
       .then(({ data, error }) => {
         if (!isCurrentAsyncRequest(id, cancelled, productFetchRequestIdRef.current)) return;
 
-        if (error) {
+        if (error || !data) {
           setProductFetchPending(false);
-          toast.error(error.message);
+          setFailedLoadId(id);
           return;
         }
 
@@ -1550,7 +1554,9 @@ const ProductEdit = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isNew, loadedId, location.key]);
+  }, [id, isNew, loadedId, location.key, loadAttempt]);
+
+  const loadFailed = !isNew && failedLoadId === id && loadedId !== id;
 
   const set = (k: string, v: unknown) => {
     setDirty(true);
@@ -1712,6 +1718,16 @@ const ProductEdit = () => {
     form.customization_allowed,
     form.bom_required,
   ]);
+
+  const changeTab = (value: string) => {
+    const leaving = tab as ProductEditTab;
+    const gate = validateProductEditStep(leaving, form);
+    if (!gate.ok && primarySections.some((s) => s.value === leaving)) {
+      toast.error(gate.issues[0]?.message ?? "Complete this step before continuing.");
+      return;
+    }
+    startTransition(() => setTab(value));
+  };
 
   const normaliseUomLabel = (label: string) => label.trim().toLowerCase();
 
@@ -2434,7 +2450,7 @@ const ProductEdit = () => {
   useLayoutEffect(() => {
     saveShortcutRef.current = handleSave;
     saveShortcutDisabledRef.current =
-      loading || productFetchPending || Boolean(savedBuilderDraftId);
+      loading || productFetchPending || loadFailed || Boolean(savedBuilderDraftId);
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2485,6 +2501,52 @@ const ProductEdit = () => {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <div role="alert">
+        <PageHeader
+          title="Product could not be loaded"
+          subtitle="Nothing was opened, so there is nothing to edit or save. Check your connection and try again. If it still fails, the product may have been removed."
+          actions={
+            <>
+              <Button variant="outline" onClick={() => nav("/products")}>
+                Back to products
+              </Button>
+              <Button onClick={() => setLoadAttempt((n) => n + 1)}>Retry</Button>
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
+  const leave = () => {
+    if (dirty && !window.confirm("You have unsaved changes. Leave this form?")) return;
+    nav("/products");
+  };
+  const saveLabel = loading ? "Saving…" : isContributorMode ? "Submit Draft" : "Save";
+  const stepIndex = primarySections.findIndex((section) => section.value === tab);
+  const nextStep = stepIndex < 0 ? undefined : primarySections[stepIndex + 1];
+  // Same list, in the same order, as the tab strip.
+  const stepOptions = [
+    ...primarySections.map((section, index) => ({
+      value: section.value,
+      label: `Step ${index + 1} of ${primarySections.length}: ${section.title}`,
+    })),
+    ...(isNew ? [] : [{ value: "product_truth", label: "Product Truth" }]),
+    ...(showAdvancedTabs
+      ? [
+          showPrivateLabel && { value: "private_label", label: "Private Label" },
+          showCustomization && { value: "customisation", label: "Customisation" },
+          showFrozen && { value: "frozen", label: "Frozen" },
+          showBom && { value: "bom", label: "BOM" },
+          !isNew && { value: "channels", label: "Business Rules" },
+          { value: "compliance", label: "Compliance" },
+          { value: "ops", label: "Ops Notes" },
+        ].filter((option): option is { value: string; label: string } => Boolean(option))
+      : []),
+  ];
+
   return (
     <>
       <CatalogueWriteModeBanner />
@@ -2507,17 +2569,16 @@ const ProductEdit = () => {
                 hasUnsavedChanges={dirty}
               />
             )}
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (dirty && !window.confirm("You have unsaved changes. Leave this form?")) return;
-                nav("/products");
-              }}
-            >
+            {/* On a phone these two live in the bottom bar, which stays on screen. */}
+            <Button variant="outline" className="hidden sm:inline-flex" onClick={leave}>
               Back
             </Button>
-            <Button onClick={handleSave} disabled={loading || productFetchPending}>
-              {loading ? "Saving…" : isContributorMode ? "Submit Draft" : "Save"}
+            <Button
+              className="hidden sm:inline-flex"
+              onClick={handleSave}
+              disabled={loading || productFetchPending}
+            >
+              {saveLabel}
             </Button>
           </>
         }
@@ -2573,19 +2634,20 @@ const ProductEdit = () => {
 
       <div className="grid lg:grid-cols-3 gap-6 min-w-0">
         <div className="lg:col-span-2 space-y-6 min-w-0">
-          <Tabs
-            value={tab}
-            onValueChange={(value) => {
-              const leaving = tab as ProductEditTab;
-              const gate = validateProductEditStep(leaving, form);
-              if (!gate.ok && primarySections.some((s) => s.value === leaving)) {
-                toast.error(gate.issues[0]?.message ?? "Complete this step before continuing.");
-                return;
-              }
-              startTransition(() => setTab(value));
-            }}
-          >
-            <div className="-mx-3 sm:mx-0 border-b border-border/60 mb-4">
+          <Tabs value={tab} onValueChange={changeTab}>
+            <select
+              aria-label="Editor step"
+              className="sm:hidden mb-4 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={tab}
+              onChange={(event) => changeTab(event.target.value)}
+            >
+              {stepOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <div className="hidden sm:block border-b border-border/60 mb-4">
               <div className="overflow-x-auto">
                 <TabsList className="flex h-auto w-max min-w-full justify-start gap-1 bg-transparent px-3 sm:px-0 py-0">
                   {primarySections.map((section, index) => (
@@ -2887,7 +2949,7 @@ const ProductEdit = () => {
             <TabsContent value="uom" className="product-edit-step-panel space-y-6">
               <div className="card-elevated p-6 space-y-5">
                 <div>
-                  <h3 className="font-display text-xl mb-1">Unit of measure</h3>
+                  <h2 className="font-display text-xl mb-1">Unit of measure</h2>
                   <p className="text-xs text-muted-foreground">
                     Define the base selling and pricing unit before packing and MOQ.
                   </p>
@@ -3031,7 +3093,7 @@ const ProductEdit = () => {
 
               <div className="card-elevated p-6 space-y-5">
                 <div>
-                  <h3 className="font-display text-xl mb-1">Primary Packing</h3>
+                  <h2 className="font-display text-xl mb-1">Primary Packing</h2>
                   <p className="text-xs text-muted-foreground">
                     Defines what one primary pack contains before MOQ is calculated.
                   </p>
@@ -3209,7 +3271,7 @@ const ProductEdit = () => {
 
               <div className="card-elevated p-6 space-y-5">
                 <div>
-                  <h3 className="font-display text-xl mb-1">MOQ & increment</h3>
+                  <h2 className="font-display text-xl mb-1">MOQ & increment</h2>
                   <p className="text-xs text-muted-foreground">
                     MOQ must be based on the sellable pack unit after Primary Packing is defined.
                   </p>
@@ -3325,7 +3387,7 @@ const ProductEdit = () => {
                   <Field
                     target="lead-time"
                     label="Lead time (days)"
-                    hint="Product-level dispatch lead time (Core products.lead_time_days). BOM component lead times stay on BOM rows only."
+                    hint="Days needed before this product can be dispatched. Component lead times are entered in the BOM."
                   >
                     <Input
                       type="number"
@@ -3369,7 +3431,7 @@ const ProductEdit = () => {
                 <div className="card-elevated p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-display text-xl">Private label</h3>
+                      <h2 className="font-display text-xl">Private label</h2>
                       <p className="text-xs text-muted-foreground">
                         Example: Private label allowed above 500 pcs. ₹10/pc label cost charged
                         upfront.
@@ -3428,7 +3490,7 @@ const ProductEdit = () => {
                 <div className="card-elevated p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-display text-xl">Customisation</h3>
+                      <h2 className="font-display text-xl">Customisation</h2>
                       <p className="text-xs text-muted-foreground">
                         Example: Logo sticker, ribbon color, greeting card message, client branding.
                       </p>
@@ -3507,7 +3569,7 @@ const ProductEdit = () => {
             <TabsContent value="dimensions" className="product-edit-step-panel space-y-6">
               <div className="card-elevated p-6 space-y-5">
                 <div>
-                  <h3 className="font-display text-xl mb-1">Carton / Master Carton logic</h3>
+                  <h2 className="font-display text-xl mb-1">Carton / Master Carton logic</h2>
                   <p className="text-xs text-muted-foreground">
                     Carton logic belongs to master packing / Central App. Keep it as a simple
                     reference here.
@@ -3625,7 +3687,7 @@ const ProductEdit = () => {
                 <div id="export-logistics" tabIndex={-1} className="card-elevated p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-display text-xl">Export Logistics</h3>
+                      <h2 className="font-display text-xl">Export Logistics</h2>
                       <p className="text-xs text-muted-foreground">
                         Only needed when this product is sold for export.
                       </p>
@@ -3690,7 +3752,7 @@ const ProductEdit = () => {
 
               <div className="card-elevated p-6 space-y-4">
                 <div>
-                  <h3 className="font-display text-xl mb-1">Dimensions & material</h3>
+                  <h2 className="font-display text-xl mb-1">Dimensions & material</h2>
                   <p className="text-xs text-muted-foreground">
                     Example: L 22 cm × W 18 cm × H 6 cm.
                   </p>
@@ -3760,7 +3822,7 @@ const ProductEdit = () => {
               <TabsContent value="frozen" className="space-y-6">
                 <div className="card-elevated p-6 space-y-4">
                   <div>
-                    <h3 className="font-display text-xl mb-1">Frozen / semi-prepared</h3>
+                    <h2 className="font-display text-xl mb-1">Frozen / semi-prepared</h2>
                     <p className="text-xs text-muted-foreground">
                       Example: Store at -18°C. Use within 48 hours after thawing.
                     </p>
@@ -3819,7 +3881,7 @@ const ProductEdit = () => {
 
                 {isNew ? (
                   <div className="card-elevated p-6">
-                    <h3 className="font-display text-xl mb-2">BOM will be added after save</h3>
+                    <h2 className="font-display text-xl mb-2">BOM will be added after save</h2>
                     <p className="text-sm text-muted-foreground">
                       Save this product first, then add Internal BOM / Hamper BOM.
                     </p>
@@ -3869,7 +3931,7 @@ const ProductEdit = () => {
               />
 
               <div className="card-elevated p-6">
-                <h3 className="font-display text-xl mb-4">Pack & shelf</h3>
+                <h2 className="font-display text-xl mb-4">Pack & shelf</h2>
 
                 <div className="grid sm:grid-cols-3 gap-4">
                   <Field label="Pack size">
@@ -3920,8 +3982,7 @@ const ProductEdit = () => {
                   <div className="sm:col-span-3">
                     <Field label="Ingredients">
                       <p className="text-[11px] text-muted-foreground mb-1">
-                        Approval-gated — persists to products.ingredients when saved with compliance
-                        approval.
+                        Saved only with compliance approval.
                       </p>
                       <Textarea
                         rows={2}
@@ -3935,8 +3996,7 @@ const ProductEdit = () => {
                   <div className="sm:col-span-3">
                     <Field label="Allergen warnings">
                       <p className="text-[11px] text-muted-foreground mb-1">
-                        Approval-gated — persists to products.allergen_warnings when saved with
-                        compliance approval.
+                        Saved only with compliance approval.
                       </p>
                       <Textarea
                         rows={2}
@@ -3952,7 +4012,7 @@ const ProductEdit = () => {
                       <p className="text-[11px] text-muted-foreground mb-1">
                         {isContributorMode
                           ? "Draft only — submitted for compliance approval before product persistence."
-                          : "Approval-gated — persists to products.nutrition_facts when saved with compliance approval."}
+                          : "Saved only with compliance approval."}
                       </p>
                       <Textarea
                         rows={3}
@@ -3969,7 +4029,7 @@ const ProductEdit = () => {
               </div>
 
               <div className="card-elevated p-6">
-                <h3 className="font-display text-xl mb-4">Tax & pricing (legacy)</h3>
+                <h2 className="font-display text-xl mb-4">Tax & pricing (legacy)</h2>
                 <p className="text-xs text-muted-foreground mb-3">
                   Channel-wise pricing comes in the next batch. These fields stay for backward
                   compatibility.
@@ -4106,7 +4166,7 @@ const ProductEdit = () => {
             <ProductJourneyActions productId={savedProductId} hasUnsavedChanges={dirty} />
           )}
           <div className="card-elevated p-6 space-y-4">
-            <h3 className="font-display text-xl">Status</h3>
+            <h2 className="font-display text-xl">Status</h2>
 
             <div className="flex items-center justify-between">
               <Label>Active</Label>
@@ -4181,7 +4241,7 @@ const ProductEdit = () => {
 
           <div className="card-elevated p-6 bg-accent-soft/40">
             <div className="text-xs uppercase tracking-wider text-accent-foreground/80 mb-2">
-              API integration note
+              About the SKU
             </div>
             <p className="text-sm">
               SKU is the permanent system identity used by Oasis Central, B2B Portal, label &
@@ -4190,6 +4250,34 @@ const ProductEdit = () => {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Room so the last fields can scroll above the fixed bar. */}
+      <div aria-hidden="true" className="h-20 sm:hidden" />
+      <div
+        role="toolbar"
+        aria-label="Editor actions"
+        className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-border bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden no-print"
+      >
+        <Button variant="outline" className="h-11 flex-1" onClick={leave}>
+          Back
+        </Button>
+        <Button
+          className="h-11 flex-1"
+          onClick={handleSave}
+          disabled={loading || productFetchPending}
+        >
+          {saveLabel}
+        </Button>
+        {nextStep && (
+          <Button
+            variant="secondary"
+            className="h-11 flex-1"
+            onClick={() => changeTab(nextStep.value)}
+          >
+            Next step
+          </Button>
+        )}
       </div>
     </>
   );

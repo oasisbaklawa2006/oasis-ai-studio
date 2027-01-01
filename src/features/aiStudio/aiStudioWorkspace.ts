@@ -12,7 +12,7 @@ export type AiStudioWorkspace = {
 export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   {
     title: "Product creation",
-    description: "Create governed product drafts with structured SKU and packaging validation.",
+    description: "Create product drafts, with SKU and packaging checks.",
     href: "/products/new/fast",
     status: "operational",
     statusLabel: "Operational",
@@ -20,7 +20,7 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Full product editor",
-    description: "Search the product master, then open the complete authority editor.",
+    description: "Find a product, then edit all of its details.",
     href: "/products",
     status: "operational",
     statusLabel: "Operational",
@@ -28,7 +28,7 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Catalogue product studio",
-    description: "Draft catalogue copy, media direction, localisation and approval evidence.",
+    description: "Write catalogue text, photo notes and translations for approval.",
     href: "/admin/catalogue-product-studio",
     status: "operational",
     statusLabel: "Operational",
@@ -36,7 +36,7 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Media workspace",
-    description: "Review governed product media and readiness without bypassing product authority.",
+    description: "Check product photos and what is still missing.",
     href: "/media",
     status: "operational",
     statusLabel: "Operational",
@@ -44,7 +44,7 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Approval inbox",
-    description: "Approve or reject contributor drafts through the production approval contract.",
+    description: "Approve or reject drafts sent by your team.",
     href: "/approvals",
     status: "operational",
     statusLabel: "Operational",
@@ -52,17 +52,15 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Category-1 import",
-    description:
-      "Validate authority exports and submit accepted rows as drafts, never master writes.",
+    description: "Check a product file and send its rows for approval.",
     href: "/admin/import/category-1",
     status: "review",
-    statusLabel: "Acceptance required",
+    statusLabel: "To be checked",
     nextAction: "Stage import",
   },
   {
     title: "Product resolver",
-    description:
-      "Test governed alias and utterance matching before enabling downstream automation.",
+    description: "Try how a customer's words match your products.",
     href: "/admin/resolver-preview",
     status: "review",
     statusLabel: "Review tool",
@@ -70,11 +68,10 @@ export const AI_STUDIO_WORKSPACES: AiStudioWorkspace[] = [
   },
   {
     title: "Image generation and reel production",
-    description:
-      "Provider-backed generation remains unavailable until its governed backend is approved.",
+    description: "Making images and reels with AI is not available yet.",
     href: null,
     status: "blocked",
-    statusLabel: "Backend required",
+    statusLabel: "Locked",
     nextAction: "Not available",
   },
 ];

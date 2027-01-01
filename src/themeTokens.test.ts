@@ -78,3 +78,48 @@ it("keeps component colours on semantic tokens (no raw Tailwind palette families
   expect(Object.keys(sources).length).toBeGreaterThan(50);
   expect(offenders).toEqual([]);
 });
+
+const hslToken = (name: string) => {
+  const match = css.match(new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`));
+  if (!match) throw new Error(`missing token --${name}`);
+  return match.slice(1).map(Number) as [number, number, number];
+};
+
+const luminance = ([h, s, l]: [number, number, number]) => {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
+};
+
+it("has a gold for text that reads at 4.5:1 on every light surface", () => {
+  for (const surface of [
+    "canvas",
+    "ivory",
+    "porcelain",
+    "parchment",
+    "cornsilk",
+    "neutral-surface",
+    "hover-subtle",
+  ]) {
+    const ratio = (luminance(hslToken(surface)) + 0.05) / (luminance(hslToken("gold-text")) + 0.05);
+    expect(ratio, surface).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it("never writes text in the decorative gold", () => {
+  // `text-accent` may colour an icon (h-N w-N); words use `text-accent-text`.
+  const offenders = Object.entries(sources)
+    .filter(([path]) => !path.endsWith(".test.tsx") && !path.includes("/components/ui/"))
+    .flatMap(([path, text]) =>
+      text
+        .split("\n")
+        .filter((line) => /(?<![\w:-])text-accent(?![\w-])/.test(line))
+        .filter((line) => !/\bh-\d+ w-\d+\b/.test(line))
+        .map((line) => `${path}: ${line.trim()}`),
+    );
+  expect(offenders).toEqual([]);
+});

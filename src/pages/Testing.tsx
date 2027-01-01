@@ -288,7 +288,7 @@ const Testing = () => {
 
       <div className="card-elevated p-4 sm:p-5 mb-6 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="font-display text-lg">Test Result Attachments</h3>
+          <h2 className="font-display text-lg">Test Result Attachments</h2>
           <Button
             size="sm"
             variant="outline"
@@ -346,9 +346,9 @@ const Testing = () => {
       <div className="space-y-6">
         {SECTIONS.map((s) => (
           <div key={s.id} className="card-elevated p-5">
-            <h3 className="font-display text-xl mb-3">
+            <h2 className="font-display text-xl mb-3">
               {s.id}. {s.title}
-            </h3>
+            </h2>
             <div className="space-y-3">
               {s.items.map((it) => {
                 const isDone = !!state[it.id]?.done;

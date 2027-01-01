@@ -18,8 +18,7 @@ export function DraftVisibilityPanel({
       <div>
         <h2 className="text-sm font-semibold">Draft visibility</h2>
         <p className="text-xs text-muted-foreground mt-1">
-          Read-only view of whatsapp_sales_order_drafts and whatsapp_operator_decisions. No order
-          promotion.
+          View only. These drafts do not become orders here.
         </p>
       </div>
 

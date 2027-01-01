@@ -731,7 +731,7 @@ export default function ApprovalInbox() {
                     ))}
                     <div className="pt-1">
                       <Link
-                        className="text-accent underline underline-offset-2"
+                        className="text-accent-text underline underline-offset-2"
                         to={productBuilderDraftReceiptPath(r.id, r.target_record_id)}
                       >
                         Open in the product editor

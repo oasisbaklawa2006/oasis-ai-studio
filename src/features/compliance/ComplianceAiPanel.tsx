@@ -1,6 +1,6 @@
 import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { bumpComplianceManualEditGeneration } from "@/features/compliance/complianceAiStaleGuard";
 import {
@@ -75,12 +75,12 @@ export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
     <div className="space-y-4">
       <Alert variant="default" className="border-warning/40 bg-warning/10">
         <ShieldAlert className="h-4 w-4" />
-        <AlertTitle>Compliance safety</AlertTitle>
+        <p className="mb-1 font-medium leading-none tracking-tight">Compliance safety</p>
         <AlertDescription>{AI_COMPLIANCE_UI_DISCLAIMER}</AlertDescription>
       </Alert>
 
       <div className="rounded-md border p-3 space-y-2">
-        <p className="text-sm font-medium">Authority status (persisted fields)</p>
+        <p className="text-sm font-medium">What is saved on this product</p>
         <ul className="text-xs space-y-1">
           {authorityFields.map((field) => {
             const status = authorityStatus(field);
@@ -95,7 +95,7 @@ export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
       </div>
 
       <Alert variant="default">
-        <AlertTitle>Manual entry required</AlertTitle>
+        <p className="mb-1 font-medium leading-none tracking-tight">Manual entry required</p>
         <AlertDescription>
           The AI compliance provider is retired, so GST, HSN, allergens, nutrition and shelf-life
           are not suggested or filled automatically. Enter each value from the recipe sheet, lab

@@ -21,6 +21,8 @@
     --gold-champagne: 39.4444 48.2143% 56.0784%; /* #C5A059 */
     --gold-muted: 38.4000 41.6667% 52.9412%; /* #B99555 */
     --gold-highlight: 45.8599 64.6091% 52.3529%; /* #D4AF37 */
+    /* Gold for words only: the three golds above are 2.5:1 on cream. */
+    --gold-text: 40.6061 68.2759% 28.4314%; /* #7A5A17 */
     --olive-leaf: 73.8462 31.7073% 32.1569%; /* #606C38 */
     --black-forest: 88.0000 38.4615% 15.2941%; /* #283618 */
     --sunlit-clay: 31.6535 65.1282% 61.7647%; /* #DDA15E */
