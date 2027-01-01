@@ -53,23 +53,18 @@ export function libraryMissing(error: { code?: string; message?: string } | null
   );
 }
 
-async function everyRow<T>(table: string, columns: string, order: string): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    let query = db().from(table).select(columns);
-    if (table === "media_library_assets") query = query.is("archived_at", null);
-    // A dropped connection comes back as `error` here too, so the caller sees one kind of failure.
-    const { data, error } = await query
-      .order(order, { ascending: order !== "created_at" })
-      .range(from, from + PAGE - 1)
-      .then(
-        (answer) => answer,
-        (reason: unknown) => ({ data: null, error: reason }),
-      );
+function everyRow<T>(table: string, columns: string, order: string, rows: T[] = []): Promise<T[]> {
+  let query = db().from(table).select(columns);
+  if (table === "media_library_assets") query = query.is("archived_at", null);
+  const page = query
+    .order(order, { ascending: order !== "created_at" })
+    .range(rows.length, rows.length + PAGE - 1);
+  return Promise.resolve(page).then(({ data, error }) => {
     if (error) throw error;
-    rows.push(...((data ?? []) as T[]));
-    if ((data ?? []).length < PAGE) return rows;
-  }
+    const found = (data ?? []) as T[];
+    const all = [...rows, ...found];
+    return found.length < PAGE ? all : everyRow<T>(table, columns, order, all);
+  });
 }
 
 export async function loadLibrary(): Promise<Library> {
