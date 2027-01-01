@@ -548,6 +548,7 @@ export default function CatalogueBuilder() {
               </div>
               <div className="border-t pt-3 space-y-2">
                 <Input
+                  aria-label="New collection title"
                   placeholder="New collection title"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
@@ -913,7 +914,7 @@ export default function CatalogueBuilder() {
                             className="flex justify-between border-b py-1"
                           >
                             <span>
-                              <Badge variant="outline" className="mr-2 text-[10px]">
+                              <Badge variant="outline" className="mr-2 text-xs">
                                 {s.kind}
                               </Badge>
                               {s.title ??
@@ -931,6 +932,7 @@ export default function CatalogueBuilder() {
                 {whatsappText && (
                   <TabsContent value="whatsapp" className="mt-4">
                     <Textarea
+                      aria-label="WhatsApp message text"
                       readOnly
                       rows={12}
                       value={whatsappText}

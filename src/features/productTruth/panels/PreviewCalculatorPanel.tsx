@@ -77,15 +77,36 @@ export function PreviewCalculatorPanel({
       <div className="grid sm:grid-cols-3 gap-3">
         <div>
           <Label className="text-xs">Qty</Label>
-          <Input value={qty} onChange={(e) => setQty(e.target.value)} className="h-9" />
+          <Input
+            aria-label="Quantity"
+            value={qty}
+            onChange={(e) => {
+              setQty(e.target.value);
+            }}
+            className="h-9"
+          />
         </div>
         <div>
           <Label className="text-xs">UOM</Label>
-          <Input value={uom} onChange={(e) => setUom(e.target.value)} className="h-9" />
+          <Input
+            aria-label="UOM"
+            value={uom}
+            onChange={(e) => {
+              setUom(e.target.value);
+            }}
+            className="h-9"
+          />
         </div>
         <div>
           <Label className="text-xs">Channel</Label>
-          <Input value={channel} onChange={(e) => setChannel(e.target.value)} className="h-9" />
+          <Input
+            aria-label="Channel"
+            value={channel}
+            onChange={(e) => {
+              setChannel(e.target.value);
+            }}
+            className="h-9"
+          />
         </div>
       </div>
 

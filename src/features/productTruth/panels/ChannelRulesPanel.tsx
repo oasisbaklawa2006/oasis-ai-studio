@@ -90,7 +90,7 @@ export function ChannelRulesPanel({ prices, moqRules, productId, product, onMoqS
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="h-7 text-[10px]"
+                          className="h-7 text-xs"
                           disabled={seeding === seedChannel}
                           onClick={() => void seedMoq(seedChannel)}
                         >

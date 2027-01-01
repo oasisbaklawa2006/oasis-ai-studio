@@ -21,6 +21,7 @@ import { clearPdfHeroImages } from "@/features/studioUx/clearPdfHeroImages";
 import { type FeatureFlag, refreshFeatureFlags, useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { plainCode } from "@/lib/plainCode";
 import { PRODUCTION_CAPABILITIES } from "@/lib/productionCapabilities";
 import { writeFailure } from "@/lib/verifiedWrite";
 
@@ -149,7 +150,7 @@ const FeatureCard = ({
       return;
     }
     await audit(action, old, next.status ?? old);
-    toast.success(`${f.feature_name}: ${action}`);
+    toast.success(`${f.feature_name}: ${plainCode(action)}`);
     await refreshFeatureFlags();
     onChange();
     setBusy(null);
@@ -192,19 +193,19 @@ const FeatureCard = ({
           <div className="text-xs text-muted-foreground">{f.description}</div>
         </div>
         <span
-          className={`badge-soft text-[10px] uppercase ${STATUS_TONE[f.status] ?? "bg-muted text-muted-foreground"}`}
+          className={`badge-soft text-xs uppercase ${(STATUS_TONE as Partial<typeof STATUS_TONE>)[f.status] ?? "bg-muted text-muted-foreground"}`}
         >
-          {f.status}
+          {plainCode(f.status)}
         </span>
       </div>
-      <div className="flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
         <span>Visible: {f.is_visible ? "yes" : "no"}</span>
         <span>·</span>
         <span>Enabled: {f.is_enabled ? "yes" : "no"}</span>
         {integ && (
           <>
             <span>·</span>
-            <span>Secret: {integ.secret_status}</span>
+            <span>Secret: {plainCode(integ.secret_status)}</span>
           </>
         )}
         {f.last_tested_at && (
@@ -238,7 +239,7 @@ const FeatureCard = ({
         </ul>
       )}
       {f.last_test_result && (
-        <p className="text-[11px] text-muted-foreground border-t pt-2">
+        <p className="text-xs text-muted-foreground border-t pt-2">
           Last result: {f.last_test_result}
         </p>
       )}
@@ -277,7 +278,7 @@ const FeatureCard = ({
           )}
         </div>
       ) : (
-        <p className="text-[11px] text-muted-foreground">Owner/Admin only.</p>
+        <p className="text-xs text-muted-foreground">Owner/Admin only.</p>
       )}
     </div>
   );

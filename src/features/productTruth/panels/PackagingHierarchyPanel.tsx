@@ -43,7 +43,7 @@ export function PackagingHierarchyPanel({ form, truthInput }: Props) {
             ) : (
               <span className="text-muted-foreground">not set</span>
             )}
-            <span className="text-[10px] uppercase text-muted-foreground">
+            <span className="text-xs uppercase text-muted-foreground">
               {PERSISTENCE_LABEL[node.persistence] ?? node.persistence}
             </span>
           </li>

@@ -43,7 +43,7 @@ export function LabelReadinessPanel({
           {readiness.overallStatus}
         </Badge>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Separate from catalogue readiness — this answers "can this product move to label design /
         packaging print", not "can it appear in the catalogue". AI can format and calculate here; it
         does not certify compliance.
@@ -65,7 +65,7 @@ export function LabelReadinessPanel({
       {packagingLabelReadiness && (
         <div className="space-y-2 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
               Packaging / label hierarchy
             </p>
             <Badge
@@ -135,7 +135,7 @@ export function LabelReadinessPanel({
             </Badge>
           </div>
           {packagingLabelReadiness.publicationBlockers.length > 0 && (
-            <p className="text-[11px] text-destructive">
+            <p className="text-xs text-destructive">
               Blockers: {packagingLabelReadiness.publicationBlockers.slice(0, 4).join(" · ")}
               {packagingLabelReadiness.publicationBlockers.length > 4 ? " …" : ""}
             </p>
@@ -145,7 +145,7 @@ export function LabelReadinessPanel({
 
       {notPersisted.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             Entered here but not yet saved to this product
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -165,7 +165,7 @@ export function LabelReadinessPanel({
 
       {noColumn.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             Cannot be recorded yet
           </p>
           <div className="flex flex-wrap gap-1.5">

@@ -13,7 +13,7 @@ export function MediaPreviewVideo({ url, className }: MediaPreviewVideoProps) {
   const src = safeImageSrc(url);
   if (!src) {
     return (
-      <div className="broken-fallback flex min-h-16 h-full items-center justify-center p-2 text-center text-[10px] text-muted-foreground">
+      <div className="broken-fallback flex min-h-16 h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
         Video unavailable
       </div>
     );

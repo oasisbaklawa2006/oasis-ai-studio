@@ -676,7 +676,7 @@ const Media = () => {
         <div className="rounded-md border border-dashed bg-muted/20 p-3 mb-4 space-y-1">
           <div className="text-xs font-medium">Pending approval (not live in library)</div>
           {pendingNotices.map((notice) => (
-            <div key={notice} className="text-[11px] text-muted-foreground">
+            <div key={notice} className="text-xs text-muted-foreground">
               {notice}
             </div>
           ))}
@@ -714,17 +714,17 @@ const Media = () => {
                     {mediaTypeLabel(m.type)}
                   </span>
                   <span
-                    className="badge-soft text-[10px] shrink-0"
+                    className="badge-soft text-xs shrink-0"
                     title={`Approval state: ${mediaRowStatusLabel(m.status)}`}
                   >
                     {mediaRowStatusLabel(m.status)}
                   </span>
                 </div>
-                <div className="text-[11px] text-muted-foreground">{m.angle}</div>
+                <div className="text-xs text-muted-foreground">{m.angle}</div>
                 <div className="text-xs text-muted-foreground truncate">
                   {m.products?.product_name ?? "Unlinked"}
                 </div>
-                <div className="flex items-center gap-1 text-[11px] text-accent-foreground/80 bg-accent-soft px-2 py-1 rounded">
+                <div className="flex items-center gap-1 text-xs text-accent-foreground/80 bg-accent-soft px-2 py-1 rounded">
                   <Sparkles className="h-3 w-3" />
                   Future AI: enhance · BG remove · multi-angle · reel · identify
                 </div>

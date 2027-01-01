@@ -627,13 +627,13 @@ const ProductQualityQueuePage = () => {
                   <div className="text-xs font-mono text-muted-foreground truncate">{row.sku}</div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {row.issues.map((issue) => (
-                      <Badge key={issue} variant="outline" className="text-[10px]">
+                      <Badge key={issue} variant="outline" className="text-xs">
                         {issueLabel(issue)}
                       </Badge>
                     ))}
                   </div>
                   {row.duplicateSignals.length > 0 ? (
-                    <p className="mt-2 text-[11px] text-warning">
+                    <p className="mt-2 text-xs text-warning">
                       Compare with:{" "}
                       {row.duplicateSignals
                         .slice(0, 3)

@@ -166,7 +166,7 @@ export function QueueRowFix({
       }}
     >
       {pending.map((p) => (
-        <p key={`${p.channel}-${p.amount}`} className="text-[11px] text-muted-foreground">
+        <p key={`${p.channel}-${p.amount}`} className="text-xs text-muted-foreground">
           {pendingPriceLabel(p)}
         </p>
       ))}
@@ -174,6 +174,7 @@ export function QueueRowFix({
         {canWrite && needs("duplicate_name") ? (
           <Field label="Name">
             <Input
+              aria-label="Name"
               className="h-9 w-64"
               value={name}
               onChange={(e) => {
@@ -284,6 +285,7 @@ export function QueueRowFix({
         {canWrite && needs("missing_gst_hsn") && row.hsnCode === null ? (
           <Field label="HSN">
             <Input
+              aria-label="HSN"
               className="h-9 w-32"
               inputMode="numeric"
               value={hsn}
@@ -296,6 +298,7 @@ export function QueueRowFix({
         {canWrite && needs("missing_gst_hsn") && row.gstRate === null ? (
           <Field label="GST %">
             <Input
+              aria-label="GST %"
               className="h-9 w-20"
               inputMode="decimal"
               value={gst}
@@ -352,7 +355,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
     <label className="block space-y-1">
-      <span className="block text-[11px] text-muted-foreground">{label}</span>
+      <span className="block text-xs text-muted-foreground">{label}</span>
       {children}
     </label>
   );

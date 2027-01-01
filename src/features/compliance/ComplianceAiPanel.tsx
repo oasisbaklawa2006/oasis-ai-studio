@@ -131,7 +131,7 @@ export function ComplianceAiPanel({ form, roles, metaMap, setMetaMap }: Props) {
         </div>
       )}
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Manual edits to compliance fields are tracked separately. Contributors may suggest; only
         authorized roles may approve GST/HSN and related compliance fields.
       </p>

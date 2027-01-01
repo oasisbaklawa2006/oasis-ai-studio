@@ -134,12 +134,14 @@ const looseTable = (name: string): LooseTable =>
   (supabase as unknown as { from(t: string): LooseTable }).from(name);
 
 const Select = ({
+  label,
   value,
   onChange,
   options,
   placeholder,
   disabled,
 }: {
+  label: string;
   value: string | null | undefined;
   onChange: (value: string | null) => void;
   options: { v: string; label: string }[];
@@ -147,6 +149,7 @@ const Select = ({
   disabled?: boolean;
 }) => (
   <select
+    aria-label={label}
     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:opacity-50"
     value={value ?? ""}
     onChange={(e) => onChange(e.target.value || null)}
@@ -787,18 +790,18 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
 
       <div className="grid sm:grid-cols-3 gap-3">
         <div className="card-elevated p-4">
-          <div className="text-[11px] uppercase text-muted-foreground">Components</div>
+          <div className="text-xs uppercase text-muted-foreground">Components</div>
           <div className="text-xl font-semibold">{visibleItems.length}</div>
         </div>
 
         <div className="card-elevated p-4 sm:col-span-2">
-          <div className="text-[11px] uppercase text-muted-foreground mb-2">Source routing</div>
+          <div className="text-xs uppercase text-muted-foreground mb-2">Source routing</div>
           <div className="flex flex-wrap gap-1.5">
             {Object.keys(groupedCounts).length === 0 ? (
               <span className="text-xs text-muted-foreground">No routing yet</span>
             ) : (
               Object.entries(groupedCounts).map(([department, count]) => (
-                <Badge key={department} variant="outline" className="text-[10px]">
+                <Badge key={department} variant="outline" className="text-xs">
                   <Boxes className="h-3 w-3 mr-1" />
                   {formatDepartment(department)}: {count}
                 </Badge>
@@ -824,13 +827,13 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                     {item.component_name || "Unnamed component"}
                   </div>
 
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     {BOM_TYPES.find((type) => type.v === (item.bom_type || "internal_bom"))
                       ?.label || "Internal BOM"}
                   </Badge>
 
                   {item.component_product_id && (
-                    <Badge variant="secondary" className="text-[10px]">
+                    <Badge variant="secondary" className="text-xs">
                       <Link2 className="h-3 w-3 mr-1" />
                       linked product
                     </Badge>
@@ -852,7 +855,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 </div>
 
                 {item.component_product_id && (
-                  <div className="text-[10px] text-muted-foreground mt-1 font-mono">
+                  <div className="text-xs text-muted-foreground mt-1 font-mono">
                     Linked product ID: {item.component_product_id}
                   </div>
                 )}
@@ -923,6 +926,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <div className="sm:col-span-2 space-y-2">
               <Label className="text-xs">BOM type</Label>
               <Select
+                label="BOM type"
                 value={selectedBomType}
                 onChange={(value: BomType) => setSelectedBomType(value)}
                 options={BOM_TYPES}
@@ -950,6 +954,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                 <>
                   <div className="flex gap-2">
                     <Input
+                      aria-label="Search linked product"
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       placeholder="Search product by name, SKU, or category…"
@@ -985,7 +990,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                           <div className="text-sm font-medium truncate">
                             {productDisplayName(product)}
                           </div>
-                          <div className="text-[11px] text-muted-foreground truncate">
+                          <div className="text-xs text-muted-foreground truncate">
                             {product.sku || "No SKU"}
                             {product.category ? ` · ${product.category}` : ""}
                           </div>
@@ -1000,6 +1005,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <div className="sm:col-span-2 space-y-1">
               <Label className="text-xs">Component name</Label>
               <Input
+                aria-label="Component name"
                 value={draft.component_name}
                 onChange={(e) => setD("component_name", e.target.value)}
                 placeholder="Example: Acrylic box, Pistachio Baklawa, Ribbon, Tray"
@@ -1010,6 +1016,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <div className="space-y-1">
               <Label className="text-xs">Quantity per unit</Label>
               <Input
+                aria-label="Quantity per unit"
                 type="number"
                 min="0"
                 step="0.001"
@@ -1022,6 +1029,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <div className="space-y-1">
               <Label className="text-xs">Source department</Label>
               <Select
+                label="Source department"
                 value={draft.source_department}
                 onChange={(value: string) => setD("source_department", value)}
                 options={SOURCE_DEPARTMENTS}
@@ -1035,6 +1043,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">Net content weight (kg)</Label>
                 <Input
+                  aria-label="Net content weight (kg)"
                   type="number"
                   min="0"
                   step="0.001"
@@ -1048,6 +1057,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">Must be premade</Label>
                 <select
+                  aria-label="Must be premade"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.must_be_premade}
                   onChange={(e) => {
@@ -1063,6 +1073,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">Primary food pack (5% GST default)</Label>
                 <select
+                  aria-label="Primary food pack (5% GST default)"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.is_primary_food_pack}
                   onChange={(e) => {
@@ -1078,6 +1089,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">Export material</Label>
                 <select
+                  aria-label="Export material"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.export_material_flag}
                   onChange={(e) => {
@@ -1096,6 +1108,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">HSN override</Label>
                 <Input
+                  aria-label="HSN override"
                   value={draft.tax_hsn_override}
                   onChange={(e) => {
                     setD("tax_hsn_override", e.target.value);
@@ -1106,6 +1119,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
               <div className="space-y-1">
                 <Label className="text-xs">GST override (%)</Label>
                 <select
+                  aria-label="GST override (%)"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={draft.tax_gst_rate_override}
                   onChange={(e) => {

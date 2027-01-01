@@ -26,6 +26,7 @@ import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { supabase } from "@/integrations/supabase/client";
 import { modulePurpose } from "@/lib/modulePurpose";
 import { canAccessPage, type PageKey } from "@/lib/permissions";
+import { plainCode } from "@/lib/plainCode";
 import { cn } from "@/lib/utils";
 import { groupByStage, subtitleForRoute } from "@/lib/workflowNav";
 
@@ -143,7 +144,11 @@ export const AppLayout = () => {
       })
     : [];
   const grouped = groupByStage(items);
-  const roleLabel = !rolesReady ? "Loading account role…" : (roles[0] ?? "Role missing");
+  const roleLabel = !rolesReady
+    ? "Loading account role…"
+    : roles[0]
+      ? plainCode(roles[0])
+      : "Role missing";
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -164,7 +169,7 @@ export const AppLayout = () => {
             </div>
             <div>
               <div className="font-display text-lg leading-tight">Oasis</div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-sidebar-foreground/60">
+              <div className="text-xs uppercase tracking-[0.2em] text-sidebar-foreground/60">
                 Catalogue AI Studio
               </div>
             </div>
@@ -181,7 +186,7 @@ export const AppLayout = () => {
           ].map((group) => (
             <div key={group.key} className="space-y-1">
               {group.label && (
-                <div className="px-3 pt-3 pb-1 text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/50">
+                <div className="px-3 pt-3 pb-1 text-xs uppercase tracking-[0.18em] text-sidebar-foreground/50">
                   {group.label}
                 </div>
               )}
@@ -204,7 +209,7 @@ export const AppLayout = () => {
                     <span className="min-w-0">
                       <span className="block truncate">{label}</span>
                       {subtitleForRoute(to) && (
-                        <span className="block truncate text-[10px] font-normal text-sidebar-foreground/50">
+                        <span className="block truncate text-xs font-normal text-sidebar-foreground/50">
                           {subtitleForRoute(to)}
                         </span>
                       )}

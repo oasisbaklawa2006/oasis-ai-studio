@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, lazy, type ReactNode, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { AccessRestricted } from "@/components/AccessRestricted";
 import { AppLayout } from "@/components/AppLayout";
 import { CapabilityUnavailable } from "@/components/CapabilityUnavailable";
 import { CatalogueReviewerGate } from "@/components/CatalogueReviewerGate";
@@ -206,14 +205,6 @@ const App = () => (
                     }
                   />
                   <Route
-                    path="/tags"
-                    element={
-                      <RoleGate page="tags">
-                        <CapabilityUnavailable title="Tags" capability="the tags master table" />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
                     path="/catalogues"
                     element={
                       <RoleGate page="catalogues">
@@ -238,72 +229,6 @@ const App = () => (
                     }
                   />
                   <Route
-                    path="/catalogues/:id"
-                    element={
-                      <RoleGate page="catalogues">
-                        <CapabilityUnavailable
-                          title="Catalogue Detail"
-                          capability="the governed catalogues table"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/catalogues/:id/proposal"
-                    element={
-                      <RoleGate page="catalogues">
-                        <CapabilityUnavailable
-                          title="Catalogue Proposal"
-                          capability="the governed catalogues table"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/hampers"
-                    element={
-                      <RoleGate page="hampers">
-                        <CapabilityUnavailable
-                          title="Hampers & BOM"
-                          capability="the hampers persistence tables"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/ingredients"
-                    element={
-                      <RoleGate page="ingredients">
-                        <CapabilityUnavailable
-                          title="Ingredients & Nutrition"
-                          capability="the ingredients and nutrition tables"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/labels"
-                    element={
-                      <RoleGate page="labels">
-                        <CapabilityUnavailable
-                          title="Labels"
-                          capability="the labels and nutrition tables"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/label-queue"
-                    element={
-                      <RoleGate page="labels">
-                        <CapabilityUnavailable
-                          title="Label Queue"
-                          capability="the labels workflow tables"
-                        />
-                      </RoleGate>
-                    }
-                  />
-                  <Route
                     path="/ai-studio"
                     element={
                       <RoleGate page="ai_studio">
@@ -312,42 +237,6 @@ const App = () => (
                             <AIStudio />
                           </Suspense>
                         </AIStudioRouteBoundary>
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/testing"
-                    element={
-                      <RoleGate page="testing">
-                        {import.meta.env.DEV ? (
-                          <Testing />
-                        ) : (
-                          <AccessRestricted note="Testing pages are available only in development mode." />
-                        )}
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/testing/pilot-readiness"
-                    element={
-                      <RoleGate page="testing">
-                        {import.meta.env.DEV ? (
-                          <PilotReadinessDashboard />
-                        ) : (
-                          <AccessRestricted note="Testing pages are available only in development mode." />
-                        )}
-                      </RoleGate>
-                    }
-                  />
-                  <Route
-                    path="/testing/pilot-aliases"
-                    element={
-                      <RoleGate page="testing">
-                        {import.meta.env.DEV ? (
-                          <PilotAliasReview />
-                        ) : (
-                          <AccessRestricted note="Testing pages are available only in development mode." />
-                        )}
                       </RoleGate>
                     }
                   />
@@ -375,17 +264,123 @@ const App = () => (
                       </RoleGate>
                     }
                   />
-                  <Route
-                    path="/audit-log"
-                    element={
-                      <RoleGate page="audit_log">
-                        <CapabilityUnavailable
-                          title="Activation Audit Log"
-                          capability="the feature activation audit table"
-                        />
-                      </RoleGate>
-                    }
-                  />
+                  {/* Nothing behind these works yet, so production builds do not serve them (P2-08). */}
+                  {import.meta.env.DEV && (
+                    <>
+                      <Route
+                        path="/tags"
+                        element={
+                          <RoleGate page="tags">
+                            <CapabilityUnavailable
+                              title="Tags"
+                              capability="the tags master table"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/catalogues/:id"
+                        element={
+                          <RoleGate page="catalogues">
+                            <CapabilityUnavailable
+                              title="Catalogue Detail"
+                              capability="the governed catalogues table"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/catalogues/:id/proposal"
+                        element={
+                          <RoleGate page="catalogues">
+                            <CapabilityUnavailable
+                              title="Catalogue Proposal"
+                              capability="the governed catalogues table"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/hampers"
+                        element={
+                          <RoleGate page="hampers">
+                            <CapabilityUnavailable
+                              title="Hampers & BOM"
+                              capability="the hampers persistence tables"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/ingredients"
+                        element={
+                          <RoleGate page="ingredients">
+                            <CapabilityUnavailable
+                              title="Ingredients & Nutrition"
+                              capability="the ingredients and nutrition tables"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/labels"
+                        element={
+                          <RoleGate page="labels">
+                            <CapabilityUnavailable
+                              title="Labels"
+                              capability="the labels and nutrition tables"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/label-queue"
+                        element={
+                          <RoleGate page="labels">
+                            <CapabilityUnavailable
+                              title="Label Queue"
+                              capability="the labels workflow tables"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/testing"
+                        element={
+                          <RoleGate page="testing">
+                            <Testing />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/testing/pilot-readiness"
+                        element={
+                          <RoleGate page="testing">
+                            <PilotReadinessDashboard />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/testing/pilot-aliases"
+                        element={
+                          <RoleGate page="testing">
+                            <PilotAliasReview />
+                          </RoleGate>
+                        }
+                      />
+                      <Route
+                        path="/audit-log"
+                        element={
+                          <RoleGate page="audit_log">
+                            <CapabilityUnavailable
+                              title="Activation Audit Log"
+                              capability="the feature activation audit table"
+                            />
+                          </RoleGate>
+                        }
+                      />
+                    </>
+                  )}
                   <Route
                     path="/approvals"
                     element={

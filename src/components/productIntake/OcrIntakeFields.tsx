@@ -63,6 +63,7 @@ export function OcrIntakeFields({
       </div>
       <Label>Extracted / corrected label text</Label>
       <Textarea
+        aria-label="Extracted or corrected label text"
         value={ocrText}
         onChange={handleTextChange}
         placeholder="Pixel OCR text appears here for review"

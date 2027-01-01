@@ -100,12 +100,14 @@ const uomLabel = (v?: string | null) =>
 const isLocalRowId = (id: string) => id.startsWith("local-");
 
 const Sel = ({
+  label,
   value,
   onChange,
   options,
   placeholder,
   disabled,
 }: {
+  label: string;
   value: string | null | undefined;
   onChange: (v: string) => void;
   options: string[];
@@ -113,6 +115,7 @@ const Sel = ({
   disabled?: boolean;
 }) => (
   <select
+    aria-label={label}
     className="h-9 px-2 rounded border bg-background text-xs w-full disabled:opacity-50"
     value={value ?? ""}
     onChange={(e) => onChange(e.target.value)}
@@ -796,12 +799,12 @@ export const ChannelMoqRules = ({
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="text-base font-semibold">{channelLabel(r.channel)}</div>
                     {isNewLocal && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-xs">
                         New — not submitted
                       </Badge>
                     )}
                     {writeMode === "draft" && staged && !isNewLocal && (
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-xs">
                         Unsaved edits
                       </Badge>
                     )}
@@ -861,6 +864,7 @@ export const ChannelMoqRules = ({
                     <div>
                       <Label className="text-xs">Channel</Label>
                       <Sel
+                        label="Channel"
                         value={r.channel}
                         onChange={(v) => applyFieldChange(r.id, { channel: v || null })}
                         options={CHANNELS}
@@ -880,6 +884,7 @@ export const ChannelMoqRules = ({
                     <div>
                       <Label className="text-xs">MOQ Value</Label>
                       <Input
+                        aria-label="MOQ value"
                         className="h-9"
                         type="number"
                         value={r.moq_value ?? ""}
@@ -891,6 +896,7 @@ export const ChannelMoqRules = ({
                     <div>
                       <Label className="text-xs">MOQ UOM</Label>
                       <Sel
+                        label="MOQ UOM"
                         value={r.moq_uom}
                         onChange={(v) => applyFieldChange(r.id, { moq_uom: v || null })}
                         options={UOMS}
@@ -901,6 +907,7 @@ export const ChannelMoqRules = ({
                     <div>
                       <Label className="text-xs">Increment Value</Label>
                       <Input
+                        aria-label="Increment value"
                         className="h-9"
                         type="number"
                         value={r.increment_value ?? ""}
@@ -914,6 +921,7 @@ export const ChannelMoqRules = ({
                     <div>
                       <Label className="text-xs">Increment UOM</Label>
                       <Sel
+                        label="Increment UOM"
                         value={r.increment_uom}
                         onChange={(v) => applyFieldChange(r.id, { increment_uom: v || null })}
                         options={UOMS}
@@ -962,6 +970,7 @@ export const ChannelMoqRules = ({
                       <div>
                         <Label className="text-xs">Customer Type</Label>
                         <Input
+                          aria-label="Customer type"
                           className="h-9"
                           value={r.customer_type ?? ""}
                           disabled={submitting}
@@ -976,6 +985,7 @@ export const ChannelMoqRules = ({
                       <div>
                         <Label className="text-xs">Min Carton Qty</Label>
                         <Input
+                          aria-label="Minimum carton quantity"
                           className="h-9"
                           type="number"
                           value={r.min_carton_qty ?? ""}
@@ -989,6 +999,7 @@ export const ChannelMoqRules = ({
                       <div className="sm:col-span-2">
                         <Label className="text-xs">Carton Logic</Label>
                         <Input
+                          aria-label="Carton logic"
                           className="h-9"
                           value={r.carton_logic ?? ""}
                           disabled={submitting}
@@ -1001,6 +1012,7 @@ export const ChannelMoqRules = ({
                       <div className="sm:col-span-4">
                         <Label className="text-xs">Notes</Label>
                         <Textarea
+                          aria-label="Notes"
                           rows={2}
                           value={r.notes ?? ""}
                           disabled={submitting}

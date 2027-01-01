@@ -114,9 +114,9 @@ export function ProductLanguageTermsPanel({
               )}
             </div>
             <Progress value={readiness.percent} className="h-2" />
-            <p className="text-[11px] text-muted-foreground">{readiness.nextAction}</p>
+            <p className="text-xs text-muted-foreground">{readiness.nextAction}</p>
             {capability && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Product Intelligence capability layer: {capability.score}/{capability.maxScore} (
                 {capability.label.replace(/_/g, " ")})
               </p>
@@ -125,9 +125,9 @@ export function ProductLanguageTermsPanel({
         ) : readiness ? (
           <div className="rounded-md border border-dashed p-3 space-y-1 bg-muted/5">
             <div className="text-xs font-medium text-muted-foreground">Discoverability preview</div>
-            <p className="text-[11px] text-muted-foreground">
-              Scoring is paused until <code className="text-[10px]">product_language_terms</code>{" "}
-              ships. Alias inventory below is informational only.
+            <p className="text-xs text-muted-foreground">
+              Scoring is paused until <code className="text-xs">product_language_terms</code> ships.
+              Alias inventory below is informational only.
             </p>
           </div>
         ) : null}
@@ -150,7 +150,7 @@ export function ProductLanguageTermsPanel({
 
         <div className="flex flex-wrap gap-1">
           {PRODUCT_LANGUAGE_TERM_TYPES.map((t) => (
-            <Badge key={t} variant="outline" className="text-[10px]">
+            <Badge key={t} variant="outline" className="text-xs">
               {TERM_TYPE_LABELS[t]}
               {(counts[t] ?? 0) > 0 ? ` · ${counts[t]}` : ""}
             </Badge>
@@ -158,7 +158,7 @@ export function ProductLanguageTermsPanel({
         </div>
 
         {!loading && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {totalAliases} alias row{totalAliases === 1 ? "" : "s"} from product_aliases
             {totalAliases === 0 ? " — add terms via Manage language terms" : ""}.
           </p>
@@ -167,7 +167,7 @@ export function ProductLanguageTermsPanel({
         {schemaDeployed && gaps.length > 0 && !loading && (
           <div className="rounded-md border p-3 bg-muted/20 space-y-1">
             <div className="text-xs font-medium">Missing discoverability coverage</div>
-            <ul className="text-[11px] text-muted-foreground list-disc pl-4 space-y-0.5">
+            <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
               {gaps.map((g) => (
                 <li key={g}>{g}</li>
               ))}

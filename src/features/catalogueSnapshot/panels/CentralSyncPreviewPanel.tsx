@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAliasText } from "@/lib/aliasDisplay";
 import { queryProductAliasesForProduct } from "@/lib/aliasSchemaAdapter";
 import { isLocalCatalogueFallbackWriteEnabled } from "@/lib/catalogueAuthority/localStoragePolicy";
+import { plainCode } from "@/lib/plainCode";
 import { formatSupabaseDiagnostic } from "@/lib/supabase/diagnostics";
 import { deriveComplianceApprovedForReadiness } from "@/shared/ai/compliancePersistence";
 import {
@@ -348,13 +349,13 @@ export function CentralSyncPreviewPanel({
                     <span className="font-mono text-xs">{v.version_code}</span>
                     <span className="text-muted-foreground ml-2">#{v.version_number}</span>
                     {stale && (
-                      <Badge variant="outline" className="ml-2 text-[10px]">
+                      <Badge variant="outline" className="ml-2 text-xs">
                         superseded
                       </Badge>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">{v.status}</Badge>
+                    <Badge variant="outline">{plainCode(v.status)}</Badge>
                     {isImmutableVersion(v.status) && (
                       <span title="Immutable">
                         <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
@@ -377,7 +378,7 @@ export function CentralSyncPreviewPanel({
             </Button>
           </div>
           {showJson && (
-            <pre className="text-[11px] bg-muted/30 rounded p-3 overflow-auto max-h-96">
+            <pre className="text-xs bg-muted/30 rounded p-3 overflow-auto max-h-96">
               {jsonPreview || "Rendering preview…"}
             </pre>
           )}
@@ -398,7 +399,7 @@ export function CentralSyncPreviewPanel({
           <ul className="text-xs space-y-2 max-h-48 overflow-auto">
             {events.map((e) => (
               <li key={e.id} className="border-b pb-1">
-                <span className="font-mono">{e.sync_status}</span>
+                <span className="font-mono">{plainCode(e.sync_status)}</span>
                 <span className="text-muted-foreground ml-2">{e.triggered_at}</span>
               </li>
             ))}

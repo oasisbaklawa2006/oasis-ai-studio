@@ -74,12 +74,14 @@ type PricingRuleRow = {
 const isLocalRowId = (id: string) => id.startsWith("local-");
 
 const Sel = ({
+  label,
   value,
   onChange,
   options,
   placeholder,
   disabled,
 }: {
+  label: string;
   value: string | null | undefined;
   onChange: (v: string) => void;
   options: string[];
@@ -87,6 +89,7 @@ const Sel = ({
   disabled?: boolean;
 }) => (
   <select
+    aria-label={label}
     className="h-9 px-2 rounded border bg-background text-xs w-full disabled:opacity-50"
     value={value ?? ""}
     onChange={(e) => onChange(e.target.value)}
@@ -599,12 +602,12 @@ export const ChannelPricingRules = ({
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="text-base font-semibold">{pricingLabel(r.price_channel)}</div>
                     {isNewLocal && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-xs">
                         New — not submitted
                       </Badge>
                     )}
                     {writeMode === "draft" && staged && !isNewLocal && (
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-xs">
                         Unsaved edits
                       </Badge>
                     )}
@@ -655,6 +658,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Pricing Label / Channel</Label>
                       <Sel
+                        label="Pricing Label / Channel"
                         value={r.price_channel}
                         onChange={(v) => applyFieldChange(r.id, { price_channel: v || null })}
                         options={PRICE_CHANNELS}
@@ -665,6 +669,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Price Type</Label>
                       <Sel
+                        label="Price Type"
                         value={r.price_type}
                         onChange={(v) => applyFieldChange(r.id, { price_type: v || null })}
                         options={PRICE_TYPES}
@@ -675,6 +680,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Base Price</Label>
                       <Input
+                        aria-label="Base price"
                         className="h-9"
                         type="number"
                         value={r.base_price ?? ""}
@@ -686,6 +692,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Discount %</Label>
                       <Input
+                        aria-label="Discount %"
                         className="h-9"
                         type="number"
                         value={r.discount_percent ?? ""}
@@ -699,6 +706,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Calculated Price</Label>
                       <Input
+                        aria-label="Calculated price"
                         className="h-9"
                         type="number"
                         value={r.calculated_price ?? ""}
@@ -716,6 +724,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">Currency</Label>
                       <Input
+                        aria-label="Currency"
                         className="h-9"
                         value={r.currency ?? "INR"}
                         disabled={submitting}
@@ -728,6 +737,7 @@ export const ChannelPricingRules = ({
                     <div>
                       <Label className="text-xs">UOM</Label>
                       <Input
+                        aria-label="UOM"
                         className="h-9"
                         value={r.uom ?? ""}
                         disabled={submitting}
@@ -778,12 +788,13 @@ export const ChannelPricingRules = ({
                         <div>
                           <Label className="text-xs">Status</Label>
                           <Input
+                            aria-label="Status"
                             className="h-9"
                             value={String(r.approval_status ?? "draft").replace(/_/g, " ")}
                             disabled
                             readOnly
                           />
-                          <p className="text-[10px] text-muted-foreground mt-1">
+                          <p className="text-xs text-muted-foreground mt-1">
                             Approval status is set by reviewers after catalogue approval.
                           </p>
                         </div>
@@ -792,6 +803,7 @@ export const ChannelPricingRules = ({
                       <div>
                         <Label className="text-xs">Source</Label>
                         <Sel
+                          label="Source"
                           value={r.source}
                           onChange={(v) => applyFieldChange(r.id, { source: v || null })}
                           options={SOURCES}
@@ -802,6 +814,7 @@ export const ChannelPricingRules = ({
                       <div>
                         <Label className="text-xs">GST %</Label>
                         <Input
+                          aria-label="GST %"
                           className="h-9"
                           type="number"
                           value={r.gst_rate ?? ""}
@@ -813,6 +826,7 @@ export const ChannelPricingRules = ({
                       <div>
                         <Label className="text-xs">Valid From</Label>
                         <Input
+                          aria-label="Valid from"
                           className="h-9"
                           type="date"
                           value={r.valid_from ?? ""}
@@ -826,6 +840,7 @@ export const ChannelPricingRules = ({
                       <div>
                         <Label className="text-xs">Valid Until</Label>
                         <Input
+                          aria-label="Valid until"
                           className="h-9"
                           type="date"
                           value={r.valid_until ?? ""}
@@ -839,6 +854,7 @@ export const ChannelPricingRules = ({
                       <div className="sm:col-span-4">
                         <Label className="text-xs">Notes</Label>
                         <Textarea
+                          aria-label="Notes"
                           rows={2}
                           value={r.notes ?? ""}
                           disabled={submitting}

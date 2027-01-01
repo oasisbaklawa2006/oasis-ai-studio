@@ -160,6 +160,7 @@ import {
 import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
 import { useCatalogueReviewer } from "@/hooks/useCatalogueReviewer";
 import { supabase } from "@/integrations/supabase/client";
+import { plainCode } from "@/lib/plainCode";
 
 type CatalogueProductStudioProduct = DraftProductInput & {
   id: string;
@@ -370,14 +371,14 @@ function ReadinessRow({
           <span className="text-xs font-semibold text-foreground">{category.label}</span>
           <Badge
             variant="outline"
-            className={`text-[9px] uppercase ${STATE_BADGE_CLASS[category.state]}`}
+            className={`text-xs uppercase ${STATE_BADGE_CLASS[category.state]}`}
           >
             {STATE_LABEL[category.state]}
           </Badge>
         </div>
-        <p className="text-[11px] text-muted-foreground mt-0.5">{category.detail}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{category.detail}</p>
         {category.nextAction && (
-          <p className="text-[11px] text-foreground mt-1">
+          <p className="text-xs text-foreground mt-1">
             <span className="font-semibold">Next: </span>
             {productId && category.state !== "pass" && onGoToFullEditor ? (
               <button
@@ -399,7 +400,7 @@ function ReadinessRow({
             type="button"
             size="sm"
             variant="link"
-            className="h-auto p-0 mt-1 text-[11px]"
+            className="h-auto p-0 mt-1 text-xs"
             onClick={() => {
               onGoToFullEditor(category.key, category.nextAction);
             }}
@@ -1452,7 +1453,7 @@ export default function CatalogueProductStudio() {
         subtitle="Select a product to draft, review, and approve catalogue copy and image prompts."
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] font-medium text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground">
         <span className="flex items-center gap-1.5 text-foreground">
           <ShieldCheck size={13} className="shrink-0" />
           Drafts only · Product records are never changed here
@@ -1461,7 +1462,7 @@ export default function CatalogueProductStudio() {
           type="button"
           size="sm"
           variant="ghost"
-          className="h-auto px-2 py-1 text-[11px]"
+          className="h-auto px-2 py-1 text-xs"
           onClick={() => setGovernanceExpanded((v) => !v)}
         >
           {governanceExpanded ? "Hide details" : "Learn more"}
@@ -1469,7 +1470,7 @@ export default function CatalogueProductStudio() {
       </div>
 
       {governanceExpanded && (
-        <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 p-3 text-[11px] text-muted-foreground">
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
           <Info size={14} className="shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="text-foreground font-semibold">How this fits together</p>
@@ -1491,15 +1492,11 @@ export default function CatalogueProductStudio() {
         {selected && !queueExpanded ? (
           <Card>
             <CardContent className="pt-6 space-y-2">
-              <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                Working on
-              </p>
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Working on</p>
               <p className="text-xs font-semibold text-foreground truncate">
                 {selected.product_name || "Untitled product"}
               </p>
-              <p className="text-[10px] text-muted-foreground truncate">
-                {selected.sku || "No SKU"}
-              </p>
+              <p className="text-xs text-muted-foreground truncate">{selected.sku || "No SKU"}</p>
               <Button
                 type="button"
                 size="sm"
@@ -1520,6 +1517,7 @@ export default function CatalogueProductStudio() {
             </CardHeader>
             <CardContent className="space-y-3">
               <Input
+                aria-label="Search products by name, SKU or category"
                 placeholder="Search by name, SKU, or category…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1530,7 +1528,7 @@ export default function CatalogueProductStudio() {
                     key={opt.key}
                     type="button"
                     onClick={() => setStatusFilter(opt.key)}
-                    className={`rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors ${
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                       statusFilter === opt.key
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border text-muted-foreground hover:bg-muted/50"
@@ -1545,7 +1543,7 @@ export default function CatalogueProductStudio() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="w-full justify-start gap-1.5 text-[11px]"
+                  className="w-full justify-start gap-1.5 text-xs"
                   onClick={() => {
                     const last = lastOpenedProduct(recentProducts);
                     if (last) selectProduct(last.productId);
@@ -1602,17 +1600,17 @@ export default function CatalogueProductStudio() {
                           {info && (
                             <Badge
                               variant="outline"
-                              className={`shrink-0 text-[8px] uppercase ${WORK_QUEUE_STATUS_BADGE_CLASS[info.status]}`}
+                              className={`shrink-0 text-xs uppercase ${WORK_QUEUE_STATUS_BADGE_CLASS[info.status]}`}
                             >
                               {WORK_QUEUE_STATUS_LABEL[info.status]}
                             </Badge>
                           )}
                         </div>
-                        <div className="text-[10px] text-muted-foreground truncate">
+                        <div className="text-xs text-muted-foreground truncate">
                           {p.sku || "No SKU"} · {p.category || "No category"}
                         </div>
                         {info && (
-                          <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                             <span>{info.readiness.score}% complete</span>
                             {blockerCount > 0 && (
                               <span>
@@ -1666,12 +1664,12 @@ export default function CatalogueProductStudio() {
                             {selected.product_name || "Untitled product"}
                           </span>
                           {shortSku && (
-                            <span className="text-[10px] text-muted-foreground">{shortSku}</span>
+                            <span className="text-xs text-muted-foreground">{shortSku}</span>
                           )}
                           {hasUnsavedChanges && (
                             <Badge
                               variant="outline"
-                              className="text-[9px] uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
+                              className="text-xs uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
                             >
                               <PencilLine size={10} className="mr-1" /> Unsaved
                             </Badge>
@@ -1679,7 +1677,7 @@ export default function CatalogueProductStudio() {
                           {currentPersistedDraft && (
                             <Badge
                               variant="outline"
-                              className={`text-[9px] uppercase ${DRAFT_STATUS_BADGE_CLASS[currentPersistedDraft.status as CatalogueDraftStatus]}`}
+                              className={`text-xs uppercase ${DRAFT_STATUS_BADGE_CLASS[currentPersistedDraft.status as CatalogueDraftStatus]}`}
                             >
                               {STATUS_LABEL[currentPersistedDraft.status as CatalogueDraftStatus]} ·
                               v{currentPersistedDraft.version_number}
@@ -1691,12 +1689,12 @@ export default function CatalogueProductStudio() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-[10px] text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate">
                           {selected.packaging_code || "No packaging"} ·{" "}
                           {saleTypeLabel ?? "No sale type"}
                         </p>
                         {nextActionText && (
-                          <p className="text-[11px] text-foreground mt-0.5 truncate">
+                          <p className="text-xs text-foreground mt-0.5 truncate">
                             <span className="font-semibold">Next: </span>
                             {nextActionText}
                           </p>
@@ -1728,38 +1726,36 @@ export default function CatalogueProductStudio() {
                     <CardTitle as="h2" className="text-sm">
                       Product details
                     </CardTitle>
-                    <CardDescription className="text-[11px]">
+                    <CardDescription className="text-xs">
                       Product summary is read-only here. Make master data changes in Products.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
-                          SKU
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">SKU</p>
                         <p className="font-medium text-foreground">{selected.sku || "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Short SKU
                         </p>
                         <p className="font-medium text-foreground">{shortSku || "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Sale Type
                         </p>
                         <p className="font-medium text-foreground">{saleTypeLabel ?? "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Category
                         </p>
                         <p className="font-medium text-foreground">{selected.category || "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Packaging
                         </p>
                         <p className="font-medium text-foreground">
@@ -1767,13 +1763,13 @@ export default function CatalogueProductStudio() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Pack Size
                         </p>
                         <p className="font-medium text-foreground">{selected.pack_size || "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Hero Image
                         </p>
                         <p className="font-medium text-foreground flex items-center gap-1">
@@ -1787,15 +1783,13 @@ export default function CatalogueProductStudio() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
-                          MRP
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">MRP</p>
                         <p className="font-medium text-foreground">
                           {selected.mrp ? `₹${selected.mrp}` : "—"}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           B2B Price
                         </p>
                         <p className="font-medium text-foreground">
@@ -1803,7 +1797,7 @@ export default function CatalogueProductStudio() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Active
                         </p>
                         <p className="font-medium text-foreground">
@@ -1815,7 +1809,7 @@ export default function CatalogueProductStudio() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[9px] font-semibold text-muted-foreground uppercase">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">
                           Catalogue Ready
                         </p>
                         <p className="font-medium text-foreground">
@@ -1856,7 +1850,7 @@ export default function CatalogueProductStudio() {
                         {readiness.overallLabel} · {readiness.score}%
                       </Badge>
                     </div>
-                    <CardDescription className="text-[11px]">
+                    <CardDescription className="text-xs">
                       Calculated only from the fields shown on this page — no AI review, no approval
                       decision.
                     </CardDescription>
@@ -1887,7 +1881,7 @@ export default function CatalogueProductStudio() {
                         {hasUnsavedChanges && (
                           <Badge
                             variant="outline"
-                            className="text-[9px] uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
+                            className="text-xs uppercase bg-warning/10 text-warning dark:text-warning border-warning/40"
                           >
                             <PencilLine size={10} className="mr-1" /> Unsaved changes
                           </Badge>
@@ -1895,7 +1889,7 @@ export default function CatalogueProductStudio() {
                         {currentPersistedDraft && (
                           <Badge
                             variant="outline"
-                            className={`text-[9px] uppercase ${DRAFT_STATUS_BADGE_CLASS[currentPersistedDraft.status as CatalogueDraftStatus]}`}
+                            className={`text-xs uppercase ${DRAFT_STATUS_BADGE_CLASS[currentPersistedDraft.status as CatalogueDraftStatus]}`}
                           >
                             {STATUS_LABEL[currentPersistedDraft.status as CatalogueDraftStatus]} · v
                             {currentPersistedDraft.version_number}
@@ -1903,7 +1897,7 @@ export default function CatalogueProductStudio() {
                         )}
                       </div>
                     </div>
-                    <CardDescription className="text-[11px]">
+                    <CardDescription className="text-xs">
                       Workflow actions always act on the currently displayed saved draft for this
                       product.
                     </CardDescription>
@@ -1912,7 +1906,7 @@ export default function CatalogueProductStudio() {
                       (currentPersistedDraft.status === "APPROVED" ||
                         currentPersistedDraft.status === "REJECTED") &&
                       currentPersistedDraft.reviewed_at && (
-                        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                           <UserRound size={12} />
                           {STATUS_LABEL[currentPersistedDraft.status as CatalogueDraftStatus]} by{" "}
                           {currentPersistedDraft.reviewed_by
@@ -1924,7 +1918,7 @@ export default function CatalogueProductStudio() {
 
                     {currentPersistedDraft?.status === "REJECTED" &&
                       currentPersistedDraft.rejection_reason && (
-                        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-2.5 text-[11px] text-foreground">
+                        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-foreground">
                           <span className="font-semibold text-destructive">Rejection reason: </span>
                           {currentPersistedDraft.rejection_reason}
                         </div>
@@ -1999,7 +1993,7 @@ export default function CatalogueProductStudio() {
                           </Button>
                         )}
                       {draftLoading && (
-                        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Loader2 size={12} className="animate-spin" /> Loading saved draft…
                         </span>
                       )}
@@ -2009,7 +2003,7 @@ export default function CatalogueProductStudio() {
                       <div className="mt-2 space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
                         <label
                           htmlFor="catalogue-reject-reason"
-                          className="text-[11px] font-semibold text-foreground"
+                          className="text-xs font-semibold text-foreground"
                         >
                           Rejection reason
                         </label>
@@ -2048,7 +2042,7 @@ export default function CatalogueProductStudio() {
                     )}
 
                     {textLocked && (
-                      <p className="mt-2 text-[11px] text-muted-foreground">
+                      <p className="mt-2 text-xs text-muted-foreground">
                         Under review — approve or reject before editing again.
                       </p>
                     )}
@@ -2076,7 +2070,7 @@ export default function CatalogueProductStudio() {
                       {auditExpanded && (
                         <>
                           {versionHistory && !versionHistory.chain_valid && (
-                            <div className="mb-2 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+                            <div className="mb-2 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
                               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                               <span>
                                 Version chain integrity check failed — history is read-only and may
@@ -2086,13 +2080,13 @@ export default function CatalogueProductStudio() {
                           )}
                           {versionHistory && versionHistory.versions.length > 1 && (
                             <div className="mb-3 space-y-1">
-                              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                                 Product version chain (immutable snapshots)
                               </p>
                               {versionHistory.versions.map((version) => (
                                 <div
                                   key={version.draft_id}
-                                  className={`rounded-lg border px-3 py-2 text-[11px] ${
+                                  className={`rounded-lg border px-3 py-2 text-xs ${
                                     version.draft_id === currentPersistedDraft.id
                                       ? "border-primary/40 bg-primary/5"
                                       : "border-border"
@@ -2104,7 +2098,7 @@ export default function CatalogueProductStudio() {
                                       {version.is_current ? " (current)" : ""}
                                       {version.is_stale ? " (stale)" : ""}
                                     </span>
-                                    <Badge variant="outline" className="text-[10px] h-5">
+                                    <Badge variant="outline" className="text-xs h-5">
                                       {versionHistoryPhaseLabel(version.status)}
                                     </Badge>
                                     <span className="text-muted-foreground">
@@ -2126,7 +2120,7 @@ export default function CatalogueProductStudio() {
                               ))}
                             </div>
                           )}
-                          <p className="text-[10px] text-muted-foreground mb-2">
+                          <p className="text-xs text-muted-foreground mb-2">
                             Audit events below are scoped to v{currentPersistedDraft.version_number}{" "}
                             only. Prior rejection reasons carry forward into CREATE_NEW_VERSION on
                             successor versions.
@@ -2148,14 +2142,15 @@ export default function CatalogueProductStudio() {
                                 return (
                                   <div
                                     key={entry.id}
-                                    className="rounded-lg border border-border px-3 py-2 text-[11px] space-y-1"
+                                    className="rounded-lg border border-border px-3 py-2 text-xs space-y-1"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <span className="font-semibold text-foreground">
-                                        {entry.action}
+                                        {plainCode(entry.action)}
                                       </span>
                                       <span className="text-muted-foreground">
-                                        {entry.from_status ?? "—"} → {entry.to_status ?? "—"}
+                                        {plainCode(entry.from_status)} →{" "}
+                                        {plainCode(entry.to_status)}
                                       </span>
                                       <span className="text-muted-foreground">
                                         {new Date(entry.created_at).toLocaleString()}
@@ -2213,7 +2208,7 @@ export default function CatalogueProductStudio() {
                       <TabsContent value="content" className="space-y-4 pt-4">
                         <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               Content below starts as a local template generated from this product's
                               current fields. "Generate Complete Catalogue Draft" instead drafts
                               every content and language field in one governed call to the AI
@@ -2235,12 +2230,12 @@ export default function CatalogueProductStudio() {
                                 onValueChange={(v) => setAiTone(v as CatalogueAiTone)}
                                 disabled={aiGenerationState === "generating"}
                               >
-                                <SelectTrigger className="h-8 w-full sm:w-[140px] text-[11px]">
+                                <SelectTrigger className="h-8 w-full sm:w-[140px] text-xs">
                                   <SelectValue placeholder="Tone" />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {CATALOGUE_AI_TONES.map((tone) => (
-                                    <SelectItem key={tone} value={tone} className="text-[11px]">
+                                    <SelectItem key={tone} value={tone} className="text-xs">
                                       {tone}
                                     </SelectItem>
                                   ))}
@@ -2274,7 +2269,7 @@ export default function CatalogueProductStudio() {
                           {aiGenerationBlocked && (
                             <ul
                               id="ai-generate-checklist"
-                              className="space-y-0.5 text-[10px] text-warning dark:text-warning"
+                              className="space-y-0.5 text-xs text-warning dark:text-warning"
                             >
                               {aiAvailability.checklist.map((item) => (
                                 <li key={item.id}>
@@ -2285,12 +2280,12 @@ export default function CatalogueProductStudio() {
                             </ul>
                           )}
                           {aiGenerationState === "error" && aiGenerationError && (
-                            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive">
+                            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
                               <AlertTriangle size={12} className="shrink-0" /> {aiGenerationError}
                             </div>
                           )}
                           {aiGenerationState === "success" && (
-                            <p className="text-[10px] text-success dark:text-success">
+                            <p className="text-xs text-success dark:text-success">
                               AI draft generated — review each field below before saving.
                             </p>
                           )}
@@ -2317,13 +2312,13 @@ export default function CatalogueProductStudio() {
                                     {blockIsEdited && (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
+                                        className="text-xs uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                       >
                                         Edited
                                       </Badge>
                                     )}
                                   </span>
-                                  <p className="text-[10px] text-muted-foreground">
+                                  <p className="text-xs text-muted-foreground">
                                     {block.key === "whatsapp_product_message"
                                       ? "Draft message text only — approval workflow not active, this studio never sends WhatsApp messages."
                                       : block.hint}
@@ -2342,6 +2337,7 @@ export default function CatalogueProductStudio() {
                                 )}
                               </div>
                               <Textarea
+                                aria-label={`${block.label} text`}
                                 value={editor.content[block.key]}
                                 onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                 rows={block.key === "long_description" ? 4 : 2}
@@ -2354,7 +2350,7 @@ export default function CatalogueProductStudio() {
                       </TabsContent>
 
                       <TabsContent value="language" className="space-y-4 pt-4">
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Language content here (Hindi description, WhatsApp draft message) is
                           informational only — it never blocks catalogue readiness or Central Sync.
                           WhatsApp approval workflow is not active; this studio never sends WhatsApp
@@ -2394,13 +2390,13 @@ export default function CatalogueProductStudio() {
                                       {blockIsEdited && (
                                         <Badge
                                           variant="outline"
-                                          className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
+                                          className="text-xs uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                         >
                                           Edited
                                         </Badge>
                                       )}
                                     </span>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-xs text-muted-foreground">
                                       {block.key === "whatsapp_product_message"
                                         ? "Draft message text only — approval workflow not active, this studio never sends WhatsApp messages."
                                         : block.hint}
@@ -2421,6 +2417,7 @@ export default function CatalogueProductStudio() {
                                   )}
                                 </div>
                                 <Textarea
+                                  aria-label={`${block.label} text`}
                                   value={editor.content[block.key]}
                                   onChange={(e) => updateContentBlock(block.key, e.target.value)}
                                   rows={2}
@@ -2436,7 +2433,7 @@ export default function CatalogueProductStudio() {
                       <TabsContent value="media" className="space-y-4 pt-4">
                         {mediaLoadState.status === "error" && (
                           <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 space-y-2">
-                            <p className="text-[11px] text-destructive">
+                            <p className="text-xs text-destructive">
                               {mediaLoadState.errorMessage} Readiness/Build Meter may be showing
                               stale media status until this is retried — the uploader below still
                               reflects live data.
@@ -2472,7 +2469,7 @@ export default function CatalogueProductStudio() {
                             window; the existing error-state behavior (uploader still usable, with the
                             warning banner above) is intentionally left unchanged. */}
                         {mediaLoadState.status === "loading" ? (
-                          <div className="rounded-lg border border-border bg-muted/20 p-4 text-[11px] text-muted-foreground flex items-center gap-2">
+                          <div className="rounded-lg border border-border bg-muted/20 p-4 text-xs text-muted-foreground flex items-center gap-2">
                             <Loader2 size={12} className="animate-spin" /> Loading media…
                           </div>
                         ) : (
@@ -2484,7 +2481,7 @@ export default function CatalogueProductStudio() {
                           />
                         )}
 
-                        <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-[11px] text-muted-foreground">
+                        <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
                           AI image generation, enhancement, background removal, and vision-based
                           product analysis are not available in this studio — no such service is
                           configured or wired up (confirmed by inspection, not assumed). The prompts
@@ -2514,13 +2511,13 @@ export default function CatalogueProductStudio() {
                                     {blockIsEdited && (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
+                                        className="text-xs uppercase bg-muted text-secondary-foreground dark:text-secondary-foreground border-border"
                                       >
                                         Edited
                                       </Badge>
                                     )}
                                   </span>
-                                  <p className="text-[10px] text-muted-foreground">{block.hint}</p>
+                                  <p className="text-xs text-muted-foreground">{block.hint}</p>
                                 </div>
                                 {!blockIsMissing && (
                                   <Button
@@ -2535,6 +2532,7 @@ export default function CatalogueProductStudio() {
                                 )}
                               </div>
                               <Textarea
+                                aria-label={`${block.label} prompt`}
                                 value={editor.prompts[block.key]}
                                 onChange={(e) => updatePromptBlock(block.key, e.target.value)}
                                 rows={2}
@@ -2543,6 +2541,7 @@ export default function CatalogueProductStudio() {
                               />
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Input
+                                  aria-label={`${block.label} prompt instruction`}
                                   value={promptInstructions[block.key] ?? ""}
                                   onChange={(e) =>
                                     setPromptInstructions((prev) => ({
@@ -2551,14 +2550,14 @@ export default function CatalogueProductStudio() {
                                     }))
                                   }
                                   placeholder={'Optional instruction, e.g. "darker background"'}
-                                  className="h-7 text-[11px] flex-1 min-w-[160px]"
+                                  className="h-7 text-xs flex-1 min-w-[160px]"
                                   disabled={textLocked || workflowDisabled}
                                 />
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  className="h-7 text-[11px]"
+                                  className="h-7 text-xs"
                                   disabled={textLocked || workflowDisabled}
                                   onClick={() => composePromptBlock(block.key)}
                                 >
@@ -2571,7 +2570,7 @@ export default function CatalogueProductStudio() {
                       </TabsContent>
 
                       <TabsContent value="packaging" className="space-y-2 pt-4">
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Read-only checklist derived from product fields — nothing here is editable
                           or saved.
                         </p>
@@ -2618,7 +2617,7 @@ export default function CatalogueProductStudio() {
                           </Button>
                         </div>
                         {!exportBundleDistributable && (
-                          <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive">
+                          <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
                             <AlertTriangle size={13} className="mt-0.5 shrink-0" />
                             <span>
                               <strong>Internal review only — do not use externally.</strong> This
@@ -2636,7 +2635,7 @@ export default function CatalogueProductStudio() {
                             </span>
                           </div>
                         )}
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Text preview only — no PDF is generated in this studio.
                         </p>
                         {/* Bugbot-caught: disabling the Copy button alone doesn't stop an operator from
@@ -2644,6 +2643,7 @@ export default function CatalogueProductStudio() {
                             gate entirely. Suppress the actual bundle content, not just the button, whenever
                             it isn't distributable. */}
                         <Textarea
+                          aria-label="Export bundle text"
                           value={
                             exportBundleDistributable
                               ? exportPreview

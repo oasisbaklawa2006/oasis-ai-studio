@@ -21,26 +21,17 @@ const routes = [
   ["category-1-import", "/admin/import/category-1"],
   ["media", "/media"],
   ["media-review", "/media/review"],
-  ["tags", "/tags"],
   ["catalogues", "/catalogues"],
   ["catalogue-builder", "/admin/catalogue-builder"],
   ["catalogue-product-studio", "/admin/catalogue-product-studio"],
-  ["hampers", "/hampers"],
-  ["ingredients", "/ingredients"],
-  ["labels", "/labels"],
-  ["label-queue", "/label-queue"],
   ["data-correction", "/data-correction"],
   ["ai-studio", "/ai-studio"],
-  ["testing", "/testing"],
-  ["pilot-readiness", "/testing/pilot-readiness"],
-  ["pilot-aliases", "/testing/pilot-aliases"],
   ["resolver-preview", "/admin/resolver-preview"],
   ["product-intelligence", "/admin/product-intelligence"],
   ["operator-inbox", "/admin/operator-inbox"],
   ["buyer-backend-readiness", "/admin/buyer-backend-readiness"],
   ["settings", "/settings"],
   ["users-access", "/settings/users"],
-  ["audit-log", "/audit-log"],
   ["approvals", "/approvals"],
 ] as const;
 
@@ -78,7 +69,6 @@ function isKnownRoute(href: string) {
   if (/\.[a-z0-9]+$/i.test(pathname)) return true;
   if (pathname.startsWith("/c/")) return true;
   if (/^\/products\/[0-9a-f-]{36}(?:\/(?:media|aliases))?$/i.test(pathname)) return true;
-  if (/^\/catalogues\/[^/]+(?:\/proposal)?$/i.test(pathname)) return true;
   return routes.some(([, route]) => route === pathname);
 }
 

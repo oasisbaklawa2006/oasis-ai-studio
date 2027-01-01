@@ -241,7 +241,7 @@ export function CreatableSelect({
         )}
 
         {!query.trim() && allowCreate && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Type above to search or create a new option...
           </p>
         )}
@@ -270,7 +270,7 @@ export function CreatableSelect({
           </div>
         )}
 
-        {addHint && canAdd && <p className="mt-2 text-[11px] text-muted-foreground">{addHint}</p>}
+        {addHint && canAdd && <p className="mt-2 text-xs text-muted-foreground">{addHint}</p>}
         {error && (
           <p role="alert" className="mt-2 text-xs text-destructive">
             {error}

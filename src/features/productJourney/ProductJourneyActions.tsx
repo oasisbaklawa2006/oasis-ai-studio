@@ -62,7 +62,7 @@ export function ProductJourneyActions({ productId, hasUnsavedChanges = false }: 
           </>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Copy and collections remain approval-governed; these links do not publish or invent
         commercial facts.
       </p>

@@ -41,13 +41,13 @@ export function SuggestionField({
           {label}
         </div>
         {suggested ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent-foreground">
             <Sparkles className="h-3 w-3" aria-hidden />
             Suggestion — accept or edit
           </span>
         ) : null}
       </div>
-      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {editing || !displayValue ? (
         children
       ) : (

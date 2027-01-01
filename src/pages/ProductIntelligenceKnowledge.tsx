@@ -41,6 +41,7 @@ import {
   submitKnowledgeDraftToCore,
 } from "@/features/productIntelligence/knowledge/submitKnowledgeDraft";
 import type { RuntimeCatalog } from "@/features/productIntelligence/runtime/types";
+import { plainCode } from "@/lib/plainCode";
 
 const TABS = ["Knowledge", "Test", "Failures", "Publish"] as const;
 type Tab = (typeof TABS)[number];
@@ -468,7 +469,7 @@ export default function ProductIntelligenceKnowledgePage() {
                 <p>
                   Core snapshot id: <span className="font-mono text-xs">{coreSnapshot.id}</span>
                 </p>
-                <p>Core lifecycle: {coreSnapshot.lifecycle}</p>
+                <p>Core lifecycle: {plainCode(coreSnapshot.lifecycle)}</p>
                 <p>Core review required before approval or activation.</p>
               </div>
             ) : null}
@@ -519,7 +520,7 @@ export default function ProductIntelligenceKnowledgePage() {
             selection. No service_role browser path and no direct Core lifecycle mutation from this
             page.
           </p>
-          <pre className="max-h-96 overflow-auto rounded bg-muted p-3 text-[11px]">
+          <pre className="max-h-96 overflow-auto rounded bg-muted p-3 text-xs">
             {publicationJson}
           </pre>
         </section>

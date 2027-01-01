@@ -21,6 +21,7 @@ import type {
   CatalogueSourceEntryRow,
 } from "@/features/catalogueSourceIntake/types";
 import type { Json } from "@/integrations/supabase/types";
+import { plainCode } from "@/lib/plainCode";
 
 const exampleEntries = JSON.stringify(
   [
@@ -319,7 +320,7 @@ export default function CatalogueSourceIntake() {
                         </Badge>
                       </div>
                       <div className="mt-2 text-xs text-muted-foreground">
-                        <div>{batch.source_provider}</div>
+                        <div>{plainCode(batch.source_provider)}</div>
                         <div className="mt-1 truncate font-mono">{batch.dedupe_key}</div>
                       </div>
                     </button>
@@ -337,7 +338,7 @@ export default function CatalogueSourceIntake() {
                     </CardTitle>
                     <CardDescription>
                       {selected
-                        ? `Imported ${formatDate(selected.imported_at)} · ${selected.source_provider}`
+                        ? `Imported ${formatDate(selected.imported_at)} · ${plainCode(selected.source_provider)}`
                         : "Choose a batch to inspect its staged source evidence."}
                     </CardDescription>
                   </div>

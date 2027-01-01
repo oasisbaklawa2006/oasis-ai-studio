@@ -107,6 +107,8 @@
     overflow-wrap: break-word;
     word-wrap: break-word;
   }
+  /* Digits line up in tables, counters and prices. Form controls and tables do not inherit this. */
+  body, button, input, select, textarea, table { font-variant-numeric: tabular-nums; }
   h1,h2,h3,.font-display {
     font-family: 'Inter', system-ui, sans-serif;
     font-weight: 500;
@@ -169,7 +171,7 @@
   .luxe-media img { @apply w-full h-full object-cover transition-transform duration-500; }
   .luxe-card:hover .luxe-media img { transform: scale(1.04); }
   .luxe-title { @apply font-display text-lg leading-tight text-foreground; }
-  .luxe-sub { @apply text-[11px] uppercase tracking-[0.18em] text-muted-foreground; }
+  .luxe-sub { @apply text-xs uppercase tracking-[0.18em] text-muted-foreground; }
   .luxe-price { @apply text-base font-medium text-foreground tabular-nums; }
   .product-edit-step-panel[data-state="active"] {
     animation: product-edit-step-fade 220ms ease-out;

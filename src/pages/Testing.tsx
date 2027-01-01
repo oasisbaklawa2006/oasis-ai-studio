@@ -330,7 +330,7 @@ const Testing = () => {
                   ) : (
                     <span className="flex-1 min-w-0 truncate">{a.name}</span>
                   )}
-                  <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                  <span className="text-xs text-muted-foreground hidden sm:inline">
                     {new Date(a.uploadedAt).toLocaleDateString()}
                   </span>
                   <Button size="icon" variant="ghost" onClick={() => removePdf(i)}>
@@ -370,6 +370,7 @@ const Testing = () => {
                         </div>
                         <div className="text-xs text-muted-foreground">{it.hint}</div>
                         <Textarea
+                          aria-label={`Notes for ${it.label}`}
                           rows={1}
                           placeholder="Notes…"
                           value={state[it.id]?.notes ?? ""}

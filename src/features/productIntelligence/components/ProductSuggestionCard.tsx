@@ -63,15 +63,17 @@ export function ProductSuggestionCard({
           Product suggestion
         </span>
         <Badge
-          variant={BAND_VARIANT[resolution.confidence_band] ?? "outline"}
-          className="text-[10px]"
+          variant={
+            (BAND_VARIANT as Partial<typeof BAND_VARIANT>)[resolution.confidence_band] ?? "outline"
+          }
+          className="text-xs"
         >
           {resolution.confidence_band}
         </Badge>
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-xs">
           {displayAction}
         </Badge>
-        <span className="text-[10px] text-muted-foreground ml-auto">
+        <span className="text-xs text-muted-foreground ml-auto">
           {(confidence * 100).toFixed(0)}%
         </span>
       </div>
@@ -116,7 +118,7 @@ export function ProductSuggestionCard({
 
       {alternatives.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs uppercase tracking-wide text-muted-foreground">
             Alternatives ({alternatives.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -126,7 +128,7 @@ export function ProductSuggestionCard({
                 type="button"
                 size="sm"
                 variant={selectedSku === alt.sku ? "default" : "outline"}
-                className="h-7 text-[11px] px-2"
+                className="h-7 text-xs px-2"
                 disabled={disabled || decided}
                 onClick={() => onSelectAlternative(alt)}
               >

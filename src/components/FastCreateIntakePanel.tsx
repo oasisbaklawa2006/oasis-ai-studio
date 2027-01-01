@@ -155,7 +155,7 @@ export function FastCreateIntakePanel({ draft, onApply }: Props) {
         <Type className="h-4 w-4 text-accent" />
         <h3 className="text-sm font-medium">Multimodal product input</h3>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Barcode, pixel OCR, voice, and paste all feed the same reviewable Fast Create draft. Nothing
         is saved until you review and create.
       </p>
