@@ -8,6 +8,7 @@ import { REPLACE_LABEL } from "./heavyPhotos";
 import { attachToProduct, type LibraryAsset } from "./library";
 import { type PickableProduct, productLabel, suggestProduct } from "./suggestProduct";
 
+const typeLabels = new Map(Object.entries(MEDIA_TYPE_LABELS));
 const PHOTO_TYPES = [
   "hero_image",
   "white_background",
@@ -56,12 +57,13 @@ export function AttachDialog({ assets, previews, products, onClose, onSent }: Pr
   );
   const [sending, setSending] = useState(false);
 
-  const choose = (id: string, change: Partial<Choice>) =>
+  const choose = (id: string, change: Partial<Choice>) => {
     setChoices((current) => {
       const next = new Map(current);
       next.set(id, { ...(next.get(id) as Choice), ...change });
       return next;
     });
+  };
 
   const ready = queue.every((asset) => choices.get(asset.id)?.productId);
 
@@ -91,7 +93,12 @@ export function AttachDialog({ assets, previews, products, onClose, onSent }: Pr
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !sending) onClose();
+      }}
+    >
       <DialogContent className="max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-lg sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Attach to products</DialogTitle>
@@ -140,7 +147,9 @@ export function AttachDialog({ assets, previews, products, onClose, onSent }: Pr
                       className={selectClass}
                       value={choice.productId}
                       disabled={sending}
-                      onChange={(event) => choose(asset.id, { productId: event.target.value })}
+                      onChange={(event) => {
+                        choose(asset.id, { productId: event.target.value });
+                      }}
                     >
                       <option value="">Choose a product</option>
                       {products.map((product) => (
@@ -154,11 +163,13 @@ export function AttachDialog({ assets, previews, products, onClose, onSent }: Pr
                       className={selectClass}
                       value={choice.type}
                       disabled={sending || asset.mime_type === "video/mp4"}
-                      onChange={(event) => choose(asset.id, { type: event.target.value })}
+                      onChange={(event) => {
+                        choose(asset.id, { type: event.target.value });
+                      }}
                     >
                       {(asset.mime_type === "video/mp4" ? ["video"] : PHOTO_TYPES).map((type) => (
                         <option key={type} value={type}>
-                          {MEDIA_TYPE_LABELS[type]}
+                          {typeLabels.get(type) ?? type}
                         </option>
                       ))}
                     </select>

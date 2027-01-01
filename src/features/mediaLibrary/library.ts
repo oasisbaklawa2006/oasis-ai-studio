@@ -58,9 +58,14 @@ async function everyRow<T>(table: string, columns: string, order: string): Promi
   for (let from = 0; ; from += PAGE) {
     let query = db().from(table).select(columns);
     if (table === "media_library_assets") query = query.is("archived_at", null);
+    // A dropped connection comes back as `error` here too, so the caller sees one kind of failure.
     const { data, error } = await query
       .order(order, { ascending: order !== "created_at" })
-      .range(from, from + PAGE - 1);
+      .range(from, from + PAGE - 1)
+      .then(
+        (answer) => answer,
+        (reason: unknown) => ({ data: null, error: reason }),
+      );
     if (error) throw error;
     rows.push(...((data ?? []) as T[]));
     if ((data ?? []).length < PAGE) return rows;

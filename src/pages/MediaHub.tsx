@@ -46,7 +46,9 @@ const MediaHub = () => {
           size="sm"
           variant={onProducts ? "outline" : "default"}
           aria-current={onProducts ? undefined : "page"}
-          onClick={() => setParams({})}
+          onClick={() => {
+            setParams({});
+          }}
         >
           Photo library
         </Button>
@@ -54,7 +56,9 @@ const MediaHub = () => {
           size="sm"
           variant={onProducts ? "default" : "outline"}
           aria-current={onProducts ? "page" : undefined}
-          onClick={() => setParams({ view: "products" })}
+          onClick={() => {
+            setParams({ view: "products" });
+          }}
         >
           On products
         </Button>

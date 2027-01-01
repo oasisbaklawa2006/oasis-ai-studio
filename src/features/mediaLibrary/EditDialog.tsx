@@ -136,7 +136,12 @@ export function EditDialog({ asset, onClose, onSaved }: Props) {
   const changed = Boolean(crop) || turns !== 0 || ratio !== null || maxSide !== MAX_SIDE;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
       <DialogContent className="max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-y-auto rounded-lg sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Edit photo</DialogTitle>
@@ -149,7 +154,9 @@ export function EditDialog({ asset, onClose, onSaved }: Props) {
               value={title}
               disabled={busy}
               maxLength={200}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
             />
           </div>
           <div>
@@ -158,7 +165,9 @@ export function EditDialog({ asset, onClose, onSaved }: Props) {
               id="library-labels"
               value={labels}
               disabled={busy}
-              onChange={(event) => setLabels(event.target.value)}
+              onChange={(event) => {
+                setLabels(event.target.value);
+              }}
             />
           </div>
         </div>
@@ -239,7 +248,9 @@ export function EditDialog({ asset, onClose, onSaved }: Props) {
                     className="h-9 rounded-md border bg-background px-2"
                     value={maxSide}
                     disabled={busy}
-                    onChange={(event) => setMaxSide(Number(event.target.value))}
+                    onChange={(event) => {
+                      setMaxSide(Number(event.target.value));
+                    }}
                   >
                     {SIZES.map((side) => (
                       <option key={side} value={side}>
@@ -253,7 +264,9 @@ export function EditDialog({ asset, onClose, onSaved }: Props) {
                     type="checkbox"
                     checked={lossless}
                     disabled={busy}
-                    onChange={(event) => setLossless(event.target.checked)}
+                    onChange={(event) => {
+                      setLossless(event.target.checked);
+                    }}
                   />
                   Logo or artwork: keep every pixel
                 </label>

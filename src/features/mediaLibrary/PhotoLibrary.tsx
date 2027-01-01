@@ -105,9 +105,9 @@ export function PhotoLibrary() {
     if (!library || progress) return;
     setProgress({ done: 0, total: heavy.length });
     try {
-      const failed = await bringIn(heavy, library, (done) =>
-        setProgress({ done, total: heavy.length }),
-      );
+      const failed = await bringIn(heavy, library, (done) => {
+        setProgress({ done, total: heavy.length });
+      });
       if (failed.length > 0) toast.error(`Could not bring in: ${failed.join(", ")}`);
       else toast.success("Brought in. Check them, then attach each as the main photo.");
     } catch (error) {
@@ -175,12 +175,13 @@ export function PhotoLibrary() {
     }
   };
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
     setSelected((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  };
 
   return (
     <div className="space-y-4">
@@ -194,7 +195,9 @@ export function PhotoLibrary() {
           event.preventDefault();
           setOver(true);
         }}
-        onDragLeave={() => setOver(false)}
+        onDragLeave={() => {
+          setOver(false);
+        }}
         onDrop={(event) => {
           event.preventDefault();
           setOver(false);
@@ -227,7 +230,9 @@ export function PhotoLibrary() {
           <input
             type="checkbox"
             checked={lossless}
-            onChange={(event) => setLossless(event.target.checked)}
+            onChange={(event) => {
+              setLossless(event.target.checked);
+            }}
           />
           These are logos or artwork: keep every pixel
         </label>
@@ -276,13 +281,17 @@ export function PhotoLibrary() {
           placeholder="Search name or label"
           className="w-full sm:w-56"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+          }}
         />
         <select
           aria-label="Folder"
           className={selectClass}
           value={folder}
-          onChange={(event) => setFolder(event.target.value)}
+          onChange={(event) => {
+            setFolder(event.target.value);
+          }}
         >
           <option value="">All folders</option>
           <option value={NO_FOLDER}>Not in a folder</option>
@@ -297,7 +306,9 @@ export function PhotoLibrary() {
             aria-label="Label"
             className={selectClass}
             value={label}
-            onChange={(event) => setLabel(event.target.value)}
+            onChange={(event) => {
+              setLabel(event.target.value);
+            }}
           >
             <option value="">All labels</option>
             {labels.map((item) => (
@@ -309,12 +320,20 @@ export function PhotoLibrary() {
           <input
             type="checkbox"
             checked={onlyUnattached}
-            onChange={(event) => setOnlyUnattached(event.target.checked)}
+            onChange={(event) => {
+              setOnlyUnattached(event.target.checked);
+            }}
           />
           Not attached yet
         </label>
         {newFolder === null ? (
-          <Button variant="outline" size="sm" onClick={() => setNewFolder("")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setNewFolder("");
+            }}
+          >
             <FolderPlus className="mr-1 h-4 w-4" />
             New folder
           </Button>
@@ -331,12 +350,21 @@ export function PhotoLibrary() {
               autoFocus
               maxLength={80}
               value={newFolder}
-              onChange={(event) => setNewFolder(event.target.value)}
+              onChange={(event) => {
+                setNewFolder(event.target.value);
+              }}
             />
             <Button type="submit" size="sm">
               Create
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setNewFolder(null)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setNewFolder(null);
+              }}
+            >
               Cancel
             </Button>
           </form>
@@ -349,7 +377,12 @@ export function PhotoLibrary() {
           className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-sm"
         >
           <span className="text-sm font-medium">{chosen.length} selected</span>
-          <Button size="sm" onClick={() => setAttaching(chosen)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setAttaching(chosen);
+            }}
+          >
             Attach to product
           </Button>
           <select
@@ -387,7 +420,9 @@ export function PhotoLibrary() {
               placeholder="Add label"
               className="w-32"
               value={newLabel}
-              onChange={(event) => setNewLabel(event.target.value)}
+              onChange={(event) => {
+                setNewLabel(event.target.value);
+              }}
             />
             <Button type="submit" size="sm" variant="outline">
               Add
@@ -399,13 +434,21 @@ export function PhotoLibrary() {
             onClick={() => {
               if (!window.confirm(`Remove ${chosen.length} from the library?`)) return;
               void changeChosen(() => ({ archived_at: new Date().toISOString() }), "removed").then(
-                () => setSelected(new Set()),
+                () => {
+                  setSelected(new Set());
+                },
               );
             }}
           >
             Remove
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSelected(new Set());
+            }}
+          >
             Clear
           </Button>
         </section>
@@ -453,7 +496,9 @@ export function PhotoLibrary() {
                 aria-label={`Select ${asset.title}`}
                 className="absolute left-2 top-2 h-5 w-5"
                 checked={selected.has(asset.id)}
-                onChange={() => toggle(asset.id)}
+                onChange={() => {
+                  toggle(asset.id);
+                }}
               />
             </label>
             <div className="space-y-1 p-3 text-xs">
@@ -473,7 +518,13 @@ export function PhotoLibrary() {
                 <span className="text-muted-foreground">
                   {attached.has(asset.id) ? `Attached ${attached.get(asset.id)}×` : "Not attached"}
                 </span>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(asset)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(asset);
+                  }}
+                >
                   Edit
                 </Button>
               </div>
@@ -482,20 +533,34 @@ export function PhotoLibrary() {
         ))}
       </ul>
       {matches.length > limit && (
-        <Button variant="outline" className="w-full" onClick={() => setLimit(limit + SHOWN)}>
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setLimit(limit + SHOWN);
+          }}
+        >
           Show more ({matches.length - limit} left)
         </Button>
       )}
 
       {editing && (
-        <EditDialog asset={editing} onClose={() => setEditing(null)} onSaved={() => void load()} />
+        <EditDialog
+          asset={editing}
+          onClose={() => {
+            setEditing(null);
+          }}
+          onSaved={() => void load()}
+        />
       )}
       {attaching && (
         <AttachDialog
           assets={attaching}
           previews={previews}
           products={products}
-          onClose={() => setAttaching(null)}
+          onClose={() => {
+            setAttaching(null);
+          }}
           onSent={(ids) => {
             setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
             void load();

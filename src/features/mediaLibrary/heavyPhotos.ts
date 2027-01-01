@@ -17,15 +17,20 @@ const urlOf = (product: PhotoProduct) =>
 const titleOf = (product: PhotoProduct) =>
   `${product.sku ?? ""} ${productLabel(product)}`.trim().slice(0, 200);
 
+/** True for a web address whose file is a PNG or JPEG. */
+function isHeavy(url: string): boolean {
+  const address = url.toLowerCase();
+  const path = address.split(/[?#]/, 1)[0];
+  return (
+    address.startsWith("https:") && [".png", ".jpg", ".jpeg"].some((end) => path.endsWith(end))
+  );
+}
+
 export function heavyPhotos(products: PhotoProduct[], library: Library): PhotoProduct[] {
   const brought = new Set(
     library.assets.filter((a) => a.labels.includes(REPLACE_LABEL)).map((a) => a.title),
   );
-  return products.filter(
-    (product) =>
-      /^https:[^?#]+\.(png|jpe?g)([?#].*)?$/i.test(urlOf(product)) &&
-      !brought.has(titleOf(product)),
-  );
+  return products.filter((product) => isHeavy(urlOf(product)) && !brought.has(titleOf(product)));
 }
 
 export async function bringIn(

@@ -12,7 +12,7 @@ const scope = self as unknown as {
   postMessage(answer: WebpAnswer, transfer?: Transferable[]): void;
 };
 
-scope.onmessage = async ({ data }) => {
+async function answer({ data }: MessageEvent<WebpJob>) {
   try {
     // exact keeps the colour under transparent pixels, so lossless artwork stays lossless.
     const bytes = await encode(
@@ -26,4 +26,8 @@ scope.onmessage = async ({ data }) => {
       problem: error instanceof Error ? error.message : "The photo could not be converted.",
     });
   }
+}
+
+scope.onmessage = (event) => {
+  void answer(event);
 };
