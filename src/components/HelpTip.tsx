@@ -10,7 +10,7 @@ export function HelpTip({ text, label = "Help" }: { text: string; label?: string
           <button
             type="button"
             aria-label={`${label}: ${text}`}
-            className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative after:absolute after:-inset-2 inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

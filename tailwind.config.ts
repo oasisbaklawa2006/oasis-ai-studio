@@ -52,7 +52,7 @@ export default {
           text: "hsl(var(--gold-text))",
         },
         success: "hsl(var(--success))",
-        warning: "hsl(var(--warning))",
+        warning: { DEFAULT: "hsl(var(--warning))", foreground: "hsl(var(--warning-foreground))" },
         "primary-glow": "hsl(var(--primary-glow))",
         popover: {
           DEFAULT: "hsl(var(--popover))",

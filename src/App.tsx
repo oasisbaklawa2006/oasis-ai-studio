@@ -107,11 +107,13 @@ const App = () => (
               <Route
                 path="/c/:slug"
                 element={
-                  <CapabilityUnavailable
-                    title="Public Catalogue"
-                    publicView
-                    capability="the governed catalogues table"
-                  />
+                  <main>
+                    <CapabilityUnavailable
+                      title="Public Catalogue"
+                      publicView
+                      capability="the governed catalogues table"
+                    />
+                  </main>
                 }
               />
               <Route element={<ProtectedRoute />}>

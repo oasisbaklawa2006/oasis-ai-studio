@@ -226,3 +226,15 @@ it("includes changes to existing products from the upload in approve all", async
   await act(async () => buttonNamed(/^(Yes, approve|Approve) (all )?2/)?.click());
   expect(mocks.rpc.mock.calls.map(([, args]) => args.draft_id).sort()).toEqual(["a", "b"]);
 });
+
+it.each([
+  ["while loading", () => new Promise<never>(() => {})],
+  ["after a failed load", () => Promise.reject(new Error("offline"))],
+])("does not call the inbox empty %s", async (_when, answer) => {
+  mocks.rows.mockImplementation(answer);
+  await act(async () => {
+    root.render(renderInbox());
+  });
+  expect(container.textContent).not.toContain("No items in this section");
+  expect(container.textContent).not.toContain("(0)");
+});

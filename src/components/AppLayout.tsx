@@ -169,7 +169,7 @@ export const AppLayout = () => {
             </div>
             <div>
               <div className="font-display text-lg leading-tight">Oasis</div>
-              <div className="text-xs uppercase tracking-[0.2em] text-sidebar-foreground/60">
+              <div className="text-xs uppercase tracking-[0.2em] text-sidebar-foreground/70">
                 Catalogue AI Studio
               </div>
             </div>
@@ -186,7 +186,7 @@ export const AppLayout = () => {
           ].map((group) => (
             <div key={group.key} className="space-y-1">
               {group.label && (
-                <div className="px-3 pt-3 pb-1 text-xs uppercase tracking-[0.18em] text-sidebar-foreground/50">
+                <div className="px-3 pt-3 pb-1 text-xs uppercase tracking-[0.18em] text-sidebar-foreground/70">
                   {group.label}
                 </div>
               )}
@@ -200,7 +200,7 @@ export const AppLayout = () => {
                       cn(
                         "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                         isActive
-                          ? "bg-sidebar-accent text-sidebar-primary font-medium"
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium [&>svg]:text-sidebar-primary"
                           : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                       )
                     }
@@ -209,7 +209,7 @@ export const AppLayout = () => {
                     <span className="min-w-0">
                       <span className="block truncate">{label}</span>
                       {subtitleForRoute(to) && (
-                        <span className="block truncate text-xs font-normal text-sidebar-foreground/50">
+                        <span className="block truncate text-xs font-normal text-sidebar-foreground/70">
                           {subtitleForRoute(to)}
                         </span>
                       )}
@@ -220,7 +220,7 @@ export const AppLayout = () => {
                       <button
                         type="button"
                         aria-label={`About ${label}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                       >
                         <Info className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -238,7 +238,7 @@ export const AppLayout = () => {
         <div className="p-4 border-t border-sidebar-border text-xs">
           <div className="px-2 mb-2">
             <div className="truncate text-sidebar-foreground/90">{user?.email}</div>
-            <div className="text-sidebar-foreground/60 capitalize">{roleLabel}</div>
+            <div className="text-sidebar-foreground/70 capitalize">{roleLabel}</div>
           </div>
           <Button
             variant="ghost"

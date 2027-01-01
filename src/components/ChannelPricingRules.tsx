@@ -641,6 +641,7 @@ export const ChannelPricingRules = ({
                     )}
 
                     <Button
+                      aria-label="Remove price rule"
                       size="icon"
                       variant="ghost"
                       onClick={() => remove(r.id)}
@@ -749,6 +750,7 @@ export const ChannelPricingRules = ({
                     <div className="flex items-center justify-between rounded-md border px-3 py-2">
                       <Label className="text-xs">Tax Inclusive</Label>
                       <Switch
+                        aria-label="Price includes tax"
                         checked={!!r.tax_inclusive}
                         disabled={submitting}
                         onCheckedChange={(v) => applyFieldChange(r.id, { tax_inclusive: v })}

@@ -306,7 +306,7 @@ export default function ApprovalInbox() {
   const actionLocks = useRef(new Set<string>());
   const loadSequence = useRef(0);
   const [productNames, setProductNames] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
@@ -612,7 +612,8 @@ export default function ApprovalInbox() {
                 className="rounded-full"
                 onClick={() => setActiveTab(tab.key)}
               >
-                {tab.label} ({count})
+                {tab.label}
+                {loading || loadError ? "" : ` (${count})`}
               </Button>
             );
           })}
@@ -672,7 +673,7 @@ export default function ApprovalInbox() {
         )}
 
         <div className="space-y-4">
-          {currentItems.length === 0 && (
+          {currentItems.length === 0 && !loading && !loadError && (
             <div className="catalogue-empty py-10">
               <p className="catalogue-empty-text">No items in this section.</p>
             </div>

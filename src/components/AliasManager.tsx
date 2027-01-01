@@ -392,6 +392,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
               Generate basic
             </Button>
             <Button
+              aria-label="Copy these names"
               size="sm"
               variant="ghost"
               onClick={copyAll}
@@ -402,7 +403,13 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
           </div>
         )}
         {!canMutate && (
-          <Button size="sm" variant="ghost" onClick={copyAll} disabled={!tabItems.length}>
+          <Button
+            aria-label="Copy these names"
+            size="sm"
+            variant="ghost"
+            onClick={copyAll}
+            disabled={!tabItems.length}
+          >
             <Copy className="h-4 w-4" />
           </Button>
         )}

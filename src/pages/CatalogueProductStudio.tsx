@@ -161,6 +161,7 @@ import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
 import { useCatalogueReviewer } from "@/hooks/useCatalogueReviewer";
 import { supabase } from "@/integrations/supabase/client";
 import { plainCode } from "@/lib/plainCode";
+import { plainError } from "@/lib/plainError";
 
 type CatalogueProductStudioProduct = DraftProductInput & {
   id: string;
@@ -512,7 +513,7 @@ export default function CatalogueProductStudio() {
         );
         if (!request.isCurrent()) return;
         if (queryError || !data) {
-          if (!hasLoadedRows) setError(queryError?.message ?? "Could not load products.");
+          if (!hasLoadedRows) setError(`Products could not be loaded. ${plainError(queryError)}`);
           return;
         }
         const fresh = (data as unknown as Record<string, unknown>[]).map(mapRowFromSupabase);
@@ -2230,7 +2231,10 @@ export default function CatalogueProductStudio() {
                                 onValueChange={(v) => setAiTone(v as CatalogueAiTone)}
                                 disabled={aiGenerationState === "generating"}
                               >
-                                <SelectTrigger className="h-8 w-full sm:w-[140px] text-xs">
+                                <SelectTrigger
+                                  aria-label="Writing tone"
+                                  className="h-8 w-full sm:w-[140px] text-xs"
+                                >
                                   <SelectValue placeholder="Tone" />
                                 </SelectTrigger>
                                 <SelectContent>

@@ -332,9 +332,8 @@ const Settings = () => {
       <div className="card-elevated p-4 mb-6 bg-accent-soft/40 text-sm flex items-start gap-2">
         <Lock className="h-4 w-4 mt-0.5 flex-shrink-0" />
         <span>
-          API secrets are <strong>never stored in the frontend</strong>. Add them as backend (Edge
-          Function) secrets. SKU and product_id are permanent identities — alias names are search
-          helpers only and must never be used as external references.
+          Passwords and service keys are <strong>never kept in this app</strong>. A SKU never
+          changes. Other names for a product only help search.
         </span>
       </div>
 

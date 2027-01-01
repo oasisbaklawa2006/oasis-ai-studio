@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { plainError } from "@/lib/plainError";
 import type { BuyerChecklistItem, BuyerChecklistStatus, BuyerNeedKey } from "./buyerChecklist";
 import { hideFromBuyers, loadBuyerChecklist, showToBuyers } from "./buyerChecklistStore";
 
@@ -56,8 +57,7 @@ const NEED_FILTERS: Array<{ key: BuyerNeedKey; label: string }> = [
 
 const PAGE = 50;
 const plural = (count: number) => `${count} product${count === 1 ? "" : "s"}`;
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : "Something went wrong. Try again.";
+const message = (error: unknown) => plainError(error);
 
 export function BuyerProductChecklist() {
   const [items, setItems] = useState<BuyerChecklistItem[] | null>(null);

@@ -30,6 +30,7 @@ import {
   rejectMediaSubmission,
 } from "@/features/mediaWorkspace/mediaReviewDesk";
 import { AI_CLEAN_UP_SOURCE } from "@/features/photoCleanUp/photoCleanUpClient";
+import { plainError } from "@/lib/plainError";
 
 const TABS: { key: MediaSubmissionStatus; label: string }[] = [
   { key: "pending_approval", label: "Awaiting approval" },
@@ -102,7 +103,7 @@ const MediaReview = () => {
     } catch (e) {
       if (sequence !== loadSequence.current) return;
       setItems([]);
-      const message = e instanceof Error ? e.message : "Failed to load media submissions";
+      const message = `Submissions could not be loaded. ${plainError(e)}`;
       setLoadError(message);
       toast.error(message);
     } finally {

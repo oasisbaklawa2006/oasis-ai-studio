@@ -872,6 +872,7 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
                     Edit
                   </Button>
                   <Button
+                    aria-label="Remove component"
                     size="sm"
                     variant="ghost"
                     onClick={() => remove(item)}
@@ -901,7 +902,13 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
             <h3 className="font-display text-lg">
               {editingId ? "Edit" : "Add"} {selectedTypeMeta.label} component
             </h3>
-            <Button size="icon" variant="ghost" onClick={cancel} disabled={submitting}>
+            <Button
+              aria-label="Close component form"
+              size="icon"
+              variant="ghost"
+              onClick={cancel}
+              disabled={submitting}
+            >
               <X className="h-4 w-4" />
             </Button>
           </div>

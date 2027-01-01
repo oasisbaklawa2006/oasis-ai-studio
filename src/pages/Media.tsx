@@ -123,6 +123,7 @@ const Media = () => {
   };
 
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = async () => {
     const request = ++mediaLoadRequest.current;
@@ -132,6 +133,7 @@ const Media = () => {
       .order("created_at", { ascending: false });
     if (!mounted.current || mediaLoadRequest.current !== request) return;
     setLoadFailed(Boolean(error));
+    setLoaded(true);
     if (error) {
       toast.error(
         "Media library refresh failed. Existing items are preserved; verify before retrying.",
@@ -740,7 +742,15 @@ const Media = () => {
             }}
           />
         )}
-        {media.length === 0 && !loadFailed && (
+        {media.length === 0 && !loadFailed && !loaded && (
+          <div
+            role="status"
+            className="col-span-full text-sm text-muted-foreground text-center py-12"
+          >
+            Loading media…
+          </div>
+        )}
+        {media.length === 0 && !loadFailed && loaded && (
           <div className="col-span-full text-sm text-muted-foreground text-center py-12">
             <ImageIcon className="h-10 w-10 mx-auto mb-2 opacity-30" />
             No media yet.
