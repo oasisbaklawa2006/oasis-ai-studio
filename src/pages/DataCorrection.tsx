@@ -31,6 +31,7 @@ import { buyerPriceRule, indiaToday } from "@/features/buyerReadiness/buyerCheck
 import type { PricingRuleRow } from "@/features/productTruth/channelAuthorityMappers";
 import { groupRowsByProductId } from "@/features/readiness/productReadinessSnapshot";
 import { supabase } from "@/integrations/supabase/client";
+import { plainCode } from "@/lib/plainCode";
 import { plainError } from "@/lib/plainError";
 
 type FilterKey =
@@ -333,7 +334,7 @@ const DataCorrection = () => {
                       {p.sku || "No SKU"}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 truncate">
-                      {p.category || "No category"}
+                      {p.category ? plainCode(p.category) : "No category"}
                       {p.sub_category ? ` · ${p.sub_category}` : ""}
                     </div>
 
@@ -393,9 +394,9 @@ const DataCorrection = () => {
                         : "Buyer price: —"}
                   </div>
                   <div>MOQ: {moq ? `${moq} ${p.uom || ""}` : "—"}</div>
-                  <div className="truncate">Category: {p.category || "—"}</div>
+                  <div className="truncate">Category: {plainCode(p.category)}</div>
                   <div className="truncate">
-                    Dept: {p.department || p.production_department || "—"}
+                    Dept: {plainCode(p.department || p.production_department)}
                   </div>
                   <div className="truncate">HSN: {p.hsn_code || "—"}</div>
                   <div>

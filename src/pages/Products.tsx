@@ -674,8 +674,9 @@ const Products = () => {
                   className="h-8 w-8 bg-background/80 backdrop-blur-sm hover:bg-background"
                 />
               </div>
-              <Link to={`/products/${p.id}`} className="flex flex-col flex-1 min-w-0">
-                <div className="luxe-media relative">
+              <Link to={`/products/${p.id}`} className="flex sm:flex-col flex-1 min-w-0">
+                {/* A row on a phone, so several products fit on one screen. */}
+                <div className="luxe-media relative w-28 shrink-0 self-start sm:w-full">
                   {heroUrl ? (
                     <MediaPreviewImage
                       url={heroUrl}

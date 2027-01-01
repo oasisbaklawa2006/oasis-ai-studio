@@ -577,7 +577,7 @@ const ProductQualityQueuePage = () => {
         </section>
       ) : (
         <p className="mb-4 text-xs text-muted-foreground">
-          Editing from this queue requires product_manager or admin. You can still open each product
+          Only a Product Manager or Admin can edit from this queue. You can still open each product
           in Full Editor.
         </p>
       )}

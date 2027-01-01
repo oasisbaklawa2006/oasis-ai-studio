@@ -2506,8 +2506,8 @@ const ProductEdit = () => {
 
   if (!isNew && loadedId !== id && !loadFailed) {
     return (
-      <div role="status" className="py-12 text-center text-sm text-muted-foreground">
-        Loading product…
+      <div role="status">
+        <PageHeader title="Loading product…" />
       </div>
     );
   }
@@ -2629,7 +2629,7 @@ const ProductEdit = () => {
         renderBlocker={blockerAction}
         onJumpFirst={jumpToBlocker}
         firstActionable={missing.find((item) => blockerJumpTarget(item) !== null)}
-        readyLabel={isContributorMode ? "Draft essentials complete" : "Core essentials complete"}
+        readyLabel={isContributorMode ? "Draft essentials complete" : "Essentials complete"}
       />
 
       {(dirty || isContributorMode) && (

@@ -25,12 +25,12 @@ export function ReadinessBar({
   renderBlocker,
   onJumpFirst,
   firstActionable,
-  readyLabel = "Core essentials complete",
+  readyLabel = "Essentials complete",
 }: ReadinessBarProps) {
   const ready = blockers.length === 0;
   return (
     <section
-      aria-label="Product readiness"
+      aria-label="Blockers to fix"
       data-testid="readiness-bar"
       data-state={ready ? "ready" : "blocked"}
       className={`sticky top-0 z-20 mb-4 rounded-lg border p-3 ${
