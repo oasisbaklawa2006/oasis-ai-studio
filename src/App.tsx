@@ -408,7 +408,7 @@ const App = () => (
                   <Route
                     path="/admin/product-intelligence"
                     element={
-                      <RoleGate page="testing">
+                      <RoleGate page="product_intelligence">
                         <ProductIntelligenceKnowledge />
                       </RoleGate>
                     }
