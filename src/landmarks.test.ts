@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const auth = readFileSync("src/pages/Auth.tsx", "utf8");
 const notFound = readFileSync("src/pages/NotFound.tsx", "utf8");
 const builder = readFileSync("src/pages/CatalogueBuilder.tsx", "utf8");
-const hasMain = (source: string) => source.includes("<main");
+const hasMain = (source: string) => /<main\b/.test(source);
 
 describe("page landmarks", () => {
   it("gives the pages outside the app frame a main", () => {
