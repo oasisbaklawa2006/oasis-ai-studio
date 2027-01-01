@@ -28,7 +28,7 @@ let host: HTMLDivElement;
 
 const find = (label: string) =>
   Array.from(document.querySelectorAll("button")).find(
-    (one) => (one.getAttribute("aria-label") ?? one.textContent?.trim()) === label,
+    (one) => (one.getAttribute("aria-label") ?? String(one.textContent).trim()) === label,
   );
 
 const show = async (onPicked: (file: File) => Promise<boolean>) => {
