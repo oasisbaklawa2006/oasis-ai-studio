@@ -8,15 +8,15 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { convertToWebp, type ImageEdit } from "./convertImage";
 
-export const LIBRARY_BUCKET = "media-library" as const;
+const LIBRARY_BUCKET = "media-library" as const;
 export const LIBRARY_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 export const LIBRARY_VIDEO_TYPES = ["video/mp4"];
 const MAX_BYTES = 52_428_800;
 const SIGNED_FOR_SECONDS = 3600;
 const PAGE = 1000;
 
-export type LibraryFolder = { id: string; name: string };
-export type LibraryUse = { asset_id: string; product_id: string; media_type: string };
+type LibraryFolder = { id: string; name: string };
+type LibraryUse = { asset_id: string; product_id: string; media_type: string };
 export type LibraryAsset = {
   id: string;
   folder_id: string | null;
@@ -105,7 +105,7 @@ const EXTENSIONS: Record<string, string> = {
   "video/mp4": "mp4",
 };
 
-export const titleFromName = (name: string) =>
+const titleFromName = (name: string) =>
   name
     .replace(/\.[^.]*$/, "")
     .trim()
