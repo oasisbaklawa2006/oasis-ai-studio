@@ -406,6 +406,7 @@ const Products = () => {
               {showArchived ? "Archived" : "Active"}
             </Button>
             <select
+              aria-label="Sort products"
               className="h-9 px-2 rounded-full border border-border/60 bg-background text-xs hidden sm:block max-w-[160px] truncate"
               value={sort}
               onChange={(e) => {
@@ -437,6 +438,7 @@ const Products = () => {
             <div className="space-y-3 pt-3 border-t border-border/60 min-w-0">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 min-w-0">
                 <select
+                  aria-label="Product class"
                   className={sel}
                   value={pclass}
                   onChange={(e) => {
@@ -451,6 +453,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Main department"
                   className={sel}
                   value={mainDept}
                   onChange={(e) => {
@@ -466,6 +469,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Production department"
                   className={sel}
                   value={prodDept}
                   onChange={(e) => {
@@ -480,6 +484,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Unit of measure"
                   className={sel}
                   value={uom}
                   onChange={(e) => {
@@ -494,6 +499,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Private label"
                   className={sel}
                   value={pl}
                   onChange={(e) => {
@@ -505,6 +511,7 @@ const Products = () => {
                   <option value="no">Private label: no</option>
                 </select>
                 <select
+                  aria-label="Bill of materials"
                   className={sel}
                   value={bom}
                   onChange={(e) => {
@@ -516,6 +523,7 @@ const Products = () => {
                   <option value="no">No BOM</option>
                 </select>
                 <select
+                  aria-label="Carton"
                   className={sel}
                   value={carton}
                   onChange={(e) => {
@@ -527,6 +535,7 @@ const Products = () => {
                   <option value="no">No fixed carton</option>
                 </select>
                 <select
+                  aria-label="Catalogue readiness"
                   className={sel}
                   value={ready}
                   onChange={(e) => {
@@ -538,6 +547,7 @@ const Products = () => {
                   <option value="no">Not ready</option>
                 </select>
                 <select
+                  aria-label="Label status"
                   className={sel}
                   value={labelStatus}
                   onChange={(e) => {
@@ -563,6 +573,7 @@ const Products = () => {
                   Show archived
                 </label>
                 <select
+                  aria-label="Division"
                   className={sel}
                   value={div}
                   onChange={(e) => {
@@ -577,6 +588,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="SKU category"
                   className={sel}
                   value={cat}
                   onChange={(e) => {
@@ -591,6 +603,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Packaging"
                   className={sel}
                   value={pack}
                   onChange={(e) => {
@@ -605,6 +618,7 @@ const Products = () => {
                   ))}
                 </select>
                 <select
+                  aria-label="Sort products"
                   className={`${sel} sm:hidden`}
                   value={sort}
                   onChange={(e) => {
@@ -675,7 +689,7 @@ const Products = () => {
                     </div>
                   )}
                   {(heroUrl?.includes("/_pdf_pages/") || !heroUrl) && (
-                    <span className="absolute top-2 left-2 text-[10px] bg-warning text-warning-foreground px-2 py-0.5 rounded-full font-medium">
+                    <span className="absolute top-2 left-2 text-xs bg-warning text-warning-foreground px-2 py-0.5 rounded-full font-medium">
                       Photo needed
                     </span>
                   )}
@@ -689,7 +703,7 @@ const Products = () => {
                       <div className="font-display text-lg leading-tight truncate">
                         {productDisplayName(p)}
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5 font-mono min-w-0">
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 font-mono min-w-0">
                         <span className="truncate">{p.sku}</span>
                         <button
                           type="button"
@@ -710,13 +724,13 @@ const Products = () => {
                   </div>
 
                   {matched && (
-                    <div className="text-[11px] text-accent-text">
+                    <div className="text-xs text-accent-text">
                       Matched by alias: <span className="font-medium">{matched}</span>
                     </div>
                   )}
 
                   {p.archived_at && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       Archived · hidden from default search
                     </div>
                   )}
@@ -724,7 +738,7 @@ const Products = () => {
                   {duplicateSignalsByProduct.get(p.id)?.map((signal) => (
                     <div
                       key={`${signal.kind}-${signal.otherProductId}`}
-                      className="text-[11px] text-warning"
+                      className="text-xs text-warning"
                     >
                       {duplicateKindLabel(signal.kind)}: {signal.matchedValue} · {signal.otherLabel}
                     </div>

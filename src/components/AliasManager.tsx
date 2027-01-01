@@ -411,7 +411,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
       <div className="rounded-md border bg-muted/20 p-3 space-y-1">
         <Label className="text-xs text-muted-foreground">Official Name (read-only)</Label>
         <div className="text-sm font-medium">{officialName}</div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Sourced from products.name — edit on the Identity tab.
         </p>
       </div>
@@ -442,6 +442,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                 <div>
                   <Label className="text-xs">New {TERM_TYPE_LABELS[termType].toLowerCase()}</Label>
                   <Input
+                    aria-label={`New ${TERM_TYPE_LABELS[termType].toLowerCase()}`}
                     value={draft.alias}
                     onChange={(e) => setDraft({ ...draft, alias: e.target.value })}
                     placeholder={
@@ -453,6 +454,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                 <div>
                   <Label className="text-xs">Language</Label>
                   <Input
+                    aria-label="Language"
                     value={draft.language}
                     onChange={(e) => setDraft({ ...draft, language: e.target.value })}
                     placeholder="ar/hi/tr…"
@@ -485,15 +487,15 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                   >
                     <div className="flex-1 min-w-0">
                       <div className="truncate font-medium">{aliasText}</div>
-                      <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1">
-                        <Badge variant="outline" className="text-[10px] py-0">
+                      <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1">
+                        <Badge variant="outline" className="text-xs py-0">
                           {TERM_TYPE_LABELS[itemTermType]}
                         </Badge>
                       </div>
                     </div>
                     {writeMode === "direct" && canMutate && (
                       <select
-                        className="h-8 px-1 rounded border bg-background text-[11px] max-w-[120px]"
+                        className="h-8 px-1 rounded border bg-background text-xs max-w-[120px]"
                         value={itemTermType}
                         onChange={(e) =>
                           changeItemTermType(item.id, e.target.value as ProductLanguageTermType)
@@ -508,7 +510,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                       </select>
                     )}
                     {pendingRemovals.has(item.id) ? (
-                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
                         Removal requested
                       </span>
                     ) : canMutate && canRequestRemoval ? (
@@ -522,7 +524,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
                         <Trash2 className="h-4 w-4" />
                       </button>
                     ) : (
-                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
                         {canMutate ? "Super admin removes" : "View only"}
                       </span>
                     )}

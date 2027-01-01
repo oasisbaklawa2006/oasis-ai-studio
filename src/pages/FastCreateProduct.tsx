@@ -633,7 +633,7 @@ const FastCreateProduct = () => {
 
       <div className="mb-4">
         <BuildMeterBar score={readinessScore} categories={readinessCategories} />
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           {meterStatus.meetsThreshold
             ? "Ready for catalogue draft review after create."
             : "Draft only — complete the missing fields for catalogue draft review."}
@@ -706,6 +706,7 @@ const FastCreateProduct = () => {
               hint="Suggested from the product name — accept only if it matches what you sell."
             >
               <select
+                aria-label="Product line (category)"
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm"
                 id="fast-create-category"
                 required
@@ -763,6 +764,7 @@ const FastCreateProduct = () => {
             <div className={cn(!showGuided("details") && "hidden", "space-y-2")}>
               <Label>Sale type / product use</Label>
               <select
+                aria-label="Sale type or product use"
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm"
                 value={draft.saleType}
                 onChange={(e) =>
@@ -783,7 +785,7 @@ const FastCreateProduct = () => {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Creating Export, BOM, or Packaging Material?{" "}
                 <Link to="/products/new" className="underline underline-offset-2">
                   Open Full Editor
@@ -826,6 +828,7 @@ const FastCreateProduct = () => {
                   </Button>
                 </div>
                 <select
+                  aria-label="Packaging type"
                   className="w-full h-10 px-3 rounded-md border bg-background text-sm"
                   value={
                     draft.packagingCode ?? (packagingRules.length ? "" : PACKAGING_MISSING_SENTINEL)
@@ -861,12 +864,12 @@ const FastCreateProduct = () => {
                   </option>
                 </select>
                 {packagingRulesError && (
-                  <p className="text-[11px] text-warning dark:text-warning">
+                  <p className="text-xs text-warning dark:text-warning">
                     Packaging options loaded with a warning: {packagingRulesError}
                   </p>
                 )}
                 {packagingBlocked && (
-                  <p className="text-[11px] text-warning dark:text-warning">
+                  <p className="text-xs text-warning dark:text-warning">
                     No packaging selected — SKU generation and create are blocked until packaging is
                     chosen or a missing option is added to the taxonomy.
                   </p>
@@ -915,7 +918,7 @@ const FastCreateProduct = () => {
                     ))}
                   </select>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Pieces for counted packs (6 pcs box); grams or kilograms for weight packs (500 g
                   box, 250 g jar).
                 </p>
@@ -955,7 +958,7 @@ const FastCreateProduct = () => {
               )}
             {showGuided("details") &&
               (requirements.requiresMrp || requirements.requiresB2bPrice) && (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Prices entered here carry into Full Editor and readiness checks — final channel
                   pricing approval still happens in Sales Pricing Rules.
                 </p>
@@ -973,7 +976,7 @@ const FastCreateProduct = () => {
             )}
 
             {showGuided("details") && requirements.requiresExportFields && (
-              <p className="text-[11px] text-muted-foreground rounded-md border border-dashed p-2">
+              <p className="text-xs text-muted-foreground rounded-md border border-dashed p-2">
                 Export details (export price, carton dimensions, CBM, country labels) — complete in
                 Full Editor after creating the draft.
               </p>
@@ -1002,7 +1005,7 @@ const FastCreateProduct = () => {
                     </span>
                   </div>
                   {draft.packagingLabel && (
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Packaging: {draft.packagingLabel}
                     </p>
                   )}
@@ -1043,7 +1046,7 @@ const FastCreateProduct = () => {
                 </Button>
               </div>
               {!readyToCreate && missingRequired.length > 0 && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Complete to create: {missingRequired.join(", ")}. Your input is kept as a session
                   draft meanwhile.
                 </p>
@@ -1117,7 +1120,7 @@ const FastCreateProduct = () => {
                     </div>
                   </div>
                 </div>
-                <p className="text-[10px] text-warning dark:text-warning">
+                <p className="text-xs text-warning dark:text-warning">
                   Suggested default only — requires compliance review.
                 </p>
 

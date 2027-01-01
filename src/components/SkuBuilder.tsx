@@ -205,7 +205,7 @@ export function SkuBuilder({
           )}
         </div>
         {value.legacy_sku && (
-          <div className="text-[11px] text-muted-foreground mt-1">
+          <div className="text-xs text-muted-foreground mt-1">
             Legacy: <code>{value.legacy_sku}</code>
           </div>
         )}

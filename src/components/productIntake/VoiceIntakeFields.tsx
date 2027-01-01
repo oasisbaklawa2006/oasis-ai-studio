@@ -32,6 +32,7 @@ export function VoiceIntakeFields({
         {listening ? "Stop" : "Start voice"}
       </Button>
       <Textarea
+        aria-label="Voice transcript"
         value={transcript}
         onChange={handleChange}
         placeholder="Say or type: Cashew pyramid gift box, MRP 450, 6 pieces"

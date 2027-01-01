@@ -158,5 +158,20 @@
   ["src/features/productAuthority/panels/ProductVariantHierarchyPanel.tsx", "Core RLS"],
   ["src/features/productAuthority/panels/ProductVariantHierarchyPanel.tsx", "product_bom_items"],
   ["src/pages/CatalogueSourceIntake.tsx", "CATALOGUE_SOURCE_PRODUCT_CREATION_AUTHORITY ="],
-  ["src/pages/ProductIntelligenceKnowledge.tsx", "Catalogue version provenance:"]
+  ["src/pages/ProductIntelligenceKnowledge.tsx", "Catalogue version provenance:"],
+  ["src/components/AppLayout.tsx", "(roles[0] ?? \"Role missing\")"],
+  ["src/features/catalogueSnapshot/panels/CentralSyncPreviewPanel.tsx", ">{v.status}</Badge>"],
+  ["src/features/catalogueSnapshot/panels/CentralSyncPreviewPanel.tsx", ">{e.sync_status}</span>"],
+  ["src/pages/CatalogueProductStudio.tsx", "{entry.action}"],
+  ["src/pages/CatalogueProductStudio.tsx", "{entry.from_status ?? \"—\"}"],
+  ["src/pages/Settings.tsx", "Secret: {integ.secret_status}"],
+  ["src/pages/Settings.tsx", "`${f.feature_name}: ${action}`"],
+  ["src/pages/Settings.tsx", "> {f.status} </span>"],
+  ["src/features/mediaReadiness/panels/MediaReadinessPanel.tsx", ">{slot.type}</div>"],
+  ["src/features/operatorInbox/components/DraftVisibilityPanel.tsx", ">{draft.status}</span>"],
+  ["src/features/operatorInbox/components/DraftVisibilityPanel.tsx", ">{decision.action}</span>"],
+  ["src/pages/ResolverPreview.tsx", ">{alt.match_source}</td>"],
+  ["src/pages/ProductIntelligenceKnowledge.tsx", "{coreSnapshot.lifecycle}</p>"],
+  ["src/pages/CatalogueSourceIntake.tsx", "<div>{batch.source_provider}</div>"],
+  ["src/pages/CatalogueSourceIntake.tsx", "· ${selected.source_provider}`"]
 ]

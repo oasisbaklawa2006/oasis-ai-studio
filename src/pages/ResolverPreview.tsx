@@ -9,6 +9,7 @@ import {
   type ProductUtteranceResolution,
   resolveProductUtterance,
 } from "@/features/productIntelligence/runtime";
+import { plainCode } from "@/lib/plainCode";
 
 const BAND_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   HIGH: "default",
@@ -128,7 +129,7 @@ export default function ResolverPreview() {
                       <td className="py-2 pr-4 font-mono text-xs">{alt.sku}</td>
                       <td className="py-2 pr-4">{alt.product_name}</td>
                       <td className="py-2 pr-4">{alt.matched_term}</td>
-                      <td className="py-2 pr-4">{alt.match_source}</td>
+                      <td className="py-2 pr-4">{plainCode(alt.match_source)}</td>
                       <td className="py-2">{(alt.confidence * 100).toFixed(1)}%</td>
                     </tr>
                   ))}

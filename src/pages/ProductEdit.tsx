@@ -474,24 +474,27 @@ const Field = ({
       {help && <HelpTip text={help} label={label} />}
     </div>
     {children}
-    {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
+    {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
   </div>
 );
 
 type SelectOption = string | { v: string; label: string };
 
 const Select = ({
+  label,
   value,
   onChange,
   options,
   placeholder,
 }: {
+  label: string;
   value: string | null | undefined;
   onChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
 }) => (
   <select
+    aria-label={label}
     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
     value={value ?? ""}
     onChange={(e) => onChange(e.target.value)}
@@ -2667,7 +2670,7 @@ const ProductEdit = () => {
                   {showAdvancedTabs && (
                     <span
                       aria-hidden="true"
-                      className="self-center px-2 text-[10px] uppercase tracking-wider text-muted-foreground"
+                      className="self-center px-2 text-xs uppercase tracking-wider text-muted-foreground"
                     >
                       Specialist
                     </span>
@@ -2769,7 +2772,7 @@ const ProductEdit = () => {
                     onPending={(label) => addPending("product_family", label)}
                   />
                   {familyByKey(resolveDisplayFamilyKey(form))?.help && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {familyByKey(resolveDisplayFamilyKey(form))?.help}
                     </div>
                   )}
@@ -3308,6 +3311,7 @@ const ProductEdit = () => {
                     help="MOQ = minimum order quantity. Pick how the minimum is counted (e.g. packs or kg)."
                   >
                     <Select
+                      label="MOQ rule type"
                       value={form.moq_rule_type}
                       onChange={(v: string) => set("moq_rule_type", v)}
                       options={MOQ_RULE_TYPES}
@@ -3380,7 +3384,7 @@ const ProductEdit = () => {
                     />
                   </Field>
                   {String(form.moq_text ?? "").trim() !== "" && (
-                    <p className="sm:col-span-3 text-[11px] text-muted-foreground">
+                    <p className="sm:col-span-3 text-xs text-muted-foreground">
                       Earlier MOQ note kept on record: “{form.moq_text}”
                     </p>
                   )}
@@ -3390,6 +3394,7 @@ const ProductEdit = () => {
                     hint="Days needed before this product can be dispatched. Component lead times are entered in the BOM."
                   >
                     <Input
+                      aria-label="Lead time (days)"
                       type="number"
                       min={1}
                       value={form.lead_time_days ?? ""}
@@ -3456,6 +3461,7 @@ const ProductEdit = () => {
                       </Field>
                       <Field label="Private label MOQ UOM">
                         <Select
+                          label="Private label MOQ UOM"
                           value={form.private_label_moq_uom}
                           onChange={(v: string) => set("private_label_moq_uom", v)}
                           options={PACK_UOM_OPTIONS}
@@ -3808,7 +3814,7 @@ const ProductEdit = () => {
                     <div className="sm:col-span-3 rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs">
                       <span className="text-muted-foreground">Derived volume (CBM): </span>
                       <span className="font-mono font-medium">{derivedCbmPreview} m³</span>
-                      <p className="text-[10px] text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-1">
                         Calculated from L × W × H (cm). Saved on product save when all three
                         dimensions are set.
                       </p>
@@ -3981,10 +3987,11 @@ const ProductEdit = () => {
 
                   <div className="sm:col-span-3">
                     <Field label="Ingredients">
-                      <p className="text-[11px] text-muted-foreground mb-1">
+                      <p className="text-xs text-muted-foreground mb-1">
                         Saved only with compliance approval.
                       </p>
                       <Textarea
+                        aria-label="Ingredients"
                         rows={2}
                         value={form.ingredients ?? ""}
                         onChange={(e) => setComplianceField("ingredients", e.target.value)}
@@ -3995,10 +4002,11 @@ const ProductEdit = () => {
 
                   <div className="sm:col-span-3">
                     <Field label="Allergen warnings">
-                      <p className="text-[11px] text-muted-foreground mb-1">
+                      <p className="text-xs text-muted-foreground mb-1">
                         Saved only with compliance approval.
                       </p>
                       <Textarea
+                        aria-label="Allergen warnings"
                         rows={2}
                         value={form.allergen_warnings ?? ""}
                         onChange={(e) => setComplianceField("allergen_warnings", e.target.value)}
@@ -4009,12 +4017,13 @@ const ProductEdit = () => {
 
                   <div className="sm:col-span-3">
                     <Field label="Nutritional information">
-                      <p className="text-[11px] text-muted-foreground mb-1">
+                      <p className="text-xs text-muted-foreground mb-1">
                         {isContributorMode
                           ? "Draft only — submitted for compliance approval before product persistence."
                           : "Saved only with compliance approval."}
                       </p>
                       <Textarea
+                        aria-label="Nutritional information"
                         rows={3}
                         value={
                           typeof form.nutritional_info === "string"
@@ -4114,7 +4123,7 @@ const ProductEdit = () => {
                 <div className="flex items-center justify-between border-t pt-3">
                   <div>
                     <Label>BOM required</Label>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       Auto-on for Packing & Assembly and gift hampers. Use the BOM tab to add
                       components after saving.
                     </div>
@@ -4187,7 +4196,7 @@ const ProductEdit = () => {
               />
             </div>
             {catalogueReadySaveGate.allowed !== true && (
-              <ul className="text-[11px] text-warning dark:text-warning space-y-0.5 list-disc pl-4">
+              <ul className="text-xs text-warning dark:text-warning space-y-0.5 list-disc pl-4">
                 {catalogueReadySaveGate.blockers.map((b) => (
                   <li key={b}>{blockerAction(b)}</li>
                 ))}

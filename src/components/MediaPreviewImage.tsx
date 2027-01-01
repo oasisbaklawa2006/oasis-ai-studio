@@ -18,7 +18,7 @@ function UnavailableImage({ compact = false }: { compact?: boolean }) {
       className={
         compact
           ? "broken-fallback flex h-full w-full min-h-0 items-center justify-center text-muted-foreground"
-          : "broken-fallback flex min-h-16 h-full flex-col items-center justify-center text-[10px] text-muted-foreground p-2 text-center"
+          : "broken-fallback flex min-h-16 h-full flex-col items-center justify-center text-xs text-muted-foreground p-2 text-center"
       }
     >
       <ImageOff size={compact ? 16 : 24} aria-hidden="true" />

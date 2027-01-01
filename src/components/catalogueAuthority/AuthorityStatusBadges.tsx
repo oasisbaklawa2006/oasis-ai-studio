@@ -57,7 +57,7 @@ export function AuthorityStatusBadges({ show, className }: Props) {
           <Badge
             key={kind}
             variant="outline"
-            className={cn("text-[10px] font-semibold tracking-wide", meta.className)}
+            className={cn("text-xs font-semibold tracking-wide", meta.className)}
             title={meta.title}
           >
             {meta.label}

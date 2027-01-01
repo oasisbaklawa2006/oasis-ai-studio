@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { MediaPreviewImage } from "@/components/MediaPreviewImage";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { plainCode } from "@/lib/plainCode";
 import {
   type ProductMediaRow,
   productMediaContextFromForm,
@@ -23,10 +24,10 @@ function SlotCard({ slot }: { slot: MediaAssetSlotStatus }) {
   return (
     <div className="rounded border p-2 text-xs">
       <div className="font-medium">{slot.label}</div>
-      <div className="text-muted-foreground font-mono text-[10px] mt-0.5">{slot.type}</div>
+      <div className="text-muted-foreground font-mono text-xs mt-0.5">{plainCode(slot.type)}</div>
       <Badge
         variant="outline"
-        className={`mt-1 text-[10px] ${
+        className={`mt-1 text-xs ${
           !slot.present
             ? ""
             : !slot.approved
@@ -79,7 +80,7 @@ export function MediaReadinessPanel({ form, productMediaRows = [] }: Props) {
             Profile: <span className="font-mono">{readiness.profile.replace(/_/g, " ")}</span>
             {readiness.isLegacy && " · legacy product"}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Governance: {mediaGovernanceModeLabel(governanceMode)}
           </p>
         </div>
@@ -107,11 +108,11 @@ export function MediaReadinessPanel({ form, productMediaRows = [] }: Props) {
         )}
       </div>
 
-      <p className="text-[11px] text-muted-foreground rounded border border-dashed p-2">
+      <p className="text-xs text-muted-foreground rounded border border-dashed p-2">
         {governanceMode === "production" ? (
           <>
-            Readiness uses persisted <code className="text-[10px]">product_media</code> rows matched
-            by category profile. Upload each required slot before publish.
+            Readiness uses persisted <code className="text-xs">product_media</code> rows matched by
+            category profile. Upload each required slot before publish.
           </>
         ) : (
           <>
@@ -169,7 +170,7 @@ export function MediaReadinessPanel({ form, productMediaRows = [] }: Props) {
       {centralUrls.length > 0 && (
         <div>
           <div className="text-xs font-medium mb-2">Central approved_image_urls preview</div>
-          <ul className="text-[11px] space-y-1 font-mono break-all text-muted-foreground">
+          <ul className="text-xs space-y-1 font-mono break-all text-muted-foreground">
             {centralUrls.map((u) => (
               <li key={u}>{u}</li>
             ))}

@@ -983,7 +983,7 @@ export function ProductMediaUploader({
         <div className="rounded-md border border-dashed bg-muted/20 p-3 space-y-1">
           <div className="text-xs font-medium">Pending approval (not live)</div>
           {pendingNotices.map((notice) => (
-            <div key={notice.id} className="text-[11px] text-muted-foreground">
+            <div key={notice.id} className="text-xs text-muted-foreground">
               {notice.text}
             </div>
           ))}
@@ -1028,7 +1028,7 @@ export function ProductMediaUploader({
                 <div key={slot} className="rounded-lg border p-3 space-y-2 bg-muted/20">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium">{mediaTypeLabel(slot)}</span>
-                    <Badge variant={filled ? "default" : "outline"} className="text-[10px]">
+                    <Badge variant={filled ? "default" : "outline"} className="text-xs">
                       {filled ? "approved" : "missing"}
                     </Badge>
                   </div>
@@ -1057,7 +1057,7 @@ export function ProductMediaUploader({
           {!heroOnly && !testingMode && recommendedReadinessSlots().length > 0 && (
             <>
               <div className="text-sm font-medium text-muted-foreground">Recommended assets</div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Optional until pilot signoff — do not block catalogue or Central sync.
               </p>
               <div className="grid sm:grid-cols-3 gap-2">
@@ -1069,7 +1069,7 @@ export function ProductMediaUploader({
                       <div key={slot} className="rounded-lg border border-dashed p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium">{mediaTypeLabel(slot)}</span>
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-xs">
                             {filled ? "uploaded" : "recommended"}
                           </Badge>
                         </div>
@@ -1114,6 +1114,7 @@ export function ProductMediaUploader({
           <div>
             <Label className="text-xs">Additional media type</Label>
             <select
+              aria-label="Additional media type"
               className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
               value={type}
               disabled={uploading}
@@ -1134,6 +1135,7 @@ export function ProductMediaUploader({
             <div>
               <Label className="text-xs">Audience</Label>
               <select
+                aria-label="Audience"
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
                 value={audience}
                 disabled={uploading}
@@ -1152,6 +1154,7 @@ export function ProductMediaUploader({
             <div>
               <Label className="text-xs">Slot</Label>
               <select
+                aria-label="Slot"
                 className="w-full h-10 px-3 rounded-md border bg-background text-sm mt-1 disabled:opacity-50"
                 value={slotType}
                 disabled={uploading}
@@ -1321,17 +1324,17 @@ export function ProductMediaUploader({
                   )}
                 </div>
                 <div className="absolute top-1 left-1 right-1 flex flex-wrap gap-1">
-                  <span className="text-[10px] bg-background/90 px-1.5 py-0.5 rounded">
+                  <span className="text-xs bg-background/90 px-1.5 py-0.5 rounded">
                     {mediaTypeLabel(m.type)}
                   </span>
                   {isHero && (
-                    <Badge variant="default" className="text-[10px] h-5 px-1.5">
+                    <Badge variant="default" className="text-xs h-5 px-1.5">
                       <Star className="h-2.5 w-2.5 mr-0.5" />
                       Hero
                     </Badge>
                   )}
                   {pdf && (
-                    <span className="text-[10px] bg-warning/90 text-warning-foreground px-1.5 py-0.5 rounded">
+                    <span className="text-xs bg-warning/90 text-warning-foreground px-1.5 py-0.5 rounded">
                       PDF page
                     </span>
                   )}

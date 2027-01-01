@@ -26,6 +26,7 @@ export function BarcodeIntakeFields({ value, busy, onValueChange, onLookup }: Pr
       <Label>Barcode (scan or type)</Label>
       <div className="flex gap-2">
         <Input
+          aria-label="Barcode (scan or type)"
           value={value}
           onChange={handleChange}
           placeholder="5901234123457"

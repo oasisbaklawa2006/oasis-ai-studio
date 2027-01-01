@@ -218,7 +218,7 @@ const BuyerBackendReadinessPage = () => {
                           {card.label}
                         </div>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium ${meta.className}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium ${meta.className}`}
                         >
                           <Icon className="h-3 w-3" />
                           {meta.label}

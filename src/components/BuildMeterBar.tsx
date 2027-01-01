@@ -30,7 +30,7 @@ export function BuildMeterBar({ score, categories, onChipClick, sticky }: BuildM
             {status.headline}
           </span>
         </div>
-        <span className="text-[10px] text-muted-foreground">{status.detail}</span>
+        <span className="text-xs text-muted-foreground">{status.detail}</span>
       </div>
 
       <div className="relative h-2 rounded-full bg-muted overflow-hidden">

@@ -24,11 +24,17 @@ export function UomConversionPanel({ form, truthInput }: Props) {
       <div className="grid sm:grid-cols-2 gap-3 text-sm">
         <div>
           <Label className="text-xs">Primary UOM</Label>
-          <Input readOnly value={String(form.primary_uom ?? "—")} className="h-8 text-xs" />
+          <Input
+            aria-label="Primary UOM"
+            readOnly
+            value={String(form.primary_uom ?? "—")}
+            className="h-8 text-xs"
+          />
         </div>
         <div>
           <Label className="text-xs">Retail / B2B UOM</Label>
           <Input
+            aria-label="Retail or B2B UOM"
             readOnly
             value={`${form.retail_uom ?? "—"} / ${form.b2b_uom ?? "—"}`}
             className="h-8 text-xs"
@@ -36,11 +42,21 @@ export function UomConversionPanel({ form, truthInput }: Props) {
         </div>
         <div>
           <Label className="text-xs">Pieces per kg</Label>
-          <Input readOnly value={String(hierarchy.piecesPerKg ?? "—")} className="h-8 text-xs" />
+          <Input
+            aria-label="Pieces per kg"
+            readOnly
+            value={String(hierarchy.piecesPerKg ?? "—")}
+            className="h-8 text-xs"
+          />
         </div>
         <div>
           <Label className="text-xs">Kg per tray</Label>
-          <Input readOnly value={String(hierarchy.kgPerTray ?? 1)} className="h-8 text-xs" />
+          <Input
+            aria-label="Kg per tray"
+            readOnly
+            value={String(hierarchy.kgPerTray ?? 1)}
+            className="h-8 text-xs"
+          />
         </div>
       </div>
 

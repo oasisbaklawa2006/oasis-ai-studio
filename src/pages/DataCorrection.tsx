@@ -263,6 +263,7 @@ const DataCorrection = () => {
       <div className="luxe-panel mb-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
           <Input
+            aria-label="Search by name, SKU, category or alias"
             placeholder="Search name / SKU / category / alias…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -331,46 +332,43 @@ const DataCorrection = () => {
 
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {needsPhoto && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-warning border-warning/40"
-                        >
+                        <Badge variant="outline" className="text-xs text-warning border-warning/40">
                           <FileWarning className="h-3 w-3 mr-1" />
                           photo
                         </Badge>
                       )}
                       {buyerPrices && !price && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           no buyer price
                         </Badge>
                       )}
                       {!moq && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           no MOQ
                         </Badge>
                       )}
                       {!p.category && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           no category
                         </Badge>
                       )}
                       {noDept && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           no dept
                         </Badge>
                       )}
                       {noLabel && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           label data
                         </Badge>
                       )}
                       {reviewed[p.id] && (
-                        <Badge className="text-[10px] bg-success/10 text-success border-success/40">
+                        <Badge className="text-xs bg-success/10 text-success border-success/40">
                           reviewed
                         </Badge>
                       )}
                       {p.visible_in_catalog && (
-                        <Badge className="text-[10px]">
+                        <Badge className="text-xs">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           visible
                         </Badge>

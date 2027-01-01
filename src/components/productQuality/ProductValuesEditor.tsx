@@ -232,6 +232,7 @@ export function ProductValuesEditor({
   const text = (key: string, label: string, current: string, numeric = true) => (
     <Field label={label}>
       <Input
+        aria-label={label}
         className={numeric ? "h-9 w-28" : "h-9 w-64"}
         inputMode={numeric ? "decimal" : undefined}
         value={value(key, current)}
@@ -323,10 +324,7 @@ export function ProductValuesEditor({
       {canPrice ? (
         <Section title="Price (needs approval in Central)">
           {pending.map((p) => (
-            <p
-              key={`${p.channel}-${p.amount}`}
-              className="w-full text-[11px] text-muted-foreground"
-            >
+            <p key={`${p.channel}-${p.amount}`} className="w-full text-xs text-muted-foreground">
               {pendingPriceLabel(p)}
             </p>
           ))}
@@ -350,7 +348,7 @@ export function ProductValuesEditor({
               type("price.inclusive", next);
             },
           )}
-          <p className="w-full text-[11px] text-muted-foreground">
+          <p className="w-full text-xs text-muted-foreground">
             {priceWaiting
               ? "A change for this price type is already waiting in Central."
               : priceRule
@@ -376,7 +374,7 @@ export function ProductValuesEditor({
           })}
           {text("moq.step", "Order step", shown(moqRule, "increment_value"))}
           {text("moq.carton", "Qty per full carton", shown(moqRule, "min_carton_qty"))}
-          <p className="w-full text-[11px] text-muted-foreground">
+          <p className="w-full text-xs text-muted-foreground">
             {moqRule ? "Showing the current rule. A blank step or carton quantity keeps it." : ""}
           </p>
         </Section>
@@ -411,7 +409,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
     <label className="block space-y-1">
-      <span className="block text-[11px] text-muted-foreground">{label}</span>
+      <span className="block text-xs text-muted-foreground">{label}</span>
       {children}
     </label>
   );
