@@ -440,11 +440,9 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
             {canMutate && (
               <div className="grid sm:grid-cols-[1fr_120px_auto] gap-2 items-end">
                 <div>
-                  <Label htmlFor={`new-term-${termType}`} className="text-xs">
-                    New {TERM_TYPE_LABELS[termType].toLowerCase()}
-                  </Label>
+                  <Label className="text-xs">New {TERM_TYPE_LABELS[termType].toLowerCase()}</Label>
                   <Input
-                    id={`new-term-${termType}`}
+                    aria-label="New term"
                     value={draft.alias}
                     onChange={(e) => setDraft({ ...draft, alias: e.target.value })}
                     placeholder={

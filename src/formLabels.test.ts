@@ -38,11 +38,9 @@ function unnamedFieldsHtml(path: string, text: string): string[] {
     let inside = wrapped;
     if (isOpening(node)) {
       const tag = node.tagName.getText(file);
-      const htmlFor = attributeHtml(node, "htmlFor", file);
-      if (htmlFor !== undefined) labelled.add(normaliseHtml(htmlFor));
-      // A `<Field id="x">` renders `<label htmlFor="x">` for the control inside it.
-      const fieldId = tag === "Field" ? attributeHtml(node, "id", file) : undefined;
-      if (fieldId !== undefined) labelled.add(normaliseHtml(fieldId));
+      // `<Label htmlFor="x">`, or a `<Field id="x">` that renders that label itself.
+      const labelTarget = attributeHtml(node, tag === "Field" ? "id" : "htmlFor", file);
+      if (labelTarget !== undefined) labelled.add(normaliseHtml(labelTarget));
       if (FIELDS.has(tag)) fields.push({ node, wrapped });
     }
     if (ts.isJsxElement(node) && LABELS.has(node.openingElement.tagName.getText(file)))
