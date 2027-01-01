@@ -88,6 +88,7 @@ import {
   getCollectionsLoadFailure,
   isCatalogueCollectionAuthoringAvailable,
 } from "@/lib/catalogueAuthority/dataSource";
+import { plainError } from "@/lib/plainError";
 import { resolveProductCardHeroUrl } from "@/lib/productImage";
 import { formatSupabaseFailure } from "@/lib/supabase/diagnostics";
 
@@ -488,8 +489,8 @@ export default function CatalogueBuilder() {
           <div className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm flex gap-2">
             <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <span>
-              Collections persistence: {loadFailure.kind} — {loadFailure.message}
-              {persistenceSource === "local_only" && " Using browser-local fallback."}
+              Saved collections could not be loaded. {plainError(loadFailure)}
+              {persistenceSource === "local_only" && " Showing the copy saved in this browser."}
             </span>
           </div>
         )}
@@ -557,7 +558,7 @@ export default function CatalogueBuilder() {
                   value={newType}
                   onValueChange={(v) => setNewType(v as CatalogueCollectionType)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Collection type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -648,7 +649,7 @@ export default function CatalogueBuilder() {
           )}
         </aside>
 
-        <main className="space-y-6">
+        <div className="space-y-6">
           {!activeCollection ? (
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground">
@@ -677,7 +678,7 @@ export default function CatalogueBuilder() {
                         value={templateId}
                         onValueChange={(v) => setTemplateId(v as PrintTemplateId)}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger aria-label="Print layout">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -727,7 +728,7 @@ export default function CatalogueBuilder() {
                       onValueChange={setAddProductId}
                       disabled={!collectionsAvailable || !activeId || itemsLoadedFor !== activeId}
                     >
-                      <SelectTrigger className="flex-1">
+                      <SelectTrigger aria-label="Product to add" className="flex-1">
                         <SelectValue placeholder="Add a product…" />
                       </SelectTrigger>
                       <SelectContent>
@@ -740,6 +741,7 @@ export default function CatalogueBuilder() {
                       </SelectContent>
                     </Select>
                     <Button
+                      aria-label="Add product"
                       onClick={handleAddProduct}
                       disabled={!collectionsAvailable || !canAddSelectedProduct}
                     >
@@ -831,6 +833,7 @@ export default function CatalogueBuilder() {
                                 </div>
                                 <div className="flex gap-1">
                                   <Button
+                                    aria-label="Move up"
                                     variant="ghost"
                                     size="icon"
                                     disabled={!collectionsAvailable}
@@ -839,6 +842,7 @@ export default function CatalogueBuilder() {
                                     <ArrowUp className="h-4 w-4" />
                                   </Button>
                                   <Button
+                                    aria-label="Move down"
                                     variant="ghost"
                                     size="icon"
                                     disabled={!collectionsAvailable}
@@ -847,6 +851,7 @@ export default function CatalogueBuilder() {
                                     <ArrowDown className="h-4 w-4" />
                                   </Button>
                                   <Button
+                                    aria-label="Remove from collection"
                                     variant="ghost"
                                     size="icon"
                                     disabled={!collectionsAvailable}
@@ -867,7 +872,10 @@ export default function CatalogueBuilder() {
                                     )
                                   }
                                 >
-                                  <SelectTrigger className="w-36 h-8 text-xs">
+                                  <SelectTrigger
+                                    aria-label="Price visibility"
+                                    className="w-36 h-8 text-xs"
+                                  >
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -943,7 +951,7 @@ export default function CatalogueBuilder() {
               </Tabs>
             </>
           )}
-        </main>
+        </div>
       </div>
     </>
   );

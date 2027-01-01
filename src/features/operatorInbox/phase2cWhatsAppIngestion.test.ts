@@ -5,7 +5,6 @@ import {
 } from "@/features/productIntelligence/runtime";
 import { PRODUCTION_SNAPSHOT_CATALOG } from "@/features/productIntelligence/runtime/fixtures/productionSnapshotCatalog";
 import { resolveInboxFeed } from "./fetchInboundMessages";
-import { SAMPLE_INBOUND_MESSAGES } from "./fixtures/sampleMessages";
 import {
   buildResolverPayload,
   createInMemoryIngestStore,
@@ -126,11 +125,11 @@ describe("Phase 2C — ingest store (no orders)", () => {
 });
 
 describe("Phase 2C — inbox feed fallback", () => {
-  it("falls back to sample messages when table unavailable", () => {
+  it("shows no messages when the table is unavailable", () => {
     const feed = resolveInboxFeed({ table_available: false, rows: [] });
     expect(feed.mode).toBe("sample_fallback");
-    expect(feed.messages).toEqual(SAMPLE_INBOUND_MESSAGES);
-    expect(feed.banner).toContain("sample preview");
+    expect(feed.messages).toEqual([]);
+    expect(feed.banner).toBe("The live inbox is not set up yet.");
   });
 
   it("loads live messages when table available", () => {

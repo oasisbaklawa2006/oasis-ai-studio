@@ -66,6 +66,7 @@
 
     --success: var(--status-ready-text);
     --warning: var(--status-warning-text);
+    --warning-foreground: var(--porcelain);
 
     --border: var(--border-subtle);
     --input: var(--border-subtle);
@@ -113,6 +114,10 @@
     font-family: 'Inter', system-ui, sans-serif;
     font-weight: 500;
     letter-spacing: -0.01em;
+  }
+  /* Fingers need more than a mouse does. */
+  @media (pointer: coarse) {
+    button:not([role="switch"]):not([role="checkbox"]) { min-height: 32px; }
   }
   /* Focus: 2px espresso ring with 2px offset (Figma focus geometry) */
   :focus-visible {

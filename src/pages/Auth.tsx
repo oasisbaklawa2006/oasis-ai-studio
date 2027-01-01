@@ -76,8 +76,9 @@ const Auth = () => {
         <div className="absolute -left-10 top-20 w-72 h-72 rounded-full bg-primary-glow/30 blur-3xl" />
       </div>
 
-      <div className="flex items-center justify-center p-8">
+      <main className="flex items-center justify-center p-8">
         <div className="w-full max-w-md">
+          <h1 className="font-display text-2xl mb-4 lg:hidden">Oasis Catalogue AI Studio</h1>
           <h2 className="font-display text-3xl mb-2">Employee sign in</h2>
           <p className="text-muted-foreground mb-8 text-sm">
             Sign in using your approved Oasis staff account.
@@ -117,7 +118,7 @@ const Auth = () => {
             access.
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

@@ -67,12 +67,12 @@ it("removes stale actionable rows on refresh failure and offers recovery", async
   desk.reject.mockResolvedValue({ ok: true });
   desk.fetch.mockRejectedValueOnce(new Error("offline"));
   await act(async () => button("Reject")?.click());
-  expect(container.textContent).toContain("offline");
+  expect(container.textContent).toContain("Check your connection");
   expect(button("Reject")).toBeUndefined();
   expect(button("Retry")).toBeDefined();
   await act(async () => button("Retry")?.click());
   expect(container.textContent).toContain("canonical-id");
-  expect(container.textContent).not.toContain("offline");
+  expect(container.textContent).not.toContain("Check your connection");
 });
 it("prevents duplicate actions before React rerenders", async () => {
   await render();

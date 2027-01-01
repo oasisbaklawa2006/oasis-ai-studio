@@ -1,8 +1,16 @@
 import { supabase } from "@/integrations/supabase/client";
-import { SAMPLE_INBOUND_MESSAGES } from "./fixtures/sampleMessages";
+import { plainError } from "@/lib/plainError";
 import { mapRowToInboundMessage, rowFromRpcPayload } from "./mapInboundMessage";
 import { isWhatsAppTableUnavailable } from "./validateWhatsAppInbound";
 import type { InboxFeedResult } from "./whatsappInboundTypes";
+
+/** Nothing is invented when the live inbox cannot be read. */
+const unavailableFeed = (banner: string): InboxFeedResult => ({
+  mode: "sample_fallback",
+  messages: [],
+  banner,
+  table_available: false,
+});
 
 export async function fetchInboundMessages(): Promise<InboxFeedResult> {
   const { data, error } = await supabase
@@ -12,20 +20,11 @@ export async function fetchInboundMessages(): Promise<InboxFeedResult> {
     .limit(50);
 
   if (error) {
-    if (isWhatsAppTableUnavailable(error)) {
-      return {
-        mode: "sample_fallback",
-        messages: SAMPLE_INBOUND_MESSAGES,
-        banner: "Live ingestion unavailable — showing sample preview",
-        table_available: false,
-      };
-    }
-    return {
-      mode: "sample_fallback",
-      messages: SAMPLE_INBOUND_MESSAGES,
-      banner: `Live ingestion unavailable — showing sample preview (${error.message})`,
-      table_available: false,
-    };
+    return unavailableFeed(
+      isWhatsAppTableUnavailable(error)
+        ? "The live inbox is not set up yet."
+        : `Messages could not be loaded. ${plainError(error)}`,
+    );
   }
 
   const rows = (data ?? []).map((row) => rowFromRpcPayload(row as Record<string, unknown>));
@@ -51,14 +50,7 @@ export function resolveInboxFeed(input: {
   table_available: boolean;
   rows: ReturnType<typeof mapRowToInboundMessage>[];
 }): InboxFeedResult {
-  if (!input.table_available) {
-    return {
-      mode: "sample_fallback",
-      messages: SAMPLE_INBOUND_MESSAGES,
-      banner: "Live ingestion unavailable — showing sample preview",
-      table_available: false,
-    };
-  }
+  if (!input.table_available) return unavailableFeed("The live inbox is not set up yet.");
   if (input.rows.length === 0) {
     return {
       mode: "live",

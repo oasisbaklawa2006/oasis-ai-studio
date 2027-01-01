@@ -40,6 +40,7 @@ import {
 } from "@/features/productQuality/qualityFixes";
 import { useAiUsePermission } from "@/features/studioAccess/useAiUsePermission";
 import { canAccessPage } from "@/lib/permissions";
+import { plainError } from "@/lib/plainError";
 
 const ISSUE_OPTIONS: { key: ProductQualityIssue; label: string }[] = [
   { key: "missing_price", label: "Missing price" },
@@ -131,7 +132,7 @@ const ProductQualityQueuePage = () => {
       setSelected((prev) => (quiet ? prev : new Set()));
     } catch (e) {
       setRows([]);
-      setError(e instanceof Error ? e.message : "Could not load quality queue.");
+      setError(`The quality queue could not be loaded. ${plainError(e)}`);
     } finally {
       setLoading(false);
     }

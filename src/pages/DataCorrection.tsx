@@ -31,6 +31,7 @@ import { buyerPriceRule, indiaToday } from "@/features/buyerReadiness/buyerCheck
 import type { PricingRuleRow } from "@/features/productTruth/channelAuthorityMappers";
 import { groupRowsByProductId } from "@/features/readiness/productReadinessSnapshot";
 import { supabase } from "@/integrations/supabase/client";
+import { plainError } from "@/lib/plainError";
 
 type FilterKey =
   | "all"
@@ -118,8 +119,7 @@ const DataCorrection = () => {
     if (!mountedRef.current || seq !== loadSeq.current) return;
 
     if (error) {
-      setQueryError(error.message);
-      toast.error(error.message);
+      setQueryError(plainError(error));
       setRows([]);
       setLoading(false);
       return;
@@ -254,9 +254,12 @@ const DataCorrection = () => {
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 mt-0.5" />
           <div>
-            <div className="font-medium">Product query failed</div>
+            <div className="font-medium">Products could not be loaded</div>
             <div>{queryError}</div>
           </div>
+          <Button size="sm" variant="outline" className="ml-auto" onClick={() => void load()}>
+            Retry
+          </Button>
         </div>
       )}
 
@@ -269,7 +272,11 @@ const DataCorrection = () => {
             onChange={(e) => setSearch(e.target.value)}
           />
           <div className="text-xs text-muted-foreground self-center truncate">
-            {filtered.length} of {rows.length} products
+            {loading
+              ? "Loading products…"
+              : queryError
+                ? ""
+                : `${filtered.length} of ${rows.length} products`}
           </div>
         </div>
 

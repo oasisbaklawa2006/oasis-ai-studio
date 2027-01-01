@@ -2504,6 +2504,14 @@ const ProductEdit = () => {
     );
   }
 
+  if (!isNew && loadedId !== id && !loadFailed) {
+    return (
+      <div role="status" className="py-12 text-center text-sm text-muted-foreground">
+        Loading product…
+      </div>
+    );
+  }
+
   if (loadFailed) {
     return (
       <div role="alert">
@@ -3443,6 +3451,7 @@ const ProductEdit = () => {
                       </p>
                     </div>
                     <Switch
+                      aria-label="Private label allowed"
                       checked={!!form.private_label_allowed}
                       onCheckedChange={(v) => set("private_label_allowed", v)}
                     />
@@ -3502,6 +3511,7 @@ const ProductEdit = () => {
                       </p>
                     </div>
                     <Switch
+                      aria-label="Customisation allowed"
                       checked={!!form.customization_allowed}
                       onCheckedChange={(v) => set("customization_allowed", v)}
                     />
@@ -3587,6 +3597,7 @@ const ProductEdit = () => {
                     <div className="flex items-center justify-between">
                       <Label>Fixed carton required</Label>
                       <Switch
+                        aria-label="Fixed carton required"
                         checked={!!form.fixed_carton_required}
                         onCheckedChange={(v) => set("fixed_carton_required", v)}
                       />
@@ -4129,6 +4140,7 @@ const ProductEdit = () => {
                     </div>
                   </div>
                   <Switch
+                    aria-label="BOM required"
                     checked={isPackingAssembly || !!form.bom_required}
                     disabled={isPackingAssembly}
                     onCheckedChange={(v) => set("bom_required", v)}
@@ -4179,12 +4191,17 @@ const ProductEdit = () => {
 
             <div className="flex items-center justify-between">
               <Label>Active</Label>
-              <Switch checked={!!form.is_active} onCheckedChange={(v) => set("is_active", v)} />
+              <Switch
+                aria-label="Active"
+                checked={!!form.is_active}
+                onCheckedChange={(v) => set("is_active", v)}
+              />
             </div>
 
             <div className="flex items-center justify-between">
               <Label>Catalogue-ready</Label>
               <Switch
+                aria-label="Catalogue-ready"
                 checked={!!form.is_catalogue_ready}
                 onCheckedChange={(v) => {
                   if (v && catalogueReadySaveGate.allowed !== true) {

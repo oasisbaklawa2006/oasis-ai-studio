@@ -13,6 +13,7 @@ import {
 import type { OwnerDataQueueItem } from "@/features/buyerReadiness/ownerDataQueue";
 import { loadOwnerDataCompletionQueue } from "@/features/buyerReadiness/ownerDataQueueLoader";
 import { supabase } from "@/integrations/supabase/client";
+import { plainError } from "@/lib/plainError";
 
 type RpcError = { message: string; code?: string };
 type RpcResult = { data: unknown; error: RpcError | null };
@@ -47,7 +48,7 @@ const dependencyMessage = (error: RpcError) => {
   if (text.includes("permission") || error.code === "42501") {
     return "This readiness view requires an Owner/Admin or catalogue-reviewer authority.";
   }
-  return error.message;
+  return plainError(error);
 };
 
 const inr = (value: number | null) =>
@@ -102,11 +103,7 @@ const BuyerBackendReadinessPage = () => {
         setRow(normalized);
       } catch (loadError) {
         setRow(null);
-        setError(
-          loadError instanceof Error
-            ? `Buyer readiness request failed: ${loadError.message}`
-            : "Buyer readiness request failed. Retry when the connection is available.",
-        );
+        setError(plainError(loadError));
       } finally {
         setLoading(false);
       }

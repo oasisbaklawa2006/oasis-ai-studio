@@ -155,3 +155,26 @@ it("keeps visible media rows when a later library refresh fails", async () => {
     host.remove();
   }
 });
+
+it("says the library is loading, not that it is empty, until it answers", async () => {
+  mocks.load.mockReset().mockReturnValue(new Promise(() => {}));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <Media />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.textContent).toContain("Loading media");
+    expect(host.textContent).not.toContain("No media yet");
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  }
+});

@@ -847,6 +847,7 @@ export const ChannelMoqRules = ({
                     </Button>
 
                     <Button
+                      aria-label="Remove minimum quantity rule"
                       size="icon"
                       variant="ghost"
                       onClick={() => remove(r.id)}
@@ -875,6 +876,7 @@ export const ChannelMoqRules = ({
                     <div className="flex items-center justify-between rounded-md border px-3 py-2">
                       <Label className="text-xs">MOQ Applicable</Label>
                       <Switch
+                        aria-label="MOQ applicable"
                         checked={!!r.moq_applicable}
                         disabled={submitting}
                         onCheckedChange={(v) => applyFieldChange(r.id, { moq_applicable: v })}
@@ -932,6 +934,7 @@ export const ChannelMoqRules = ({
                     <div className="sm:col-span-2 flex items-center justify-between rounded-md border px-3 py-2">
                       <Label className="text-xs">Allow Override</Label>
                       <Switch
+                        aria-label="Allow override"
                         checked={!!r.allow_override}
                         disabled={submitting}
                         onCheckedChange={(v) => applyFieldChange(r.id, { allow_override: v })}

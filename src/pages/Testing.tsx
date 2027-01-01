@@ -333,7 +333,12 @@ const Testing = () => {
                   <span className="text-xs text-muted-foreground hidden sm:inline">
                     {new Date(a.uploadedAt).toLocaleDateString()}
                   </span>
-                  <Button size="icon" variant="ghost" onClick={() => removePdf(i)}>
+                  <Button
+                    aria-label="Remove file"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => removePdf(i)}
+                  >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </li>

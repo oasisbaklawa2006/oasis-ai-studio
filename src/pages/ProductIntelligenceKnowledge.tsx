@@ -42,6 +42,7 @@ import {
 } from "@/features/productIntelligence/knowledge/submitKnowledgeDraft";
 import type { RuntimeCatalog } from "@/features/productIntelligence/runtime/types";
 import { plainCode } from "@/lib/plainCode";
+import { plainError } from "@/lib/plainError";
 
 const TABS = ["Knowledge", "Test", "Failures", "Publish"] as const;
 type Tab = (typeof TABS)[number];
@@ -101,7 +102,7 @@ export default function ProductIntelligenceKnowledgePage() {
       .catch((error) => {
         if (controller.signal.aborted) return;
         setCatalogLoad(null);
-        setCatalogError(error instanceof Error ? error.message : String(error));
+        setCatalogError(`Product names could not be loaded. ${plainError(error)}`);
       });
     return () => {
       controller.abort();
@@ -274,8 +275,8 @@ export default function ProductIntelligenceKnowledgePage() {
               {mode === "live"
                 ? "Live catalogue"
                 : mode === "phase2a_fixture"
-                  ? "Phase 2A fixture"
-                  : "Production fixture"}
+                  ? "Sample list 1"
+                  : "Sample list 2"}
             </Button>
           ))}
         </div>
@@ -286,9 +287,7 @@ export default function ProductIntelligenceKnowledgePage() {
             Core handoff candidate.
           </p>
         ) : (
-          <p className="text-xs text-success">
-            Live/canonical knowledge source — read-only product master and approved aliases.
-          </p>
+          <p className="text-xs text-success">Real products and approved names, read only.</p>
         )}
         {catalogLoad && !isFixture ? (
           <p className="text-xs text-muted-foreground">

@@ -706,11 +706,12 @@ const Products = () => {
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 font-mono min-w-0">
                         <span className="truncate">{p.sku}</span>
                         <button
+                          aria-label="Copy SKU"
                           type="button"
                           onClick={(e) => {
                             copy(e, p.sku ?? "");
                           }}
-                          className="hover:text-foreground shrink-0"
+                          className="hover:text-foreground shrink-0 -m-2.5 p-2.5"
                         >
                           <Copy className="h-3 w-3" />
                         </button>

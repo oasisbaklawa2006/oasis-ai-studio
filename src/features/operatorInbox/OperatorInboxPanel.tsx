@@ -323,15 +323,20 @@ export default function OperatorInboxPanel() {
       >
         {banner}
       </div>
+      {mode === "sample_fallback" && !loadingFeed && (
+        <Button type="button" size="sm" variant="outline" onClick={() => void refreshAll()}>
+          Retry
+        </Button>
+      )}
 
       <div className="card-elevated p-4 sm:p-5 space-y-5">
         {loadingFeed && <p className="text-sm text-muted-foreground">Loading inbox…</p>}
         {!inboxReady && !loadingFeed && loadingDraftVisibility && (
           <p className="text-sm text-muted-foreground">Loading draft state…</p>
         )}
-        {inboxReady && messages.length === 0 && (
+        {inboxReady && mode === "live" && messages.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No inbound messages yet. Use the dev seeder or webhook ingest adapter.
+            No messages yet. New WhatsApp messages appear here.
           </p>
         )}
         {inboxReady &&

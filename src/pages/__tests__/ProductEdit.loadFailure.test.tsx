@@ -123,6 +123,16 @@ describe("ProductEdit when the product cannot be loaded", () => {
     expect(container.textContent).not.toContain("JSON object requested");
   });
 
+  it("shows a loading message, not a blank form, until the product arrives", async () => {
+    h.fetchProduct.mockReturnValue(new Promise(() => {}));
+
+    await render();
+
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Loading product");
+    expect(container.querySelector("input, textarea, select")).toBeNull();
+    expect(button("Save")).toBeUndefined();
+  });
+
   it("treats an empty result as a failed load", async () => {
     h.fetchProduct.mockResolvedValue({ data: null, error: null });
 

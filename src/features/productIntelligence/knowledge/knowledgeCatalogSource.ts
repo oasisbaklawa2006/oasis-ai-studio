@@ -22,7 +22,7 @@ export type KnowledgeCatalogLoadResult = {
 export function catalogModeLabel(mode: KnowledgeCatalogMode): string {
   switch (mode) {
     case "live":
-      return "Live canonical product catalogue (read-only Supabase)";
+      return "Live product catalogue";
     case "phase2a_fixture":
       return "Phase 2A regression fixture corpus (tests only)";
     case "production_fixture":

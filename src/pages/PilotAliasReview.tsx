@@ -218,6 +218,7 @@ const PilotAliasReview = () => {
                 <div className="flex items-center gap-2 shrink-0">
                   {statusBadge(term.review_status)}
                   <Button
+                    aria-label="Approve name"
                     size="icon"
                     variant="outline"
                     disabled={term.collision.level === "block"}
@@ -228,6 +229,7 @@ const PilotAliasReview = () => {
                     <Check className="h-4 w-4" />
                   </Button>
                   <Button
+                    aria-label="Reject name"
                     size="icon"
                     variant="outline"
                     onClick={() => {
