@@ -21,9 +21,7 @@ export function CapabilityUnavailable({
       <PageHeader
         title={title}
         subtitle={
-          publicView
-            ? "This catalogue link is not available."
-            : "This capability is managed in Oasis Core."
+          publicView ? "This catalogue link is not available." : "This page is not switched on yet."
         }
       />
       <div className="card-elevated mx-auto max-w-3xl border-warning/40 p-6" role="status">
@@ -31,12 +29,12 @@ export function CapabilityUnavailable({
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
           <div>
             <h2 className="font-display text-lg">
-              {publicView ? "Catalogue unavailable" : "Capability awaiting activation"}
+              {publicView ? "Catalogue unavailable" : "Not available yet"}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {publicView
                 ? "Ask the catalogue owner for an approved, published catalogue. This link cannot display one yet."
-                : "Ask your catalogue administrator to enable the governed capability in Oasis Core. You can continue editing products in AI Studio while it is on hold."}
+                : "You can keep working on products in the meantime. Ask your administrator if you need this page."}
             </p>
             {!publicView && (
               <Button asChild className="mt-4">

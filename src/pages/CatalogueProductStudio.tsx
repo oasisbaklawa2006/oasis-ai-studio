@@ -1455,7 +1455,7 @@ export default function CatalogueProductStudio() {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] font-medium text-muted-foreground">
         <span className="flex items-center gap-1.5 text-foreground">
           <ShieldCheck size={13} className="shrink-0" />
-          Governed draft workspace · Product Master is never changed here
+          Drafts only · Product records are never changed here
         </span>
         <Button
           type="button"
@@ -1473,23 +1473,15 @@ export default function CatalogueProductStudio() {
           <Info size={14} className="shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="text-foreground font-semibold">How this fits together</p>
+            <p>1. You save a draft here, send it for review, and it is approved or rejected.</p>
+            <p>2. Every draft and decision is recorded.</p>
             <p>
-              1. This app creates and governs the draft (save → submit → approve/reject) shown
-              below.
+              3. Oasis Central is meant to use only an <em>approved, final</em> version, never a
+              draft in progress.
             </p>
-            <p>2. oasis-supabase-core owns the draft/audit schema this app reads and writes.</p>
-            <p>
-              3. Oasis-Baklawa-Central is meant to consume only an <em>approved, final</em> snapshot
-              — never a raw in-progress draft.
-            </p>
-            <p>
-              4. oasis-trace should only ever receive final product identity via Central's product
-              master, never directly from this app.
-            </p>
+            <p>4. Oasis Trace is meant to get product details from Central, not from this app.</p>
             <p className="text-foreground">
-              Note: steps 3 and 4 describe the intended design. There is currently no automated
-              connector publishing an approved draft from here into Central — an approved draft
-              stays a governed record in this app until that connector exists.
+              Note: steps 3 and 4 are not automatic yet. An approved draft stays in this app.
             </p>
           </div>
         </div>
@@ -1522,7 +1514,7 @@ export default function CatalogueProductStudio() {
         ) : (
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
+              <CardTitle as="h2" className="text-sm flex items-center gap-2">
                 <Search size={14} /> Product work queue
               </CardTitle>
             </CardHeader>
@@ -1733,7 +1725,9 @@ export default function CatalogueProductStudio() {
               {anchorDetailsExpanded && (
                 <Card>
                   <CardHeader className="pb-3">
-                    <CardTitle className="text-sm">Product details</CardTitle>
+                    <CardTitle as="h2" className="text-sm">
+                      Product details
+                    </CardTitle>
                     <CardDescription className="text-[11px]">
                       Product summary is read-only here. Make master data changes in Products.
                     </CardDescription>
@@ -1855,7 +1849,9 @@ export default function CatalogueProductStudio() {
                 <Card>
                   <CardHeader className="pb-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <CardTitle className="text-sm">Catalogue readiness</CardTitle>
+                      <CardTitle as="h2" className="text-sm">
+                        Catalogue readiness
+                      </CardTitle>
                       <Badge className={OVERALL_BADGE_CLASS[readiness.overallLabel]}>
                         {readiness.overallLabel} · {readiness.score}%
                       </Badge>
@@ -1884,7 +1880,7 @@ export default function CatalogueProductStudio() {
                 <Card>
                   <CardHeader className="pb-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <CardTitle className="text-sm flex items-center gap-2">
+                      <CardTitle as="h2" className="text-sm flex items-center gap-2">
                         <Wand2 size={14} /> Governance workflow
                       </CardTitle>
                       <div className="flex items-center gap-2">

@@ -104,7 +104,7 @@ export default function UsersAccess() {
         reason,
         expectedVersion: selected.version,
       });
-      toast.success("Studio permission change recorded by Core.");
+      toast.success("Permission change saved.");
       setReason("");
       await reload();
     } catch (e: unknown) {
@@ -142,7 +142,7 @@ export default function UsersAccess() {
     <>
       <PageHeader
         title="Users & Access"
-        subtitle="Manage approved Studio roles and individual rights using the canonical Oasis Core identity. No permission change is effective without Core approval."
+        subtitle="Choose who can use AI Studio and what each person can do."
         actions={
           <Button variant="outline" disabled={loading || saving} onClick={() => void reload()}>
             <RefreshCw className="h-4 w-4 mr-2" /> Refresh
@@ -213,7 +213,7 @@ export default function UsersAccess() {
                 <option value="unassigned">Not assigned to Studio</option>
                 <option value="active">Active Studio members</option>
                 <option value="protected">Protected Owners</option>
-                <option value="inactive">Core inactive / unapproved</option>
+                <option value="inactive">Account inactive or not approved</option>
               </select>
               <p className="text-xs text-muted-foreground" role="status">
                 Showing {visibleDirectory.length} of {directory.length} eligible identities.

@@ -254,7 +254,7 @@ export default function ProductIntelligenceKnowledgePage() {
     <div className="space-y-4">
       <PageHeader
         title="WhatsApp product knowledge"
-        subtitle="Knowledge and learning plane only. Author terminology for Core consumption — not order processing, not activation."
+        subtitle="Teach the names customers use for products. This does not take orders or switch anything on."
       />
 
       <section className="rounded-md border p-4 space-y-3">
@@ -291,9 +291,9 @@ export default function ProductIntelligenceKnowledgePage() {
         )}
         {catalogLoad && !isFixture ? (
           <p className="text-xs text-muted-foreground">
-            Alias queries: {catalogLoad.aliasQueryCount} bulk read
-            {catalogLoad.aliasQueryCount === 1 ? "" : "s"} · Catalogue version provenance:{" "}
-            {catalogLoad.provenance.provenanceReason}
+            {catalogLoad.provenance.handoffReady
+              ? "Every active product has an approved catalogue version."
+              : "Some active products have no approved catalogue version yet, so this cannot be sent."}
           </p>
         ) : null}
         {catalogError ? <p className="text-sm text-destructive">{catalogError}</p> : null}

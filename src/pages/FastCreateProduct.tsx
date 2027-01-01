@@ -643,7 +643,7 @@ const FastCreateProduct = () => {
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="card-elevated min-w-0 p-4 sm:p-6 space-y-5">
           <div className={cn(!showGuided("capture") && "hidden")}>
-            <div className="flex items-center gap-2 text-accent">
+            <div className="flex items-center gap-2 text-accent-text">
               <Zap className="h-5 w-5" />
               <h2 data-step-heading="capture" tabIndex={-1} className="font-display text-xl">
                 Step 1 — Photo &amp; name
@@ -747,7 +747,7 @@ const FastCreateProduct = () => {
           </div>
 
           <div className={cn(!(showGuided("details") || showGuided("submit")) && "hidden")}>
-            <div className="flex items-center gap-2 text-accent">
+            <div className="flex items-center gap-2 text-accent-text">
               <Zap className="h-5 w-5" />
               <h2
                 data-step-heading={showGuided("details") ? "details" : "submit"}

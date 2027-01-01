@@ -49,6 +49,7 @@ export default {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
           soft: "hsl(var(--accent-soft))",
+          text: "hsl(var(--gold-text))",
         },
         success: "hsl(var(--success))",
         warning: "hsl(var(--warning))",

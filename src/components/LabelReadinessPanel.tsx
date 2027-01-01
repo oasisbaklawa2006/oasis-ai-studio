@@ -38,7 +38,7 @@ export function LabelReadinessPanel({
   return (
     <div className="rounded-md border p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-display text-lg">Label Readiness</h4>
+        <h2 className="font-display text-lg">Label Readiness</h2>
         <Badge className={STATUS_BADGE_CLASS[readiness.overallStatus]}>
           {readiness.overallStatus}
         </Badge>
@@ -166,7 +166,7 @@ export function LabelReadinessPanel({
       {noColumn.length > 0 && (
         <div className="space-y-1">
           <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-            Needs a schema change to capture
+            Cannot be recorded yet
           </p>
           <div className="flex flex-wrap gap-1.5">
             {noColumn.map((g) => (

@@ -86,7 +86,7 @@ const PdfHeroCleanup = () => {
     <div className="card-elevated p-4 mb-6 border-warning/40">
       <div className="flex items-center gap-2 mb-2">
         <Trash2 className="h-4 w-4 text-warning" />
-        <h3 className="font-display">Clear imported PDF page hero images</h3>
+        <h2 className="font-display">Clear imported PDF page hero images</h2>
       </div>
       <p className="text-sm text-muted-foreground mb-2">
         {countFailed
@@ -324,7 +324,7 @@ const Settings = () => {
     <>
       <PageHeader
         title="Future Features & Integration Activation"
-        subtitle="Enable, hide, and test future-ready modules. Secrets stay in backend."
+        subtitle="Switch upcoming features on or off and try them."
       />
       <PdfHeroCleanup />
 

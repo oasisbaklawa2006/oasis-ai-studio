@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { CapabilityUnavailable } from "./CapabilityUnavailable";
 
 describe("unavailable capability recovery", () => {
-  it("directs staff to Core and keeps unrelated product editing reachable", () => {
+  it("tells staff who to ask and keeps unrelated product editing reachable", () => {
     const html = renderToStaticMarkup(
       <StaticRouter location="/">
         <CapabilityUnavailable title="Labels" capability="labels" />
       </StaticRouter>,
     );
-    expect(html).toContain("Oasis Core");
+    expect(html).toContain("Ask your administrator");
     expect(html).toContain('href="/products"');
     expect(html).not.toContain("RLS");
     expect(html).not.toContain("schema");

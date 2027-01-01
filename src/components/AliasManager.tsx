@@ -169,7 +169,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
     if (!rows.length) return false;
     const canonical = productName.trim();
     if (!canonical) {
-      toast.error("Refresh the canonical product name before saving aliases.");
+      toast.error("Refresh the official product name before saving aliases.");
       return false;
     }
     let inserted = 0;
@@ -208,8 +208,8 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   const submitAliasCreateDraft = async (row: AliasRowInput, termType: ProductLanguageTermType) => {
     const canonical = productName.trim();
     if (!canonical) {
-      toast.error("Refresh the canonical product name before saving aliases.");
-      return { ok: false, message: "Refresh the canonical product name before saving aliases." };
+      toast.error("Refresh the official product name before saving aliases.");
+      return { ok: false, message: "Refresh the official product name before saving aliases." };
     }
     return submitCatalogueDraft({
       draftType: "alias",
@@ -230,8 +230,8 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
   const buildMutateDraftPayload = (row: AliasRowInput, termType: ProductLanguageTermType) => {
     const canonical = productName.trim();
     if (!canonical) {
-      toast.error("Refresh the canonical product name before saving aliases.");
-      throw new Error("Refresh the canonical product name before saving aliases.");
+      toast.error("Refresh the official product name before saving aliases.");
+      throw new Error("Refresh the official product name before saving aliases.");
     }
     return {
       ...buildContributorAliasDraftPayload({
@@ -371,7 +371,7 @@ export function AliasManager({ productId, productName, id: sectionId, onAliasesC
     <div id={sectionId} className="card-elevated p-6 space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="font-display text-xl">Product language terms</h3>
+          <h2 className="font-display text-xl">Product language terms</h2>
           <p className="text-xs text-muted-foreground">
             Typed search and channel vocabulary — misspellings, customer phrases, WhatsApp keywords,
             regional names.

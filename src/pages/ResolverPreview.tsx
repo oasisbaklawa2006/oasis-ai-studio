@@ -47,7 +47,7 @@ export default function ResolverPreview() {
     <div className="space-y-6 max-w-4xl">
       <PageHeader
         title="Resolver Preview"
-        subtitle="Phase 2A identify-only sandbox — read-only, no writes, no WhatsApp send/receive."
+        subtitle="Try how a customer's words match your products. Nothing is saved or sent."
       />
 
       <div className="card-elevated p-6 space-y-4">

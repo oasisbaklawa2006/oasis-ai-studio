@@ -11,7 +11,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  CATALOGUE_SOURCE_PRODUCT_CREATION_AUTHORITY,
   listCatalogueSourceBatches,
   listCatalogueSourceEntries,
   stageCatalogueSourceBatch,
@@ -228,7 +227,7 @@ export default function CatalogueSourceIntake() {
     <div>
       <PageHeader
         title="Catalogue Source Intake"
-        subtitle="Stage catalogue documents and candidate rows for governed review. This workspace cannot create products or publish commerce data."
+        subtitle="Record supplier catalogues and their rows for review. Nothing here creates or publishes a product."
         actions={
           <Button variant="outline" onClick={() => void refresh()} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
@@ -240,15 +239,11 @@ export default function CatalogueSourceIntake() {
         <CardContent className="flex gap-3 p-4 sm:p-5">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="space-y-1 text-sm">
-            <p className="font-medium">Product creation authority is disabled.</p>
+            <p className="font-medium">Products cannot be created from here.</p>
             <p className="text-muted-foreground">
               Source entries may stay unmatched indefinitely. Staging evidence, names, prices or
               images here does not add a product, approve a price, publish a website item or change
               product master.
-            </p>
-            <p className="font-mono text-xs text-muted-foreground">
-              CATALOGUE_SOURCE_PRODUCT_CREATION_AUTHORITY ={" "}
-              {String(CATALOGUE_SOURCE_PRODUCT_CREATION_AUTHORITY)}
             </p>
           </div>
         </CardContent>
@@ -265,19 +260,19 @@ export default function CatalogueSourceIntake() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Source batches</CardDescription>
-                <CardTitle>{batches.length}</CardTitle>
+                <CardTitle as="p">{batches.length}</CardTitle>
               </CardHeader>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Selected batch entries</CardDescription>
-                <CardTitle>{entries.length}</CardTitle>
+                <CardTitle as="p">{entries.length}</CardTitle>
               </CardHeader>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Matched to existing products</CardDescription>
-                <CardTitle>{matchedCount}</CardTitle>
+                <CardTitle as="p">{matchedCount}</CardTitle>
               </CardHeader>
             </Card>
           </div>
@@ -285,7 +280,9 @@ export default function CatalogueSourceIntake() {
           <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
             <Card className="min-w-0">
               <CardHeader>
-                <CardTitle className="text-lg">Batches</CardTitle>
+                <CardTitle as="h2" className="text-lg">
+                  Batches
+                </CardTitle>
                 <CardDescription>Most recently updated source documents first.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -335,7 +332,7 @@ export default function CatalogueSourceIntake() {
               <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <CardTitle className="text-lg">
+                    <CardTitle as="h2" className="text-lg">
                       {selected?.source_document_name ?? "Select a source batch"}
                     </CardTitle>
                     <CardDescription>
@@ -453,7 +450,7 @@ export default function CatalogueSourceIntake() {
         <TabsContent value="stage">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle as="h2" className="flex items-center gap-2">
                 <Upload className="h-5 w-5" />
                 Stage catalogue source
               </CardTitle>

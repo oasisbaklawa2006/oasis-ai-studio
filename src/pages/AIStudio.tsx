@@ -28,7 +28,7 @@ const AIStudio = () => {
     <>
       <PageHeader
         title="AI Studio"
-        subtitle="A governed operating workspace for product creation, catalogue content, media and human approval."
+        subtitle="Create products, write catalogue content, manage photos and approve changes."
       />
 
       <section
@@ -37,23 +37,20 @@ const AIStudio = () => {
       >
         <p className="text-xs font-medium uppercase tracking-[0.2em] opacity-70">Current build</p>
         <h2 className="mt-2 font-display text-3xl">
-          Work with what is live. See what still needs authority.
+          Work with what is live. See what is not ready yet.
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed opacity-80">
-          Operational tools open directly. Review tools are safe to exercise with acceptance
-          evidence. Provider-backed capabilities remain visibly locked until their backend, security
-          and cost controls are approved.
+          Working tools open directly. Tools marked for checking are safe to try. Locked tools are
+          not ready yet.
         </p>
         <div className="mt-5 flex flex-wrap gap-2 text-xs">
           <Badge className="border-white/20 bg-white/10 text-white">
-            {summary.operational} operational
+            {summary.operational} working
           </Badge>
           <Badge className="border-white/20 bg-white/10 text-white">
-            {summary.review} require acceptance
+            {summary.review} to be checked
           </Badge>
-          <Badge className="border-white/20 bg-white/10 text-white">
-            {summary.blocked} backend-blocked
-          </Badge>
+          <Badge className="border-white/20 bg-white/10 text-white">{summary.blocked} locked</Badge>
         </div>
       </section>
 
@@ -63,7 +60,7 @@ const AIStudio = () => {
             Workspaces
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Every available action stays inside the existing role and approval boundaries.
+            What you can do here depends on your role. Changes still go through approval.
           </p>
         </div>
 

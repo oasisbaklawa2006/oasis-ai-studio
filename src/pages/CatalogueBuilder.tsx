@@ -467,7 +467,7 @@ export default function CatalogueBuilder() {
     <>
       <PageHeader
         title="Print Catalogue Builder"
-        subtitle="Governed product selection, templates, price visibility, print validation, and deterministic PDF generation."
+        subtitle="Choose products and a layout, decide which prices show, check the pages, then make the PDF."
         actions={
           <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-1 ${loading ? "animate-spin" : ""}`} />
@@ -512,7 +512,9 @@ export default function CatalogueBuilder() {
         <aside className="space-y-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Collections</CardTitle>
+              <CardTitle as="h2" className="text-base">
+                Collections
+              </CardTitle>
               <CardDescription>Select or create a catalogue collection</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -626,7 +628,9 @@ export default function CatalogueBuilder() {
           {snapshots.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Print versions</CardTitle>
+                <CardTitle as="h2" className="text-base">
+                  Print versions
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 {snapshots.slice(0, 5).map((s) => (
@@ -656,7 +660,7 @@ export default function CatalogueBuilder() {
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle>{activeCollection.title}</CardTitle>
+                  <CardTitle as="h2">{activeCollection.title}</CardTitle>
                   <CardDescription>
                     {COLLECTION_TYPE_LABELS[activeCollection.catalogue_type]} · {items.length}{" "}
                     products
@@ -723,7 +727,7 @@ export default function CatalogueBuilder() {
                       disabled={!collectionsAvailable || !activeId || itemsLoadedFor !== activeId}
                     >
                       <SelectTrigger className="flex-1">
-                        <SelectValue placeholder="Add governed product…" />
+                        <SelectValue placeholder="Add a product…" />
                       </SelectTrigger>
                       <SelectContent>
                         {availableProducts.map((p) => (
@@ -751,7 +755,7 @@ export default function CatalogueBuilder() {
                   }
                 >
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base flex items-center gap-2">
+                    <CardTitle as="h2" className="text-base flex items-center gap-2">
                       <FileText className="h-4 w-4" />
                       Print validation
                     </CardTitle>
@@ -878,7 +882,7 @@ export default function CatalogueBuilder() {
                                 )}
                                 <Link
                                   to={`/products/${item.product_id}`}
-                                  className="text-xs text-accent hover:underline"
+                                  className="text-xs text-accent-text hover:underline"
                                 >
                                   Edit product truth
                                 </Link>
@@ -894,7 +898,9 @@ export default function CatalogueBuilder() {
                   {composition && (
                     <Card>
                       <CardHeader>
-                        <CardTitle className="text-base">Section outline</CardTitle>
+                        <CardTitle as="h2" className="text-base">
+                          Section outline
+                        </CardTitle>
                         <CardDescription>
                           {composition.sections.length} sections · {composition.productCount}{" "}
                           products · template {template.label}

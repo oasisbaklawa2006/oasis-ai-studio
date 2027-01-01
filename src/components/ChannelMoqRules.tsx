@@ -702,7 +702,7 @@ export const ChannelMoqRules = ({
     <div className="card-elevated p-6 space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h3 className="font-display text-xl">Sales MOQ Rules</h3>
+          <h2 className="font-display text-xl">Sales MOQ Rules</h2>
           <p className="text-xs text-muted-foreground">
             Business-first MOQ setup with summary cards and edit-on-demand controls.
           </p>

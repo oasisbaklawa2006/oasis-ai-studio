@@ -45,7 +45,7 @@ export function PaVisualSopPanel({ sku, productId, value, onChange }: Props) {
   return (
     <div className="card-elevated p-6 space-y-4">
       <div>
-        <h3 className="type-section">P&A visual SOP references</h3>
+        <h2 className="type-section">P&A visual SOP references</h2>
         <p className="type-meta text-muted-foreground mt-1">
           Link each SKU stage for Central P&A TV / handheld. URLs only — imagery stays unmodified
           (5600K studio reference).

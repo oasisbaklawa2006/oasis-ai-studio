@@ -895,9 +895,9 @@ export function BomBuilder({ parentId, productClass, bomRequired }: Props) {
       {showAdd && canMutate && (
         <div className="card-elevated p-5 space-y-4 border-primary/30">
           <div className="flex items-center justify-between">
-            <h4 className="font-display text-lg">
+            <h3 className="font-display text-lg">
               {editingId ? "Edit" : "Add"} {selectedTypeMeta.label} component
-            </h4>
+            </h3>
             <Button size="icon" variant="ghost" onClick={cancel} disabled={submitting}>
               <X className="h-4 w-4" />
             </Button>
