@@ -36,7 +36,9 @@ vi.mock("@/integrations/supabase/client", async (importOriginal) => {
     new Proxy(() => {}, {
       get: (_target, key) => {
         if (key === "then") {
-          return (done: (result: unknown) => void) => done({ data: [], error: null });
+          return (done: (result: unknown) => void) => {
+            done({ data: [], error: null });
+          };
         }
         return key === "single" ? h.fetchProduct : emptyQuery;
       },
@@ -93,7 +95,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   container.remove();
   localStorage.clear();
   vi.clearAllMocks();
@@ -101,10 +105,11 @@ afterEach(async () => {
 
 // jsdom applies no media queries, so these check the controls and what they do; the widths at
 // which they show are checked in a browser.
-const bar = () => container.querySelector('[aria-label="Editor actions"]') as HTMLElement;
+const barHtml = () => container.querySelector('[aria-label="Editor actions"]') as HTMLElement;
 const barButton = (name: string) =>
-  Array.from(bar().querySelectorAll("button")).find((b) => b.textContent?.trim() === name);
-const step = () => container.querySelector('select[aria-label="Editor step"]') as HTMLSelectElement;
+  Array.from(barHtml().querySelectorAll("button")).find((b) => b.textContent === name);
+const stepHtml = () =>
+  container.querySelector('select[aria-label="Editor step"]') as HTMLSelectElement;
 
 beforeEach(() => {
   h.fetchProduct.mockResolvedValue({
@@ -123,7 +128,7 @@ describe("ProductEdit on a phone", () => {
   it("names the step and how many there are", async () => {
     await render();
 
-    const labels = Array.from(step().options).map((o) => o.textContent);
+    const labels = Array.from(stepHtml().options).map((o) => o.textContent);
     expect(labels[0]).toBe("Step 1 of 4: Basics & Classification");
     expect(labels[3]).toBe("Step 4 of 4: Shipping & Carton");
   });
@@ -131,13 +136,13 @@ describe("ProductEdit on a phone", () => {
   it("keeps Back, Save and Next step in a bar that stays on screen", async () => {
     await render();
 
-    expect(bar().className).toContain("fixed");
-    expect(bar().className).toContain("sm:hidden");
+    expect(barHtml().className).toContain("fixed");
+    expect(barHtml().className).toContain("sm:hidden");
     expect(barButton("Back")).toBeDefined();
     expect(barButton("Save")).toBeDefined();
     await act(async () => barButton("Next step")?.click());
     await flush();
 
-    expect(step().value).toBe("uom");
+    expect(stepHtml().value).toBe("uom");
   });
 });

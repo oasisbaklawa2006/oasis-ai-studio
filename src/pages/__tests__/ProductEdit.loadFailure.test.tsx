@@ -36,7 +36,9 @@ vi.mock("@/integrations/supabase/client", async (importOriginal) => {
     new Proxy(() => {}, {
       get: (_target, key) => {
         if (key === "then") {
-          return (done: (result: unknown) => void) => done({ data: [], error: null });
+          return (done: (result: unknown) => void) => {
+            done({ data: [], error: null });
+          };
         }
         return key === "single" ? h.fetchProduct : emptyQuery;
       },
@@ -61,7 +63,7 @@ let root: Root;
 
 const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 const buttons = () => Array.from(container.querySelectorAll("button"));
-const button = (name: string) => buttons().find((b) => b.textContent?.trim() === name);
+const button = (name: string) => buttons().find((b) => b.textContent === name);
 
 async function render() {
   await act(async () => {
@@ -95,7 +97,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+  });
   container.remove();
   localStorage.clear();
   vi.clearAllMocks();

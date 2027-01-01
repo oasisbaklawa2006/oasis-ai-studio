@@ -80,7 +80,8 @@ it("keeps component colours on semantic tokens (no raw Tailwind palette families
 });
 
 const hslToken = (name: string) => {
-  const match = css.match(new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`));
+  const declaration = css.split("\n").find((line) => line.trim().startsWith(`--${name}:`));
+  const match = declaration?.match(/:\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/);
   if (!match) throw new Error(`missing token --${name}`);
   return match.slice(1).map(Number) as [number, number, number];
 };
