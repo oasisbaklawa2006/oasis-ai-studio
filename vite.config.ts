@@ -16,6 +16,9 @@ export default defineConfig(() => ({
       overlay: false,
     },
   },
+  // The WebP encoder loads its wasm in chunks, which only module workers can do.
+  worker: { format: "es" as const },
+  optimizeDeps: { exclude: ["@jsquash/webp"] },
   plugins: [
     react(),
     {

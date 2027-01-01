@@ -24,7 +24,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const DataCorrection = lazy(() => import("./pages/DataCorrection"));
 const FastCreateHeroSubmission = lazy(() => import("./pages/FastCreateHeroSubmission"));
 const FastCreateProduct = lazy(() => import("./pages/FastCreateProduct"));
-const Media = lazy(() => import("./pages/Media"));
+const Media = lazy(() => import("./pages/MediaHub"));
 const HeroImage = lazy(() => import("./pages/HeroImage"));
 const MediaReview = lazy(() => import("./pages/MediaReview"));
 const NotFound = lazy(() => import("./pages/NotFound"));
