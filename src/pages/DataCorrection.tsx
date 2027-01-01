@@ -449,7 +449,7 @@ const DataCorrection = () => {
             );
           })}
 
-          {filtered.length === 0 && !loading && !queryError && (
+          {filtered.length === 0 && !queryError && (
             <div className="col-span-full text-center text-sm text-muted-foreground py-12">
               No products match these filters.
             </div>

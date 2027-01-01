@@ -1,12 +1,17 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
-const css = read("src/index.css");
+const css = readFileSync("src/index.css", "utf8");
+// Every custom property in the stylesheet, by name.
+const tokens = new Map(
+  css.split("\n").flatMap((line): [string, string][] => {
+    const [name = "", rest] = line.trim().split(": ");
+    return name.startsWith("--") && rest ? [[name.slice(2), rest.split(";")[0] ?? ""]] : [];
+  }),
+);
 
 function token(name: string): [number, number, number] {
-  const value = new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
+  const value = tokens.get(name)?.trim();
   if (!value) throw new Error(`no token --${name}`);
   const alias = /^var\(--([\w-]+)\)$/.exec(value);
   if (alias?.[1]) return token(alias[1]);
@@ -34,12 +39,12 @@ function ratio(text: number[], ground: number[], alpha = 1) {
 
 describe("text contrast", () => {
   it("has a readable text colour for solid warning badges", () => {
-    expect(read("tailwind.config.ts")).toContain("hsl(var(--warning-foreground))");
+    expect(readFileSync("tailwind.config.ts", "utf8")).toContain("hsl(var(--warning-foreground))");
     expect(ratio(token("warning-foreground"), token("warning"))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("keeps every sidebar text colour at 4.5:1, including the active item", () => {
-    const layout = read("src/components/AppLayout.tsx");
+    const layout = readFileSync("src/components/AppLayout.tsx", "utf8");
     const alphas = [...layout.matchAll(/text-sidebar-foreground\/(\d+)/g)].map(
       (m) => Number(m[1]) / 100,
     );

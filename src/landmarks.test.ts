@@ -1,22 +1,21 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), "src", path), "utf8");
+const auth = readFileSync("src/pages/Auth.tsx", "utf8");
+const notFound = readFileSync("src/pages/NotFound.tsx", "utf8");
+const builder = readFileSync("src/pages/CatalogueBuilder.tsx", "utf8");
+const hasMain = (source: string) => source.includes("<main");
 
 describe("page landmarks", () => {
-  it.each(["pages/Auth.tsx", "pages/NotFound.tsx"])(
-    "%s, outside the app frame, has a main",
-    (path) => {
-      expect(read(path)).toContain("<main");
-    },
-  );
+  it("gives the pages outside the app frame a main", () => {
+    expect([hasMain(auth), hasMain(notFound)]).toEqual([true, true]);
+  });
 
   it("does not nest a second main inside the app frame", () => {
-    expect(read("pages/CatalogueBuilder.tsx")).not.toContain("<main");
+    expect(hasMain(builder)).toBe(false);
   });
 
   it("gives phones a sign-in heading, where the desktop panel is hidden", () => {
-    expect(read("pages/Auth.tsx")).toMatch(/<h1 className="[^"]*lg:hidden/);
+    expect(/<h1 className="[^"]*lg:hidden/.test(auth)).toBe(true);
   });
 });

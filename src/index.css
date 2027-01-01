@@ -117,7 +117,7 @@
   }
   /* Fingers need more than a mouse does. */
   @media (pointer: coarse) {
-    button:not([role="switch"]):not([role="checkbox"]) { min-height: 32px; }
+    button:not([role="switch"], [role="checkbox"]) { min-height: 32px; }
   }
   /* Focus: 2px espresso ring with 2px offset (Figma focus geometry) */
   :focus-visible {

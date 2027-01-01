@@ -337,7 +337,9 @@ const Testing = () => {
                     aria-label="Remove file"
                     size="icon"
                     variant="ghost"
-                    onClick={() => removePdf(i)}
+                    onClick={() => {
+                      removePdf(i);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
