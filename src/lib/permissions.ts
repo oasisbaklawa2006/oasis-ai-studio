@@ -24,6 +24,7 @@ export type PageKey =
   | "ai_studio"
   | "settings"
   | "testing"
+  | "product_intelligence"
   | "audit_log"
   | "aliases_write"
   | "sku_write"
@@ -68,6 +69,7 @@ const MATRIX: Record<PageKey, Role[]> = {
   ai_studio: ["owner", "admin", "designer"],
   settings: ["owner", "admin"],
   testing: ["owner", "admin", "product_manager", "catalogue_manager", "designer", "sales"],
+  product_intelligence: ["owner", "admin", "product_manager", "catalogue_manager"],
   audit_log: ["owner", "admin"],
   data_correction: ["owner", "admin", "product_manager"],
   category1_import: ["owner", "admin", "product_manager", "catalogue_contributor"],
