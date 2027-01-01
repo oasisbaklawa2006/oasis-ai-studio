@@ -103,7 +103,7 @@ describe("Core #484 — protected media replacement and blocked upload reports",
     const delayedReservation = flow.indexOf(
       "operationId = beginProductMediaOperation(requestProductId)",
     );
-    const noSuccess = flow.indexOf("if (uploadedCount === 0 || operationId === null) return;");
+    const noSuccess = flow.indexOf("if (uploadedCount === 0 || operationId === null) return false;");
     const reconciliation = flow.indexOf(
       "await reconcileProductMediaAuthority(requestProductId, operationId)",
     );

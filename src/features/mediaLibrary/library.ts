@@ -1,5 +1,6 @@
 /** Reading and writing the private photo library (Core `studio_media_library_v1`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
 import {
   buildStagingMediaPath,
   submitMediaCatalogueDraft,
@@ -268,11 +269,8 @@ export async function attachToProduct(
   productId: string,
   type: string,
 ): Promise<void> {
-  const blob = await download(asset.file_path);
-  const extension = asset.file_path.split(".").pop() ?? "webp";
-  const name = `${asset.title.slice(0, 60)}-${asset.id.slice(0, 8)}.${extension}`;
-  const file = new File([blob], name, { type: asset.mime_type });
-  const path = buildStagingMediaPath(productId, name);
+  const file = await fileFromLibrary(asset);
+  const path = buildStagingMediaPath(productId, file.name);
   const uploaded = await uploadMediaFileToStorage(path, file);
   if (uploaded.error) throw uploaded.error;
   const draft = await submitMediaCatalogueDraft(
@@ -292,14 +290,54 @@ export async function attachToProduct(
     null,
   );
   if (!draft.ok) throw new Error(draft.message);
+  await recordUse(asset.id, productId, type, draft.draftId);
+}
+
+/** The library's own note of where a photo went. The photo itself is already on its way. */
+export async function recordUse(
+  assetId: string,
+  productId: string,
+  type: string,
+  draftId?: string | null,
+): Promise<void> {
   const { error } = await db()
     .from("media_library_uses")
     .insert({
-      asset_id: asset.id,
+      asset_id: assetId,
       product_id: productId,
-      draft_id: draft.draftId ?? null,
+      draft_id: draftId ?? null,
       media_type: type,
     });
-  // The photo is already waiting for review; only the library's own note of it is missing.
   if (error) console.warn("Library attachment note was not saved:", error.message);
+}
+
+/** A library photo as a file, ready for any screen's normal upload. */
+export async function fileFromLibrary(asset: LibraryAsset): Promise<File> {
+  const blob = await download(asset.file_path);
+  const extension = asset.file_path.split(".").pop() ?? "webp";
+  const name = `${asset.title.slice(0, 60)}-${asset.id.slice(0, 8)}.${extension}`;
+  return new File([blob], name, { type: asset.mime_type });
+}
+
+/** False until the database confirms this person has a photo library. */
+export function useMediaLibraryAvailable(): boolean | null {
+  const [available, setAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    let current = true;
+    // Started inside a promise so that a client without `rpc` reads as "no library".
+    void Promise.resolve()
+      .then(() => supabase.rpc("can_use_media_library_v1" as never))
+      .then(
+        ({ data, error }) => {
+          if (current) setAvailable(!libraryMissing(error) && !error && (data as unknown) === true);
+        },
+        () => {
+          if (current) setAvailable(false);
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, []);
+  return available;
 }

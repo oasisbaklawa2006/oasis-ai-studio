@@ -32,6 +32,7 @@ import {
   VIDEO_MIME_TYPES,
   validateMediaFile,
 } from "@/features/catalogueDrafts/mediaDraftBoundary";
+import { FromLibrary } from "@/features/mediaLibrary/FromLibrary";
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
   applyHeroDesignation,
@@ -432,13 +433,16 @@ export function ProductMediaUploader({
     return true;
   };
 
-  const uploadToSlot = async (files: FileList | null, slot: MediaType) => {
-    if (!files?.length || !canMutate) return;
+  const uploadToSlot = async (
+    files: FileList | readonly File[] | null,
+    slot: MediaType,
+  ): Promise<boolean> => {
+    if (!files?.length || !canMutate) return false;
     const validationError = validateMediaFile(files[0], IMAGE_MIME_TYPES);
     if (validationError) {
       toast.error(validationError);
       if (slotInputRef.current) slotInputRef.current.value = "";
-      return;
+      return false;
     }
     const uploadRequest = ++uploadGeneration.current;
     setUploading(true);
@@ -459,7 +463,7 @@ export function ProductMediaUploader({
         ) {
           toast.success(MEDIA_DRAFT_SUCCESS);
         }
-        return;
+        return ok;
       }
       const requestProductId = productId;
       const url = await uploadFileDirect(files[0], asHero, false);
@@ -521,6 +525,7 @@ export function ProductMediaUploader({
           }
         }
       }
+      return Boolean(url);
     } finally {
       if (uploadGeneration.current === uploadRequest && productIdRef.current === productId) {
         setUploading(false);
@@ -530,14 +535,17 @@ export function ProductMediaUploader({
     }
   };
 
-  const upload = async (files: FileList | null, isVideo = false) => {
-    if (!files || files.length === 0 || !canMutate) return;
+  const upload = async (
+    files: FileList | readonly File[] | null,
+    isVideo = false,
+  ): Promise<boolean> => {
+    if (!files || files.length === 0 || !canMutate) return false;
     const allowedTypes = isVideo ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
     for (const file of Array.from(files)) {
       const validationError = validateMediaFile(file, allowedTypes);
       if (validationError) {
         toast.error(validationError);
-        return;
+        return false;
       }
     }
     const uploadRequest = ++uploadGeneration.current;
@@ -568,7 +576,7 @@ export function ProductMediaUploader({
           );
           await refreshLocalMediaView();
         }
-        return;
+        return submitted > 0;
       }
 
       const requestProductId = productId;
@@ -588,7 +596,7 @@ export function ProductMediaUploader({
       }
       // No successful upload means no authority reservation or write. Let
       // earlier committed mutations finish their own reconciliation.
-      if (uploadedCount === 0 || operationId === null) return;
+      if (uploadedCount === 0 || operationId === null) return false;
       // Bugbot-caught: same gap as uploadToSlot above — the file(s) already committed via
       // uploadFileDirect. Split into two branches (rather than one shared try/catch) so the
       // fallback for a plain reconcile failure uses this call's own operationId, instead of
@@ -624,6 +632,7 @@ export function ProductMediaUploader({
           }
         }
       }
+      return true;
     } finally {
       if (uploadGeneration.current === uploadRequest && productIdRef.current === productId) {
         setUploading(false);
@@ -1050,6 +1059,14 @@ export function ProductMediaUploader({
                     )}
                     {filled ? "Replace" : "Upload"}
                   </Button>
+                  <FromLibrary
+                    size="sm"
+                    label="From library"
+                    productId={productId}
+                    mediaType={slot}
+                    disabled={uploading}
+                    onPicked={(file) => uploadToSlot([file], slot)}
+                  />
                 </div>
               );
             })}
@@ -1091,6 +1108,14 @@ export function ProductMediaUploader({
                           )}
                           Upload
                         </Button>
+                        <FromLibrary
+                          size="sm"
+                          label="From library"
+                          productId={productId}
+                          mediaType={slot}
+                          disabled={uploading}
+                          onPicked={(file) => uploadToSlot([file], slot)}
+                        />
                       </div>
                     );
                   })}
@@ -1178,6 +1203,13 @@ export function ProductMediaUploader({
               </p>
             ) : null}
           </div>
+
+          <FromLibrary
+            productId={productId}
+            mediaType={type}
+            disabled={uploading}
+            onPicked={(file) => upload([file])}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Button
@@ -1295,6 +1327,13 @@ export function ProductMediaUploader({
           >
             <Camera className="h-4 w-4 mr-2" /> Take photo
           </Button>
+          <FromLibrary
+            className="w-full sm:col-span-2"
+            productId={productId}
+            mediaType="hero_image"
+            disabled={uploading}
+            onPicked={(file) => uploadToSlot([file], "hero_image")}
+          />
         </div>
       )}
 
