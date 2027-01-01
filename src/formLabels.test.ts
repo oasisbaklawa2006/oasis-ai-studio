@@ -12,6 +12,19 @@ const sources = Object.entries(
 
 const FIELDS = new Set(["input", "textarea", "select", "Input", "Textarea"]);
 const LABELS = new Set(["label", "Label"]);
+// Rendered as a button with no words of their own.
+const PICKERS = new Set(["Switch", "SelectTrigger"]);
+const BUTTONS = new Set(["button", "Button"]);
+
+/** A button whose only children are self-closing elements shows an icon and no words. */
+const iconOnly = (node: Opening, file: ts.SourceFile) =>
+  BUTTONS.has(node.tagName.getText(file)) &&
+  ts.isJsxOpeningElement(node) &&
+  node.parent.children
+    .filter((child) => !ts.isJsxText(child) || child.getText(file).trim() !== "")
+    .every(
+      (child) => ts.isJsxSelfClosingElement(child) && /^[A-Z]/.test(child.tagName.getText(file)),
+    );
 
 type Opening = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
 
@@ -41,7 +54,8 @@ function unnamedFieldsHtml(path: string, text: string): string[] {
       // `<Label htmlFor="x">`, or a `<Field id="x">` that renders that label itself.
       const labelTarget = attributeHtml(node, tag === "Field" ? "id" : "htmlFor", file);
       if (labelTarget !== undefined) labelled.add(normaliseHtml(labelTarget));
-      if (FIELDS.has(tag)) fields.push({ node, wrapped });
+      if (FIELDS.has(tag) || PICKERS.has(tag) || iconOnly(node, file))
+        fields.push({ node, wrapped });
     }
     if (ts.isJsxElement(node) && LABELS.has(node.openingElement.tagName.getText(file)))
       inside = true;
@@ -55,6 +69,7 @@ function unnamedFieldsHtml(path: string, text: string): string[] {
     .filter(({ node, wrapped }) => {
       if (wrapped) return false;
       if (attributeHtml(node, "aria-label", file) !== undefined) return false;
+      if (attributeHtml(node, "title", file) !== undefined) return false;
       if (attributeHtml(node, "aria-labelledby", file) !== undefined) return false;
       const type = attributeHtml(node, "type", file);
       if (type && normaliseHtml(type) === "hidden") return false;
@@ -75,7 +90,7 @@ function unnamedFieldsHtml(path: string, text: string): string[] {
     });
 }
 
-describe("form fields", () => {
+describe("form fields, pickers and icon buttons", () => {
   it("all have a label, aria-label or aria-labelledby", () => {
     expect(sources.flatMap(([path, text]) => unnamedFieldsHtml(path, text))).toEqual([]);
   });

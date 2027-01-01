@@ -161,6 +161,7 @@ const Products = () => {
   const [authorityReady, setAuthorityReady] = useState(false);
   const [readinessUnavailable, setReadinessUnavailable] = useState(false);
   const [productsLoadError, setProductsLoadError] = useState<string | null>(null);
+  const [productsLoaded, setProductsLoaded] = useState(false);
 
   useEffect(() => {
     void reloadToken; // Explicit refresh requests must reload the authority bundle.
@@ -180,6 +181,7 @@ const Products = () => {
         setProductsLoadError(null);
       }
       setItems(productsResult.products);
+      setProductsLoaded(true);
 
       const bundle = await fetchProductAuthorityBundle();
       if (cancelled) return;
@@ -674,8 +676,9 @@ const Products = () => {
                   className="h-8 w-8 bg-background/80 backdrop-blur-sm hover:bg-background"
                 />
               </div>
-              <Link to={`/products/${p.id}`} className="flex flex-col flex-1 min-w-0">
-                <div className="luxe-media relative">
+              <Link to={`/products/${p.id}`} className="flex sm:flex-col flex-1 min-w-0">
+                {/* A row on a phone, so several products fit on one screen. */}
+                <div className="luxe-media relative w-28 shrink-0 self-start sm:w-full">
                   {heroUrl ? (
                     <MediaPreviewImage
                       url={heroUrl}
@@ -706,11 +709,12 @@ const Products = () => {
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 font-mono min-w-0">
                         <span className="truncate">{p.sku}</span>
                         <button
+                          aria-label="Copy SKU"
                           type="button"
                           onClick={(e) => {
                             copy(e, p.sku ?? "");
                           }}
-                          className="hover:text-foreground shrink-0"
+                          className="hover:text-foreground shrink-0 -m-2.5 p-2.5"
                         >
                           <Copy className="h-3 w-3" />
                         </button>
@@ -850,12 +854,19 @@ const Products = () => {
         {filtered.length === 0 && (
           <div className="col-span-full text-center py-12 space-y-3">
             <div className="text-muted-foreground text-sm">
-              {q.trim()
-                ? "No products found by this name, SKU, or alias. Try another spelling."
-                : productsLoadError
-                  ? "Could not load products. Check your connection and try again."
-                  : "No products match these filters."}
+              {!productsLoaded
+                ? "Loading products…"
+                : q.trim()
+                  ? "No products found by this name, SKU, or alias. Try another spelling."
+                  : productsLoadError
+                    ? "Could not load products. Check your connection and try again."
+                    : "No products match these filters."}
             </div>
+            {productsLoadError && (
+              <Button variant="outline" size="sm" onClick={reloadProducts}>
+                Retry
+              </Button>
+            )}
             {activeFilterCount > 0 && (
               <Button variant="outline" size="sm" onClick={clearAll}>
                 <X className="h-3.5 w-3.5 mr-1" />

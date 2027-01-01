@@ -41,8 +41,8 @@ export function AliasMissQueuePanel({ messages }: { messages: readonly InboundWh
       <h2 className="type-section mt-1">Unresolved product names</h2>
       <p className="type-caption mt-1 text-muted-foreground">
         Proposals go to the catalogue review queue as drafts. They never create a live alias, and
-        nothing here changes an order. Genie (order-parse) misses are not shown: Core owns that data
-        and no Studio read contract exists yet.
+        nothing here changes an order. Names the WhatsApp assistant could not match are not listed
+        here yet.
       </p>
       {entries.length === 0 ? (
         <p className="type-meta mt-3">No unresolved names in the stored inbox resolutions.</p>

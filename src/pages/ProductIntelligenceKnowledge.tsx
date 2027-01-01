@@ -42,6 +42,7 @@ import {
 } from "@/features/productIntelligence/knowledge/submitKnowledgeDraft";
 import type { RuntimeCatalog } from "@/features/productIntelligence/runtime/types";
 import { plainCode } from "@/lib/plainCode";
+import { plainError } from "@/lib/plainError";
 
 const TABS = ["Knowledge", "Test", "Failures", "Publish"] as const;
 type Tab = (typeof TABS)[number];
@@ -101,7 +102,7 @@ export default function ProductIntelligenceKnowledgePage() {
       .catch((error) => {
         if (controller.signal.aborted) return;
         setCatalogLoad(null);
-        setCatalogError(error instanceof Error ? error.message : String(error));
+        setCatalogError(`Product names could not be loaded. ${plainError(error)}`);
       });
     return () => {
       controller.abort();
@@ -274,21 +275,18 @@ export default function ProductIntelligenceKnowledgePage() {
               {mode === "live"
                 ? "Live catalogue"
                 : mode === "phase2a_fixture"
-                  ? "Phase 2A fixture"
-                  : "Production fixture"}
+                  ? "Sample list 1"
+                  : "Sample list 2"}
             </Button>
           ))}
         </div>
         <p className="text-sm text-muted-foreground">{catalogLabel}</p>
         {isFixture ? (
           <p className="text-xs text-warning">
-            Test fixture corpus — TEST_CANDIDATE only. NOT HANDOFF ELIGIBLE. Cannot become a live
-            Core handoff candidate.
+            Sample data for testing. It cannot be sent for approval.
           </p>
         ) : (
-          <p className="text-xs text-success">
-            Live/canonical knowledge source — read-only product master and approved aliases.
-          </p>
+          <p className="text-xs text-success">Real products and approved names, read only.</p>
         )}
         {catalogLoad && !isFixture ? (
           <p className="text-xs text-muted-foreground">
@@ -319,14 +317,14 @@ export default function ProductIntelligenceKnowledgePage() {
       {tab === "Knowledge" && knowledge && catalogLoad ? (
         <section className="rounded-md border p-4 space-y-3">
           <p className="text-sm text-muted-foreground">
-            Canonical SKUs, aliases, packaging references, and explicit ambiguity markers. Core
-            remains the only runtime activation authority.
+            Product codes, approved names, packaging and names that could mean two products. Oasis
+            Central decides what goes live.
           </p>
           <p className="text-sm">
             Derived catalogue version ids:{" "}
             {knowledge.source_catalogue_version_ids.length
               ? knowledge.source_catalogue_version_ids.join(", ")
-              : "none (not handoff ready until immutable catalogue_versions link every active product)"}
+              : "none yet. Every active product needs an approved catalogue version first."}
           </p>
           <p className="text-sm">SKUs: {Object.keys(knowledge.sku_map).length}</p>
           <p className="text-sm">Aliases: {Object.keys(knowledge.aliases).length}</p>
@@ -453,7 +451,7 @@ export default function ProductIntelligenceKnowledgePage() {
 
       {tab === "Publish" && knowledge && catalogLoad ? (
         <section className="rounded-md border p-4 space-y-3">
-          <p className="text-sm font-medium">Prepared for governed Core publication</p>
+          <p className="text-sm font-medium">Send to Oasis Central for review</p>
           <div className="rounded border border-dashed p-3 space-y-2">
             <p className="text-sm font-medium">{publicationUiLabel(handoffEvaluation.uiState)}</p>
             {handoffEvaluation.blockMessage ? (
@@ -467,10 +465,10 @@ export default function ProductIntelligenceKnowledgePage() {
             {coreSnapshot ? (
               <div className="text-sm space-y-1">
                 <p>
-                  Core snapshot id: <span className="font-mono text-xs">{coreSnapshot.id}</span>
+                  Reference: <span className="font-mono text-xs">{coreSnapshot.id}</span>
                 </p>
-                <p>Core lifecycle: {plainCode(coreSnapshot.lifecycle)}</p>
-                <p>Core review required before approval or activation.</p>
+                <p>Status: {plainCode(coreSnapshot.lifecycle)}</p>
+                <p>It must be reviewed before it goes live.</p>
               </div>
             ) : null}
             <Button
@@ -480,7 +478,7 @@ export default function ProductIntelligenceKnowledgePage() {
                 void handleSubmitToCore();
               }}
             >
-              {isSubmitting ? "Submitting to Core…" : "Submit to Core as Draft"}
+              {isSubmitting ? "Sending…" : "Send as draft"}
             </Button>
             {!user ? (
               <p className="text-xs text-muted-foreground">

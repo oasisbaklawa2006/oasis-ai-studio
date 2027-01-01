@@ -49,7 +49,10 @@ const Auth = () => {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      <div className="hidden lg:flex gradient-hero text-primary-foreground p-12 flex-col justify-between relative overflow-hidden">
+      <aside
+        aria-label="About Oasis Catalogue AI Studio"
+        className="hidden lg:flex gradient-hero text-primary-foreground p-12 flex-col justify-between relative overflow-hidden"
+      >
         <div className="relative z-10">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-lg gradient-gold flex items-center justify-center font-display text-2xl text-primary">
@@ -74,10 +77,11 @@ const Auth = () => {
         </div>
         <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-accent/10 blur-3xl" />
         <div className="absolute -left-10 top-20 w-72 h-72 rounded-full bg-primary-glow/30 blur-3xl" />
-      </div>
+      </aside>
 
-      <div className="flex items-center justify-center p-8">
+      <main className="flex items-center justify-center p-8">
         <div className="w-full max-w-md">
+          <h1 className="font-display text-2xl mb-4 lg:hidden">Oasis Catalogue AI Studio</h1>
           <h2 className="font-display text-3xl mb-2">Employee sign in</h2>
           <p className="text-muted-foreground mb-8 text-sm">
             Sign in using your approved Oasis staff account.
@@ -117,7 +121,7 @@ const Auth = () => {
             access.
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
