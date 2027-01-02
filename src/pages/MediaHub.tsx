@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { libraryMissing } from "@/features/mediaLibrary/library";
+import { useMediaLibraryAvailable } from "@/features/mediaLibrary/library";
 import { PhotoLibrary } from "@/features/mediaLibrary/PhotoLibrary";
-import { supabase } from "@/integrations/supabase/client";
 import Media from "./Media";
 
 /**
@@ -13,21 +11,7 @@ import Media from "./Media";
  */
 const MediaHub = () => {
   const [params, setParams] = useSearchParams();
-  const [hasLibrary, setHasLibrary] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    void Promise.resolve(supabase.rpc("can_use_media_library_v1" as never))
-      .then(({ data, error }) => {
-        if (current) setHasLibrary(!libraryMissing(error) && !error && data === true);
-      })
-      .catch(() => {
-        if (current) setHasLibrary(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
+  const hasLibrary = useMediaLibraryAvailable();
 
   if (hasLibrary === null) {
     return (

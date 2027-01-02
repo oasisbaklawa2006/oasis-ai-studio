@@ -28,6 +28,7 @@ import {
   VIDEO_MIME_TYPES,
   validateMediaFile,
 } from "@/features/catalogueDrafts/mediaDraftBoundary";
+import { FromLibrary } from "@/features/mediaLibrary/FromLibrary";
 import type { ProductMediaRow } from "@/features/mediaReadiness/mediaAssetsFromForm";
 import {
   mediaRowStatusLabel,
@@ -170,8 +171,11 @@ const Media = () => {
   const allowedMimeTypes = form.type === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
 
   /** `aiOriginal` is the real photo behind an AI-cleaned one: both are submitted, the original first. */
-  const handleFiles = async (files: FileList | readonly File[] | null, aiOriginal?: File) => {
-    if (!files || files.length === 0 || !canMutate || uploading) return;
+  const handleFiles = async (
+    files: FileList | readonly File[] | null,
+    aiOriginal?: File,
+  ): Promise<boolean> => {
+    if (!files || files.length === 0 || !canMutate || uploading) return false;
     const session = dialogSession.current;
     const isCurrent = () => mounted.current && dialogSession.current === session;
     setUploading(true);
@@ -186,12 +190,12 @@ const Media = () => {
         }
         validFiles.push(file);
       }
-      if (validFiles.length === 0) return;
+      if (validFiles.length === 0) return false;
 
       if (shouldStageMediaUpload(writeMode)) {
         if (!form.product_id) {
           toast.error("Select a product before submitting media for approval.");
-          return;
+          return false;
         }
         const items = validFiles.map((file) => ({
           file,
@@ -266,7 +270,7 @@ const Media = () => {
           );
           load();
           // A failed cleaned copy stays on screen so it can be submitted again.
-          if (!isCurrent() || cleanedPending) return;
+          if (!isCurrent() || cleanedPending) return true;
           changeDialogOpen(false);
           setForm({
             file_url: "",
@@ -277,7 +281,7 @@ const Media = () => {
             status: "raw",
           });
         }
-        return;
+        return submitted > 0;
       }
 
       let uploaded = 0;
@@ -305,10 +309,10 @@ const Media = () => {
       }
       if (uploaded === 0) {
         load();
-        return;
+        return false;
       }
       load();
-      if (!isCurrent()) return;
+      if (!isCurrent()) return true;
       toast.success(`${uploaded} file(s) uploaded`);
       changeDialogOpen(false);
       setForm({
@@ -319,8 +323,10 @@ const Media = () => {
         product_id: "",
         status: "raw",
       });
+      return true;
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
+      return false;
     } finally {
       if (mounted.current) setUploading(false);
       if (galleryRef.current) galleryRef.current.value = "";
@@ -576,6 +582,16 @@ const Media = () => {
                         Take photo
                       </Button>
                     </div>
+                    <FromLibrary
+                      productId={form.product_id}
+                      mediaType={form.type}
+                      disabled={
+                        uploading ||
+                        form.type === "video" ||
+                        (shouldStageMediaUpload(writeMode) && !form.product_id)
+                      }
+                      onPicked={(file) => handleFiles([file])}
+                    />
                     <input
                       ref={galleryRef}
                       type="file"
